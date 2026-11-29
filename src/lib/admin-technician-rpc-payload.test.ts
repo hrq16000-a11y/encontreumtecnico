@@ -29,6 +29,14 @@ describe("payload transacional do CRUD administrativo", () => {
       phone_action: "keep",
     });
   });
+  it("omite modalidades intactas, envia apenas mudança ou limpeza explícita", () => {
+    expect(adminTechnicianChangePayload(base)).not.toHaveProperty("service_modalities");
+    for (const declaration of [["remote"], []] as const) {
+      const value: PreparedEdit = { ...base, changes: { ...base.changes, serviceModalities: [...declaration] } };
+      expect(adminTechnicianChangePayload(value).service_modalities).toEqual(declaration);
+      expect(unchangedSinceValidatedPreview(base, value)).toBe(false);
+    }
+  });
   it("substituição privada força divulgação desativada", () => {
     const edit: PreparedEdit = {
       ...base,

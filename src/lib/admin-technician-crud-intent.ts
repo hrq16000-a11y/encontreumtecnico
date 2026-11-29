@@ -1,3 +1,5 @@
+import { readServiceModalityDeclaration, type ServiceModality } from "./service-modality-contract";
+
 /**
  * Preparation only: these functions never contact Supabase, grant privileges, or
  * persist changes. An audited server RPC is required before any "Save" button.
@@ -28,6 +30,8 @@ export type AdminEditDraft = {
   categorySlugs: string[];
   serviceSlugs: string[];
   phone: PhoneChange;
+  /** Omission keeps existing declaration; [] explicitly clears. */
+  serviceModalities?: ServiceModality[];
 };
 export type PreparedEdit = {
   kind: "preview_only";
@@ -38,6 +42,7 @@ export type PreparedEdit = {
     city: string; uf: string; baseCityId: number;
     coverageCityIds: number[]; radiusKm: number | null; neighborhood: string | null;
     categorySlugs: string[]; serviceSlugs: string[];
+    serviceModalities?: ServiceModality[];
     phone: { kind: "keep" } | { kind: "remove" } |
       { kind: "replace"; e164: string; allowPaidContact: boolean };
   };
@@ -107,6 +112,9 @@ export function prepareAdminTechnicianEdit(
       draft.serviceSlugs.some(slug => !catalog.services.some(s =>
         s.slug === slug && s.active && categories.has(s.category_slug))))
     issues.push("Selecione até 64 serviços ativos das especialidades escolhidas, sem duplicatas.");
+  const modalityDeclaration = draft.serviceModalities === undefined ? undefined : readServiceModalityDeclaration(draft.serviceModalities);
+  if (draft.serviceModalities !== undefined && !Array.isArray(modalityDeclaration))
+    issues.push("Modalidades inválidas ou repetidas.");
   let phone: PreparedEdit["changes"]["phone"] = { kind: "keep" };
   if (draft.phone.kind === "replace") {
     const normalized = normalizeBrazilPhoneE164(draft.phone.input);

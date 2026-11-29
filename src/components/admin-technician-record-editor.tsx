@@ -5,6 +5,8 @@ import { useActiveCategories } from "@/hooks/use-active-categories";
 import { normalizeBrazilPhoneE164 } from "@/lib/admin-technician-crud-intent";
 import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
 import { publicTextProblem } from "@/lib/public-profile-text";
+import { ServiceModalityFields } from "./service-modality-fields";
+import { confirmedServiceModalityDeclaration, readServiceModalityDeclaration, type ServiceModality } from "@/lib/service-modality-contract";
 import { AdminTechnicianCoverageEditor } from "@/components/admin-technician-coverage-editor";
 import { shouldWriteTechnicianIdentity, technicianIdentityPayload,
   type TechnicianIdentityDraft, type TechnicianIdentityPayload } from "@/lib/admin-technician-identity-intent";
@@ -75,6 +77,9 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
   const [cities, setCities] = useState<City[]>([]);
   const [categories, setCategories] = useState<string[]>(existing?.category_slugs ?? []);
   const [services, setServices] = useState<string[]>(existing?.service_slugs ?? []);
+  const [modalityBaseline, setModalityBaseline] = useState<ServiceModality[] | null | undefined>(existing ? undefined : null);
+  const [modalities, setModalities] = useState<ServiceModality[]>([]);
+  const [requiresReload, setRequiresReload] = useState(false);
   const [availableServices, setAvailableServices] = useState<CatalogService[]>([]);
   const [active, setActive] = useState(existing?.admin_active ?? !importedDemo);
   const [phone, setPhone] = useState("");
@@ -135,6 +140,8 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
     let current = true;
     setIdentityLoaded(false);
     setIdentityLoadError(false);
+    setModalityBaseline(undefined);
+    setModalities([]);
     void Promise.resolve(db.rpc("eut_admin_identity_get", {
       _record_key: `registry:${existing.technician_id}`,
     })).then(({ data, error: rpcError }) => {
@@ -151,12 +158,18 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
       setIdentity(loadedIdentity);
       setOriginalIdentity(technicianIdentityPayload(loadedIdentity));
       setIdentityRevision(data.updated_at ?? null);
+      // The identity revision is separate. Tie modalities to the actual registry row.
+      if (data.technician_id === existing.technician_id && data.technician_updated_at === existing.updated_at) {
+        const declaration = readServiceModalityDeclaration(data.service_modalities);
+        setModalityBaseline(declaration);
+        setModalities(declaration ?? []);
+      }
       setIdentityLoaded(true);
     }).catch(() => {
       if (current) setIdentityLoadError(true);
     });
     return () => { current = false; };
-  }, [existing?.technician_id]);
+  }, [existing?.technician_id, existing?.updated_at]);
 
   useEffect(() => {
     let current = true;
@@ -207,7 +220,7 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !available || !acknowledged || existing?.archived || importedDemo) return;
+    if (busy || requiresReload || !available || !acknowledged || existing?.archived || importedDemo) return;
     setError(null);
     if (importedCreation && (
       (createOrigin === "wordpress" && !/^wordpress_20261108:[0-9]{1,9}$/.test(sourceId)) ||
@@ -251,6 +264,9 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
       is_demo: existing?.is_demo ?? importedDemo,
       phone_action: phoneAction,
     };
+    const wanted = modalityBaseline !== undefined && !confirmedServiceModalityDeclaration(modalities, modalityBaseline ?? [])
+      ? modalities : undefined;
+    if (wanted !== undefined) payload["service_modalities"] = wanted;
     if (phoneAction === "replace") {
       payload["phone_e164"] = normalizedPhone;
       payload["contact_suspended"] = contactSuspended;
@@ -263,8 +279,26 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
         _payload: payload, _reason: reason.trim(),
       });
       if (writeError) throw writeError;
-      if (data?.ok !== true || !data.technician_id || !data.updated_at)
+      if (data?.ok !== true || !data.technician_id || !data.updated_at ||
+          (existing && data.technician_id !== existing.technician_id)) {
+        setRequiresReload(true);
         throw new Error("O banco não confirmou a gravação.");
+      }
+      if (wanted !== undefined) {
+        // Confirm the exact professional's persisted declaration, not a same-name match.
+        try {
+          const { data: checked, error: checkError } = await db.rpc("eut_admin_identity_get", {
+            _record_key: `registry:${data.technician_id}`,
+          });
+          if (checkError || checked?.ok !== true || checked.available !== true ||
+            checked.technician_id !== data.technician_id || checked.technician_updated_at !== data.updated_at ||
+            !confirmedServiceModalityDeclaration(checked.service_modalities, wanted)) throw new Error("readback");
+        } catch {
+          setRequiresReload(true);
+          setError("O banco respondeu, mas não confirmou as modalidades na releitura. Reabra a ficha antes de repetir.");
+          return;
+        }
+      }
       // An unchanged e-mail/address must not create a separate identity write,
       // audit entry or second possible failure after the professional save.
       if (writeIdentity) {
@@ -275,6 +309,7 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
           _reason: reason.trim(),
         });
         if (identityError || savedIdentity?.ok !== true || !savedIdentity.updated_at) {
+          setRequiresReload(true);
           setError("A ficha profissional foi salva, mas e-mail/endereço não foram confirmados. " +
             "Reabra a ficha para atualizar esses campos sem duplicar o cadastro.");
           return;
@@ -305,6 +340,7 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
           !sameSlugs(verified.category_slugs, categories) ||
           !sameSlugs(verified.service_slugs, services) ||
           (phoneAction !== "keep" && (verified.contact_last4 ?? null) !== expectedLast4)) {
+        setRequiresReload(true);
         setError("O servidor recebeu a edição, mas a releitura não confirmou todos os campos. " +
           "Reabra a ficha antes de repetir a operação; nenhum contato será reenviado automaticamente.");
         return;
@@ -323,6 +359,7 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
             (verifiedIdentity.neighborhood ?? null) !== identityPayload.neighborhood ||
             (verifiedIdentity.city ?? null) !== identityPayload.city ||
             (verifiedIdentity.uf ?? null) !== identityPayload.uf) {
+          setRequiresReload(true);
           setError("A gravação profissional foi confirmada, mas e-mail ou endereço não foram " +
             "confirmados na releitura. Reabra a ficha para conferir antes de tentar novamente.");
           return;
@@ -340,7 +377,7 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
   }
 
   async function archiveOrRestore() {
-    if (!existing || busy || !available || !acknowledged) return;
+    if (!existing || busy || requiresReload || !available || !acknowledged) return;
     if (reason.trim().length < 8 || reason.trim().length > 400 || publicTextProblem(reason, "identity")) {
       setError("Informe a justificativa de 8 a 400 caracteres, sem contatos privados."); return;
     }
@@ -457,6 +494,11 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
     {existing && contactSuspended && <p className="text-xs text-muted-foreground">
       Contato suspenso: o telefone é visível, mas sua alteração exige tratamento da restrição no banco.
     </p>}
+    <p className="text-xs text-muted-foreground">Registre somente modalidades confirmadas pelo profissional.</p>
+    {modalityBaseline === undefined ? <p role="status" className="text-xs text-muted-foreground">
+      Modalidades indisponíveis para esta revisão; serão preservadas sem alteração.
+    </p> : <ServiceModalityFields value={modalities} onChange={setModalities}
+      disabled={busy || requiresReload || Boolean(existing?.archived) || importedDemo} />}
     <fieldset className="grid min-w-0 gap-3 rounded-lg border border-border p-3" disabled={Boolean(existing) && !identityLoaded}>
       <legend className="px-1 text-sm font-bold text-foreground">E-mail e endereço cadastrais</legend>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-foreground">E-mail completo
@@ -523,12 +565,12 @@ export function AdminTechnicianRecordEditor({ sourceId, existing, createOrigin =
       <AdminTechnicianCoverageEditor technicianId={existing.technician_id} onSaved={onSaved} />}
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="min-h-11 rounded-lg border border-input px-4 text-foreground" onClick={onCancel}>Cancelar</button>
-      {existing && <button type="button" disabled={!available || busy || !acknowledged}
+      {existing && <button type="button" disabled={!available || busy || requiresReload || !acknowledged}
         onClick={() => void archiveOrRestore()}
         className="min-h-11 rounded-lg border border-amber-500/50 px-4 text-sm font-bold text-foreground disabled:opacity-50">
         {busy ? "Aguarde…" : existing.archived ? "Restaurar ficha" : "Arquivar ficha"}
       </button>}
-      <button type="submit" disabled={!available || busy || !acknowledged || Boolean(existing?.archived) || importedDemo || Boolean(existing && !identityLoaded)}
+      <button type="submit" disabled={!available || busy || requiresReload || !acknowledged || Boolean(existing?.archived) || importedDemo || Boolean(existing && !identityLoaded)}
         className="min-h-12 rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">
         {busy ? "Gravando no banco…" : existing ? "Salvar edição" : importedCreation ? "Salvar técnico" : "Adicionar técnico"}
       </button>
