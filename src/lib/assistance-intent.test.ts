@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAssistanceLead, normalizeAssistanceWhatsApp, assistanceLeadWhatsApp } from "./assistance-intent";
+import { buildAssistanceLead, normalizeAssistanceWhatsApp, assistanceLeadWhatsApp, validAssistanceContact, savedAssistanceWhatsApp } from "./assistance-intent";
 
 const data = { name:"Ana Clienta",email:"ana@example.com",service:"CFTV",when:"Hoje / urgente",problem:"Câmera parou de gravar ontem",city:"Curitiba",uf:"PR",neighborhood:"Batel" };
 describe("Funil comercial não concede contato pago",()=>{
@@ -53,7 +53,7 @@ describe("contexto privado e limites do CRM", () => {
     expect(lead?.message).toContain("especialidade=cftv");
     expect(lead?.message).toContain("servico=instalacao-cameras");
     expect(lead?.message).toContain("preferencia_na_busca=onsite");
-    expect(Object.keys(lead!)).toEqual(["name","email","subject","message"]);
+    expect(Object.keys(lead!)).toEqual(["name","email","whatsapp_e164","subject","message"]);
   });
   it("rejeita origem privada, texto livre na atribuição e códigos inválidos", () => {
     const lead = buildAssistanceLead({...data,mode:"managed",attribution:{sourcePath:"/redefinir-senha/secret",placement:"pessoa@example.com",utmSource:"telefone",utmCampaign:"eut-41999999999"},categorySlug:"nome@email.com",searchModality:"outro"});
@@ -65,4 +65,23 @@ describe("contexto privado e limites do CRM", () => {
     expect(lead!.message.length).toBeLessThanOrEqual(3000);
     expect(lead!.message).toContain("a".repeat(1400));
   });
+});
+
+it("aceita email ou WhatsApp, nunca canal ausente ou preenchido incorretamente", () => {
+  const base = {...data,mode:"managed" as const};
+  expect(buildAssistanceLead({...base,email:" ",whatsapp:"(41) 99999-1234"})).toMatchObject({email:null,whatsapp_e164:"+5541999991234"});
+  expect(buildAssistanceLead(base)).toMatchObject({email:data.email,whatsapp_e164:null});
+  expect(buildAssistanceLead({...base,whatsapp:"(41) 99999-1234"})).toMatchObject({email:data.email,whatsapp_e164:"+5541999991234"});
+  for (const [email,whatsapp] of [["",""],["","123"],["invalid","(41) 99999-1234"],[data.email,"123"],["a".repeat(256)+"@example.test",""]]) {
+    expect(validAssistanceContact(email,whatsapp)).toBe(false);
+    expect(buildAssistanceLead({...base,email,whatsapp})).toBeNull();
+  }
+});
+
+it("prioriza o campo estruturado; compatibilidade histórica apenas na linha dedicada", () => {
+  const legacy = buildAssistanceLead({...data,mode:"managed",whatsapp:"(41) 99999-1234"})!.message;
+  expect(savedAssistanceWhatsApp(legacy,null)).toBe("+5541999991234");
+  expect(savedAssistanceWhatsApp(legacy,"+5511999991234")).toBe("+5511999991234");
+  expect(savedAssistanceWhatsApp(legacy,"invalid")).toBeNull();
+  expect(savedAssistanceWhatsApp("Problema: +5541999991234",null)).toBeNull();
 });

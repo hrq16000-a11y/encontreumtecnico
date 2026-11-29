@@ -50,3 +50,11 @@ it("não transmite atribuição CRM nova ao WhatsApp", () => {
   expect(handoff).toContain("Problema de câmera");
   expect(handoff).not.toMatch(/Contexto interno do CRM|utm_campaign|preferencia_na_busca/);
 });
+
+it("handoff por WhatsApp sem e-mail não inventa endereço de retorno", () => {
+  const record = {...lead!,email:null,whatsapp_e164:"+5541999991234",message:"Solicitação originada no funil guiado do Encontre um Técnico.\nWhatsApp para retorno: +5541999991234\nProblema: descrição sintética"};
+  const text = new URL(buildSavedLeadWhatsAppUrl(record)).searchParams.get("text");
+  expect(text).toContain("WhatsApp para retorno: +5541999991234");
+  expect(text).not.toContain("E-mail para retorno:");
+  expect(() => buildSavedLeadWhatsAppUrl({...record,whatsapp_e164:null,message:"Apenas uma descrição sintética"})).toThrow();
+});

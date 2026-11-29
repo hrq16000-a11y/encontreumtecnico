@@ -356,3 +356,15 @@ it("localiza solicitação pelo protocolo UUID exato através da caixa existente
   expect(screen.getByText("Protocolo: "+id)).toBeTruthy();
   expect(mockDb.updates).toBe(0);
 });
+
+it("responde pelo WhatsApp estruturado mesmo sem email e mantém a leitura legada",async()=>{
+  mockDb.messages = [
+    {id:"00000000-0000-4000-8000-000000000003",name:"QA WA",email:null,whatsapp_e164:"+5541999991234",subject:"Pedido WA",message:"Descrição sintética",status:"nova",created_at:"2026-11-29T00:00:00Z"},
+    {id:"00000000-0000-4000-8000-000000000004",name:"QA legado",email:"qa@example.test",whatsapp_e164:null,subject:"Pedido histórico",message:"Solicitação originada no funil guiado do Encontre um Técnico.\nWhatsApp para retorno: +5511999991234",status:"nova",created_at:"2026-11-29T00:00:00Z"}
+  ];
+  render(<AdminMessageQueue/>);
+  await screen.findByText("Pedido WA");
+  expect(screen.getAllByRole("link",{name:"Responder por WhatsApp"}).map(a=>a.getAttribute("href"))).toEqual(["https://wa.me/5541999991234","https://wa.me/5511999991234"]);
+  expect(screen.getAllByRole("link",{name:"Responder por e-mail"})).toHaveLength(1);
+  expect(screen.getByRole("link",{name:"Responder por e-mail"}).getAttribute("href")).not.toContain("null");
+});

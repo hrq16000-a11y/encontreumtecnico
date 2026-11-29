@@ -1,0 +1,43 @@
+name: EUT H4B isolated contact channel + RLS gate
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/eut-assistance-contact-h4b-proposal-20261129.sql'
+      - 'docs/sql/tests/eut-assistance-contact-h4b-*.sql'
+      - '.github/workflows/eut-assistance-contact-h4b-ephemeral.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-contact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eut_fixture
+          POSTGRES_PASSWORD: local_only_not_a_secret
+          POSTGRES_DB: eut_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U eut_fixture -d eut_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: eut_fixture
+      PGPASSWORD: local_only_not_a_secret
+      PGDATABASE: eut_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: Install baseline with synthetic roles and existing policies
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-assistance-contact-h4b-fixture-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261109010936_0202e169-bab4-40ea-9a3a-344d485ef8da.sql
+          psql -X -v ON_ERROR_STOP=1 -c "GRANT ALL ON public.contact_messages TO anon, authenticated"
+          psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO public.contact_messages (name,email,subject,message) VALUES ('Legacy QA','legacy@example.test','Legacy QA','Synthetic request')"
+      - name: Apply exact reviewed migration
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-assistance-contact-h4b-proposal-20261129.sql
+      - name: Validate contact alternatives, failures, existing records, role isolation
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-assistance-contact-h4b-assertions-20261129.sql

@@ -346,3 +346,28 @@ it("não reenvia solicitação inconclusiva reaberta com o mesmo protocolo", asy
   expect(insert).not.toHaveBeenCalled();
   expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
 });
+
+it("registra com WhatsApp válido e e-mail ausente somente após consentimento", async () => {
+  const insert = vi.fn().mockResolvedValue({error:null});
+  const {supabase} = await import("@/integrations/supabase/client");
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  directoryMock.draft = {mode:"managed",step:2,name:"Cliente sintético",email:"",whatsapp:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+  render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+  const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+  const email = screen.getByRole("textbox",{name:"E-mail para resposta"});
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(submit).toHaveProperty("disabled",true);
+  fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"123"}});
+  expect(submit).toHaveProperty("disabled",true);
+  fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"(41) 99999-1234"}});
+  expect(email).toHaveProperty("required",false);
+  expect(submit).toHaveProperty("disabled",false);
+  fireEvent.change(email,{target:{value:"invalid"}});
+  expect(submit).toHaveProperty("disabled",true);
+  fireEvent.change(email,{target:{value:""}});
+  fireEvent.click(submit);
+  await screen.findByText("Pedido registrado!");
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(insert.mock.calls[0]?.[0]).toMatchObject({email:null,whatsapp_e164:"+5541999991234"});
+  expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeTruthy();
+});

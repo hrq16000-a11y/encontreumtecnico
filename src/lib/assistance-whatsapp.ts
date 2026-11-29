@@ -1,24 +1,26 @@
+import { savedAssistanceWhatsApp, validAssistanceEmail } from "./assistance-intent";
 import { assistanceWhatsAppDetails } from "./assistance-attribution";
 /** Prepared client-initiated WhatsApp handoff AFTER durable database insert.
  * This does not send a message, confirm delivery or unlock any private number.
  * Keep the destination out of public profiles, CTAs and SEO markup.
  */
 const BUSINESS_WHATSAPP = "5541997452053";
-export type SavedAssistanceLead = { name: string; email: string; subject: string; message: string; id?: string };
+export type SavedAssistanceLead = { name: string; email: string | null; whatsapp_e164?: string | null; subject: string; message: string; id?: string };
 
 export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
   const name = lead.name.trim().slice(0, 100).replace(/[\r\n<>]/g, " ");
-  const email = lead.email.trim().slice(0, 255).replace(/[\r\n<>]/g, " ");
+  const email = lead.email?.trim() || "";
+  const phone = savedAssistanceWhatsApp(lead.message, lead.whatsapp_e164);
   const subject = lead.subject.trim().slice(0, 160).replace(/[\r\n<>]/g, " ");
   const details = assistanceWhatsAppDetails(lead.message).trim().slice(0, 2500).replace(/[<>]/g, "");
-  if (!name || !email || !subject || !details) throw new Error("Invalid saved lead");
+  if (!name || (!email && !phone) || (email && !validAssistanceEmail(email)) || !subject || !details) throw new Error("Invalid saved lead");
   const msg = [
     "Olá, equipe Encontre um Técnico!",
     "Já registrei este pedido no funil do portal e gostaria de continuar o atendimento.",
     "",
     ...(lead.id && /^[0-9a-f-]{36}$/i.test(lead.id) ? ["Protocolo: " + lead.id] : []),
     "Cliente: " + name,
-    "E-mail para retorno: " + email,
+    ...(email ? ["E-mail para retorno: " + email.replace(/[<>]/g, " ")] : []),
     "Assunto: " + subject,
     "",
     details,

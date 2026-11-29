@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Headset, MapPin, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
-import { buildAssistanceLead, normalizeAssistanceWhatsApp, type AssistanceMode } from "@/lib/assistance-intent";
+import { buildAssistanceLead, normalizeAssistanceWhatsApp, validAssistanceContact, validAssistanceEmail, type AssistanceMode } from "@/lib/assistance-intent";
 import { buildSavedLeadWhatsAppUrl, type SavedAssistanceLead } from "@/lib/assistance-whatsapp";
 import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 import { useActiveCategories } from "@/hooks/use-active-categories";
@@ -161,8 +161,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   async function finish() {
     if (!mode || submitLock.current || uncertain) return;
     setError("");
-    if (name.trim().length < 2 || !email.includes("@") || (whatsapp.trim() && !normalizeAssistanceWhatsApp(whatsapp)) || !consent) {
-      setError("Confira seu nome, o e-mail exigido pelo registro atual, o WhatsApp (se informado) e a autorização.");
+    if (name.trim().length < 2 || !validAssistanceContact(email, whatsapp) || !consent) {
+      setError("Confira seu nome, informe um WhatsApp com DDD ou e-mail válido e confirme a autorização.");
       return;
     }
     const canonical = assistanceDirectoryFilters(service, categories, activeServices);
@@ -372,13 +372,14 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <input className={input} required minLength={2} maxLength={100} value={name} onChange={e => {preserve({name:e.target.value});setName(e.target.value)}} autoComplete="name" />
             </label>
             <label className="block text-sm font-semibold text-foreground">WhatsApp (preferencial)
-              <input className={input} type="tel" inputMode="tel" autoComplete="tel" maxLength={24} value={whatsapp}
+              <input className={input} type="tel" inputMode="tel" autoComplete="tel" required={!validAssistanceEmail(email)} maxLength={24} value={whatsapp}
                 onChange={e => {preserve({whatsapp:e.target.value});setWhatsapp(e.target.value)}} placeholder="(DDD) 99999-9999" />
               {whatsapp.trim() && !normalizeAssistanceWhatsApp(whatsapp) && <span className="block text-xs text-destructive">Informe o número com DDD.</span>}
             </label>
-            <label className="block text-sm font-semibold text-foreground sm:col-span-2">E-mail para resposta
-              <input className={input} aria-label="E-mail para resposta" required type="email" maxLength={255} value={email} onChange={e => {preserve({email:e.target.value});setEmail(e.target.value)}} autoComplete="email" />
-              <span className="block text-xs font-normal text-muted-foreground">O registro atual ainda exige este campo. O WhatsApp é o canal preferencial quando informado.</span>
+            <label className="block text-sm font-semibold text-foreground sm:col-span-2">E-mail para resposta {normalizeAssistanceWhatsApp(whatsapp) ? "(opcional)" : "(alternativa)"}
+              <input className={input} aria-label="E-mail para resposta" required={!normalizeAssistanceWhatsApp(whatsapp)} type="email" maxLength={255} value={email} onChange={e => {preserve({email:e.target.value});setEmail(e.target.value)}} autoComplete="email" />
+              <span className="block text-xs font-normal text-muted-foreground">Informe pelo menos um canal válido. Com WhatsApp válido, o e-mail é opcional.</span>
+              {email.trim() && !validAssistanceEmail(email) && <span className="block text-xs text-destructive">Confira o formato do e-mail.</span>}
             </label>
           </div>
           <label className="flex items-start gap-2 text-xs leading-5 text-foreground">
@@ -392,7 +393,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
           <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
-            <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !email.includes("@") || Boolean(whatsapp.trim() && !normalizeAssistanceWhatsApp(whatsapp))}
+            <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !validAssistanceContact(email, whatsapp)}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">
               {sending ? "Registrando pedido…" : mode === "managed" ? "Solicitar gestão sem antecipação" : "Registrar interesse e continuar"}
             </button>
