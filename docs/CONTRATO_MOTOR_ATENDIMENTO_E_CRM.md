@@ -45,3 +45,8 @@
 ## 7. Perfil local — hrq16000-a11y/encontreumtecnico
 
 Portal de indicação e descoberta: aplicar modalidade e evidência somente ao tipo de solicitação de serviço pertinente; não bloquear busca, inscrições, suporte de cadastro ou pedidos sem natureza técnica. Não converter tarifa de contato/indicação em cobrança de atendimento remoto, nem intermediar pagamento do prestador. R$ 69,99 somente se este projeto tiver oferta técnica própria homologada, distinguindo-a das condições do profissional. Preservar catálogo, cobertura nacional, match, consentimento, perfil e contratos de indicação.
+
+## Evidência operacional EUT — 29/11/2026
+
+- #544 e #547/H4A publicadas: funil compartilhado grava no registro privado existente `contact_messages` antes da handoff voluntária de WhatsApp; UUID estável, gravação inconclusiva bloqueada na retomada, busca pelo protocolo inteiro no módulo `/admin/mensagens`. Campos de origem permitidos e resolução canônica são privados, sem novos metadados na URL de WhatsApp ou analytics. Não há novo CRM, banco ou funil. Ver [contrato do Pilar 1 e evidências H4A](CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md).
+- A etapa de consentimento ainda precede a gravação final (não há persistência progressiva de dados pessoais incompletos). O e-mail permanece obrigatório pelo schema vigente; WhatsApp preferencial já disponível, mas não há coluna estruturada. Google Sheets privado preparado separadamente **não está sincronizado**. H4B requer autorização específica, contrato SQL/RLS auditado, credencial segura no servidor, projeção idempotente e testes isolados; não enviar dados reais antes de homologação. O clique em WhatsApp não prova entrega. Nenhuma mudança comercial.
