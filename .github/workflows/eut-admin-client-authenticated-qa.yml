@@ -1,0 +1,105 @@
+name: EUT A1.8 client CRUD and bilateral proof authenticated QA
+on:
+  pull_request:
+    paths:
+      - '.github/qa/eut-admin-client-a18/**'
+      - '.github/workflows/eut-admin-client-authenticated-qa.yml'
+      - 'src/components/admin-client-record-dialog.tsx'
+      - 'src/components/admin-client-link-proof.tsx'
+      - 'src/components/client-link-proof-accept.tsx'
+      - 'src/lib/admin-client-record-client.ts'
+      - 'src/lib/client-link-proof-client.ts'
+      - 'docs/sql/eut-admin-client-*-proposal-20261129.sql'
+      - 'docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql'
+permissions:
+  contents: read
+concurrency:
+  group: eut-a18-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated-auth-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SUPABASE_ACCESS_TOKEN: ''
+      SUPABASE_DB_PASSWORD: ''
+      PGHOST: 127.0.0.1
+      PGPORT: '54322'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      PGOPTIONS: '-c eut.qa_a18=local-disposable'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.81.3'
+      - uses: oven-sh/setup-bun@v2
+      - name: Local disposable Auth, gateway and PostgreSQL
+        working-directory: .github/qa/eut-admin-client-a18
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor,mailpit >"$RUNNER_TEMP/a18-start.txt" 2>&1 || { echo 'Local Supabase startup failed'; exit 1; }
+          supabase status -o env >"$RUNNER_TEMP/a18-local.env"
+          set -a
+          source "$RUNNER_TEMP/a18-local.env"
+          set +a
+          node --input-type=module -e '
+            const db=new URL(process.env.DB_URL||"");
+            if(process.env.API_URL!=="http://127.0.0.1:54321"||db.hostname!=="127.0.0.1"||db.port!=="54322"||db.pathname!=="/postgres"||!process.env.ANON_KEY||!process.env.SERVICE_ROLE_KEY)throw Error("Local-only guard");
+          '
+      - name: Install exact reviewed proposals on fresh isolated fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          psql -X -v ON_ERROR_STOP=1 -f .github/qa/eut-admin-client-a18/fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-records-proposal-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-unified-proposal-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-link-proof-proposal-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-link-finalize-proposal-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"
+          # Give the local PostgREST schema-cache notification time to complete; never retry a write.
+          sleep 3
+      - name: Real GoTrue tokens, authorization, CRUD, proof, logout, replay and audit
+        run: node .github/qa/eut-admin-client-a18/authenticated-check.mjs
+      - name: Install existing app dependencies and isolated browser tooling
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/eut-a18-browser" --no-save --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/eut-a18-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real Chromium component flow at 390, 768, 1440 px; blocked external requests
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/a18-local.env"
+          set +a
+          export VITE_EUT_QA_LOCAL_API="$API_URL"
+          export VITE_EUT_QA_LOCAL_ANON="$ANON_KEY"
+          export VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED=true
+          export VITE_EUT_CLIENT_LINK_PROOFS_ENABLED=true
+          ./node_modules/.bin/vite --config .github/qa/eut-admin-client-a18/vite.config.mjs >"$RUNNER_TEMP/a18-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4179/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4179/ >/dev/null
+          node .github/qa/eut-admin-client-a18/browser-check.mjs
+      - name: Destroy disposable stack and temporary logs
+        if: always()
+        working-directory: .github/qa/eut-admin-client-a18
+        shell: bash
+        run: |
+          supabase stop --no-backup > /dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/a18-local.env" "$RUNNER_TEMP/a18-start.txt" "$RUNNER_TEMP/a18-vite.log"
