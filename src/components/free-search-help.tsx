@@ -11,6 +11,7 @@ const LazyAssistanceFunnel = lazy(() =>
 );
 import type { FreeHelpContext } from "@/lib/free-search-help";
 import { resolvePublicHelpContext } from "@/lib/public-help-context";
+import { useAssistanceViewport } from "@/hooks/use-assistance-viewport";
 
 /** Global guided service intake. Opens on explicit click or regional zero-results.
  * No free phone reveal, payment bypass or external WhatsApp jump.
@@ -29,6 +30,10 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
   const [context, setContext] = useState<FreeHelpContext>({});
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Historical LPs keep their existing presentation and draft scopes.
+  const keyboardAware = !/^\/lp[234](?:\/|$)/.test(pathname);
+  useAssistanceViewport(open && keyboardAware, overlayRef);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const trackedOpen = useRef(false);
@@ -54,7 +59,7 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") { setOpen(false); return; }
       if (event.key !== "Tab" || !dialogRef.current) return;
@@ -84,8 +89,8 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", key);
-      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
-      else triggerRef.current?.focus();
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus({ preventScroll: true });
+      else triggerRef.current?.focus({ preventScroll: true });
     };
   }, [open]);
   // Mobile quick tabs expose help without a floating button covering results.
@@ -99,18 +104,18 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
         <LifeBuoy className="h-5 w-5" aria-hidden="true" /> Preciso de ajuda
       </button>}
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/65 backdrop-blur-[3px] sm:items-center sm:p-4"
+        <div ref={overlayRef} className={"fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/65 backdrop-blur-[3px] sm:items-center sm:p-4" + (keyboardAware ? " eut-assistance-viewport" : "")}
           onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section id="eut-free-help-dialog" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
             aria-labelledby="eut-help-title"
             className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-2xl">
-            <div className="relative shrink-0 bg-gradient-to-r from-brand-navy to-primary px-4 py-3 text-white sm:px-5">
+            <div data-assistance-header className="relative shrink-0 bg-gradient-to-r from-brand-navy to-primary px-4 py-3 text-white sm:px-5">
               <button type="button" ref={closeRef} onClick={() => setOpen(false)}
                 aria-label="Fechar atendimento" className="absolute right-3 top-2 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
               <h2 id="eut-help-title" className="pr-12 text-lg font-extrabold leading-tight text-white">Solicitar atendimento</h2>
-              <p className="mt-1 pr-12 text-xs text-white/90">Descreva o problema; a equipe orientará você.</p>
+              <p data-assistance-subtitle className="mt-1 pr-12 text-xs text-white/90">Descreva o problema; a equipe orientará você.</p>
             </div>
             <div className="min-h-0 overflow-y-auto overscroll-contain" data-assistance-scroll>
             <Suspense fallback={
