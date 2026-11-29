@@ -162,3 +162,16 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - **NO-GO de ativação:** confirmar backup recuperável e janela/rollback (sem excluir fichas, ledger, provas/vínculos ou auditoria), staging integral ou prova equivalente de esquema, autorização específica do pacote A1.2→A1.3→A1.5→A1.6 exato de #585 e configuração server/client autorizada. Executar cada passo com preflight/pós-condição e parar em conflito. Manter flags desligadas até todos os gates; revalidar alias/rollback e publicar release isolada apenas após autorização e validação. Não executar SQL hospedado automaticamente, nem gerar registros de QA produtivos.
 - Vercel reconsultado pelo hostname: READY `ce86cf462ee5a3bff69336c58235069d5cd91179` / `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`, alias oficial, aliasError nulo. Frente H5G de acessibilidade/CEP/bairro mais recente que o READY citado na #585; não regredir a release. O registro H4C da planilha existente privada foi reconfirmado por metadados Drive (shared=false); integração segue pendente, sem ler/escrever células, sem novo documento ou transferência de PII.
 - Contagem executiva do roteiro: **A1 permanece aberta; A2–A12, B1–B2 ainda aguardam aceite integral (14 frentes contando A1, sem confundir micro-rodadas com fases)**. A1.8 já encerrada, A1.9 avançou na inspeção. O próximo recorte técnico é backup/paridade/ativação autorizada; partes independentes podem ser preparadas sem ultrapassar os gates e sem abandonar H4C. Nenhum deploy necessário para esta entrega documental e consulta read-only.
+
+
+## Correção de checkpoint — shell administrativo publicado (29/11/2026)
+
+A observação anterior de que o READY ainda envolvia o `AdminWorkspace` dentro do `PageShell` comercial está **superada** para a rota administrativa oficial.
+
+- No Production READY #477 (`c20a6145e3c93f9004406be08befc14f6c2e2ab3`), `src/routes/admin.tsx` usa `AdminShell` sempre que a rota não está embutida no contexto histórico LP2. `PageShell` permanece somente no contexto LP2, que deve continuar preservado.
+- `src/components/admin-shell.tsx` publicado contém topbar administrativa sticky de 60 px, identidade/avatar autenticados, link “Ver site”, logout real, skip-link e breadcrumbs; a área administrativa fica separada da navegação pública.
+- `AdminNavigation` já possui sidebar, busca/favoritos/recentes e drawer mobile acessível transportado pela #610. Não reconstruir esses componentes.
+- Smoke HTTP atual: `/`, `/tecnicos`, `/servicos`, `/admin`, `/area-cliente` e `/area-tecnico` retornaram 200 no domínio oficial. HTTP 200 confirma entrega da rota, não autenticação nem QA visual.
+- A inspeção de código foi feita diretamente no SHA de produção, não inferida pela main. Os arquivos de shell e navegação publicados devem ser preservados.
+
+**Pendência real desta frente:** homologação visual autenticada do painel em 390/768/1440, inclusive estado de sessão/roles e navegação, quando houver preview autenticado acessível. A limitação de SSO do preview e o cancelamento do preview da #616 não autorizam forçar configuração de build. Corrigir apenas diferenças observadas; não recriar shell, topbar, breadcrumbs ou drawer.
