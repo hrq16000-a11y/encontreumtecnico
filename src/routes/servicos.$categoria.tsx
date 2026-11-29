@@ -53,6 +53,7 @@ export const Route = createFileRoute("/servicos/$categoria")({
         { "script:ld+json": {
           "@context": "https://schema.org",
           "@type": "CollectionPage",
+          "@id": canonical,
           name: category.name + " — Encontre um Técnico",
           description,
           inLanguage: "pt-BR",
