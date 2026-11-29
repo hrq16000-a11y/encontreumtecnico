@@ -463,3 +463,18 @@ html {
   .eut-assistance-viewport [data-choice-suggestions] { position: static; }
   .eut-assistance-viewport [data-choice-suggestions] [role="listbox"] { max-height: min(10rem, 32vh); }
 }
+
+/* Official discovery and assistance surfaces: preserve historical LP styling. */
+@media (prefers-reduced-motion: reduce) {
+  :where(.eut-assistance-viewport, .eut-discovery-surface),
+  :where(.eut-assistance-viewport, .eut-discovery-surface) * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:where(.eut-assistance-viewport, .eut-discovery-surface) :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.eut-assistance-viewport [data-assistance-header] button:focus-visible { outline-color: white; }

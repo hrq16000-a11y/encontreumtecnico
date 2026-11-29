@@ -67,10 +67,11 @@ describe("Funil flutuante de atendimento", () => {
     expect(document.activeElement).toBe(close);
     expect(pressTab(false)).toBe(false); // Internal forward navigation remains native.
 
+    expect(outside.closest("[inert]")).toBeTruthy();
+    expect(trigger.closest("[inert]")).toBeTruthy();
     outside.focus();
-    expect(pressTab(false)).toBe(true);
     expect(document.activeElement).toBe(close);
-    outside.focus();
+    expect(pressTab(false)).toBe(false);
     expect(pressTab(true)).toBe(true);
     expect(document.activeElement).toBe(draft);
     expect((draft as HTMLTextAreaElement).value).toBe("Texto preservado durante a navegação");
@@ -78,6 +79,7 @@ describe("Funil flutuante de atendimento", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    expect(outside.closest("[inert]")).toBeNull();
   });
 
   it.each(["/area-tecnico", "/lp2/meu-perfil"])("não sobrepõe o rodapé sticky do Wizard em 390px (%s), sem desativar o atendimento", async (pathname) => {

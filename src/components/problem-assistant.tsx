@@ -113,6 +113,7 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
       </form>
       )}
 
+      {draftReady && <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{loading ? "Analisando problema…" : result?.ok && handoff ? (preparing ? "Conferindo catálogo…" : handoff.label ? "Especialidade sugerida: " + handoff.label : "Escolha uma especialidade ou peça orientação.") : ""}</p>}
       {result && !result.ok && <p role="alert" className="mt-4 text-sm text-destructive">{result.error}</p>}
       {result?.ok && handoff && (
         <div className="mt-4 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
