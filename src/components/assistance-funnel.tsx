@@ -152,11 +152,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     else setCityIbgeId(null);
   }, [city, uf, cities]);
 
-  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual") {
+  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual", replaceNeighborhood = false) {
     cityEdited.current = true;
     const moved = placeKey(city) !== placeKey(area.city) || uf !== area.uf;
     setCity(area.city); setUf(area.uf); setCityIbgeId(null); setLocationSource(source);
-    const nextNeighborhood = moved ? area.neighborhood : neighborhood || area.neighborhood;
+    const nextNeighborhood = moved || replaceNeighborhood ? area.neighborhood : area.neighborhood || neighborhood;
     setNeighborhood(nextNeighborhood);
     if (area.city && area.uf) rememberServiceLocality({ ...area, neighborhood: nextNeighborhood, source });
     preserve({ city: area.city, uf: area.uf, locationSource: source, locationEdited: true, neighborhood: nextNeighborhood });
@@ -359,6 +359,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-muted-foreground">Região do atendimento</p>
                 <p className="mt-1 text-sm font-bold" role="status">{cityIbgeId ? city + "/" + uf : regionalLoading || citiesLoading ? "Identificando sua região…" : "Localidade ainda não confirmada"}</p>
+                {cityIbgeId && neighborhood && <p className="text-xs font-medium text-foreground">Bairro: {neighborhood}</p>}
                 {cityIbgeId && <p className="text-xs text-muted-foreground">{locationSource === "ip" ? "Sugerida pelo IP · aproximada" : locationSource === "gps" ? "Sugerida pelo dispositivo" : "Localidade informada"} · pode corrigir.</p>}
                 {!cityIbgeId && city && !citiesLoading && <p className="text-xs text-muted-foreground">Município informado ou sugerido não confirmado: {city}/{uf}.</p>}
               </div>
@@ -371,7 +372,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               onLocated={area => updateArea(area, "gps")} /></div>}
             {showLocationEditor && <div className="mt-3 grid gap-3">
               <UnifiedMunicipalityChoice id={fieldId + "-city"} city={city} uf={uf}
-                onChange={(name, state, id) => { updateArea({city:name,uf:state,neighborhood:""}, "manual"); setCityIbgeId(id); closeLocationEditor(); }} />
+                onChange={(name, state, id, bairro) => { updateArea({city:name,uf:state,neighborhood:bairro ?? ""}, "manual", bairro !== undefined); setCityIbgeId(id); closeLocationEditor(); }} />
               <CustomerLocationButton autoIfGranted={false} compact onLocated={area => { updateArea(area, "gps"); closeLocationEditor(); }} />
               <label className="block text-xs font-semibold">Bairro (opcional)
                 <input className={input} value={neighborhood} maxLength={80} onChange={e => {

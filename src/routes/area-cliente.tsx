@@ -548,9 +548,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                   }} />}
                   {locationEditor && <>
                     <UnifiedMunicipalityChoice id="cliente-localidade" city={form.city} uf={localityUf}
-                      onChange={(city,uf) => {
-                        const nextForm = {...form, city, region: placeKey(city) === placeKey(form.city) ? form.region : ""};
-                        rememberServiceLocality({city,uf,neighborhood:"",source:"manual"});
+                      onChange={(city,uf,_id,bairro) => {
+                        const nextForm = {...form, city, region: bairro ?? (placeKey(city) === placeKey(form.city) ? form.region : "")};
+                        rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        if (bairro !== undefined) setLocationEditor(false);
                         saveLiveDraft(nextForm,step); setForm(nextForm); setShareNow(false);
                       }} />
                     <label className="text-sm font-medium text-foreground">Bairro ou região aproximada (opcional)
