@@ -195,7 +195,7 @@ describe("Localidade do atendimento guiado", () => {
     const {rerender} = render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
     const service = screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement;
     fireEvent.change(service, {target:{value:"Redes e Wi-Fi"}});
-    fireEvent.click(screen.getByRole("option", {name:"Redes e Wi-Fi",exact:true}));
+    fireEvent.click(screen.getByRole("option", {name:/^Redes e Wi-Fi$/}));
     directoryMock.servicesLoading = false;
     rerender(<AssistanceFunnel context={context} onClose={vi.fn()} />);
     expect(service.value).toBe("Redes e Wi-Fi");
