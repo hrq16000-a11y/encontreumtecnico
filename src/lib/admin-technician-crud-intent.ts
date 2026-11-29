@@ -139,6 +139,7 @@ export function prepareAdminTechnicianEdit(
         coverageCityIds: [...coverage], radiusKm: draft.radiusKm,
         neighborhood, categorySlugs: [...draft.categorySlugs],
         serviceSlugs: [...draft.serviceSlugs], phone,
+        ...(Array.isArray(modalityDeclaration) ? { serviceModalities: modalityDeclaration } : {}),
       },
       auditPreview: {
         cityChanged: "pending_server_comparison", coverageCityCount: coverage.length,
