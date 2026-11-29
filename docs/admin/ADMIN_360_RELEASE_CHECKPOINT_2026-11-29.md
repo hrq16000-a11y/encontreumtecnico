@@ -127,3 +127,40 @@ Este bloco prevalece sobre os checkpoints de produção anteriores deste documen
 - **Catálogo E2.1:** 2/26 serviços ativos; 24/26 pendentes conforme último snapshot read-only. Não declarar ativação concluída.
 
 Nenhuma migração, escrita de dados, alteração de RLS, sincronização real com Sheets ou publicação da PR #616 ocorreu nesta atualização.
+
+
+## Retomada A1.8 — evidências de homologação e gate produtivo (29/11/2026, 22:58 UTC)
+
+### PR #585 — homologação concluída e integração confirmada
+
+- Estado GitHub: **closed / merged**.
+- HEAD homologado: `76a975075f94b1b008c5d14ba78c106c4a33763c`.
+- Merge na main: `785c96a338dcd3a08010696f48ec98c797c8c862f`.
+- CI geral: [46290467170](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46290467170) — SUCCESS.
+- PostgreSQL descartável: [46290467209](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46290467209) — SUCCESS.
+- GoTrue/PostgREST + QA autenticada Chromium: [46290467157](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46290467157) — SUCCESS.
+- Chromium cobriu 390, 768 e 1440 px com autenticação real do ambiente isolado, CRUD de cliente, prova bilateral, titularidade, logout, concorrência, idempotência, HTTP 409, auditoria e verificações de privacidade. As rotas externas foram bloqueadas no harness.
+- Não repetir esse gate sem alteração material nos arquivos ou contratos testados.
+
+### Limite explícito — merge não é ativação A1 em produção
+
+A homologação acima foi executada em infraestrutura descartável/local. Ela não comprova instalação das tabelas/RPCs no Supabase produtivo nem publicação da A1.8.
+
+A inspeção read-only do projeto oficial `pqtzhctvjbfcunmrvxne` encontrou ausência das três tabelas A1 e das RPCs de ficha/prova/finalização consultadas. A função `eut_admin_users_unified_360` instalada possui md5(prosrc) `dcc84f415eb99c8778a696626790fef4`, igual ao baseline versionado v1.2. O hash `26a2cfed75029965b10761ff8a29f8a2` representa o contrato pós-A1.3, não o esperado no banco antes da ativação. Não há divergência de baseline que autorize reescrita da função.
+
+### A1.9 — gates ainda obrigatórios
+
+1. Obter backup externo realmente restaurável, abrangendo os objetos afetados em `auth`, `storage`, schemas públicos, funções, triggers, FKs, policies, grants e RLS; provar a restauração em ambiente isolado.
+2. Comparar integralmente os cinco baselines com objetos, assinaturas, defaults, triggers, policies, ACLs e dependências do projeto produtivo.
+3. Revalidar o replay e o rollback em ambiente descartável, preservando a ordem de dependências.
+4. Somente após esses gates, aprovar o cutover sequencial A1.2 → A1.3 → A1.5 → A1.6, com autorização específica, QA autenticada e release isolada.
+5. Manter flags desligadas e não executar `db push`, `migration repair`, reset, DDL ou escrita produtiva enquanto backup, restore, paridade e autorização não estiverem comprovados.
+
+A contagem de migrations permanece: 86/86 versões registradas têm arquivo SQL correspondente na candidata #595; cinco baselines permanecem não aplicadas. A1.8 está homologada e integrada, mas não operacional em produção.
+
+### Coordenação das frentes paralelas
+
+- A main recebeu o checkpoint V3 em `ff300e1102160be77067803887ba34a8ec2e1f53`. As branches #595 e #555 devem incorporar essa documentação por merge de históricos, sem rebase/force-push e sem alterar seus arquivos funcionais.
+- #595 continua Draft/NO-GO por backup restaurável e paridade integral; a reconciliação Git não libera migração produtiva.
+- #555 continua Draft/desativada; OAuth/escopos Google, retenção/corte temporal, configuração server-only e piloto sintético idempotente permanecem gates. Nenhum contato real foi transferido.
+- #616 continua em release isolada sobre Production READY #477. 19/19 workflows e revisão Codex passaram; preview cancelado pelo `Ignored Build Step`; homologação autenticada/visual permanece pendente. Não promover a main inteira nem publicar a candidata sem esse gate.
