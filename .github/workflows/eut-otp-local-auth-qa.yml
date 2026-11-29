@@ -67,10 +67,13 @@ jobs:
           DO $
           BEGIN
             IF (SELECT count(*) FROM public.eut_ibge_municipalities) <> 5571
+               OR to_regclass('public.eut_admin_management_log') IS NULL
+               OR to_regprocedure('public.eut_admin_technician_action(uuid,text,jsonb,text)') IS NULL
+               OR to_regprocedure('public.eut_admin_legacy_action(bigint[],text,text,text)') IS NULL
                OR to_regprocedure('public.eut_account_operational()') IS NULL
                OR to_regprocedure('public.eut_admin_accounts_snapshot(text,text,integer)') IS NULL
                OR to_regprocedure('public.eut_admin_account_edit_name(uuid,text,text)') IS NULL THEN
-              RAISE EXCEPTION 'Local IBGE or account-moderation baseline missing/incomplete';
+              RAISE EXCEPTION 'Local IBGE or admin-audit/moderation baseline missing/incomplete';
             END IF;
           END $;
           SQL

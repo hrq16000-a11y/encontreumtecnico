@@ -178,3 +178,12 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - Consulta read-only em produção confirmou a existência de `eut_account_operational()`, `eut_admin_accounts_snapshot`, `eut_admin_account_edit_name`, dois guards, duas policies, dois triggers e a constraint de auditoria correspondente. Isso comprova presença dos objetos, não igualdade integral dos corpos/ACLs; a comparação completa continua pendente antes de qualquer reconciliação remota.
 - A PR #595 agora inclui o segundo baseline versionado `20261111000000`. O replay local passa a ter **88 arquivos**: 86 versões já registradas remotamente e dois baselines de SQL manual previamente aplicado, ausentes do histórico remoto. O workflow local exige os três objetos principais antes de executar o OTP.
 - Nenhum SQL, migration repair, DDL ou dado foi executado em produção. Ambos os baselines precisam de backup externo restaurável e comparação integral antes de serem registrados como aplicados no projeto remoto.
+
+
+### Terceira dependência SQL manual — auditoria administrativa (29/11/2026)
+
+- O replay avançou pelo catálogo IBGE e pelo baseline de moderação, mas a migração local seguinte encontrou `public.eut_admin_management_log` ausente.
+- A origem foi localizada em `docs/sql/eut-admin-management-actions-20261111.sql`, que cria a tabela privada de auditoria, política SELECT exclusiva de admin, índice, triggers e RPCs administrativos. O script também não consta em `supabase_migrations`.
+- Consulta read-only em produção confirmou nove colunas, PK, constraint de tipo, índice recente, RLS, policy SELECT para admin, grants restritos e existência das duas funções de auditoria e duas RPCs. Nenhuma linha da auditoria foi lida.
+- A PR #595 adiciona o baseline `20261111000000` para o log de gestão e reposiciona a moderação de contas para `20261111000001`, respeitando dependências. O replay local passa a ter **89 arquivos**: 86 migrations remotas e três baselines de SQL manual.
+- Nenhuma alteração produtiva. Os três baselines continuam sem registro no histórico remoto e exigem backup externo restaurável e comparação integral antes de qualquer repair ou aplicação.
