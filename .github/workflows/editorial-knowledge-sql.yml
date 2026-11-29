@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'docs/sql/eut-editorial-knowledge-*.sql'
+      - 'docs/sql/eut-price-references-*.sql'
       - 'scripts/test-editorial-knowledge-sql.sh'
       - '.github/workflows/editorial-knowledge-sql.yml'
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Confirm PostgreSQL client
         run: psql --version
-      - name: Test isolated editorial schema and audit
+      - name: Test isolated editorial and price reference contracts
         env:
           PGPASSWORD: local_fixture_only
         run: bash scripts/test-editorial-knowledge-sql.sh
