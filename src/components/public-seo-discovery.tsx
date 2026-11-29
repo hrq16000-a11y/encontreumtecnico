@@ -2,6 +2,7 @@ import { ArrowUpRight, MapPin, Network, Search, Wrench } from "lucide-react";
 import { AdSensePublicUnit } from "@/components/adsense-public-unit";
 import { TechnicianAvatar } from "@/components/technician-avatar";
 import { getEnrichedServiceCategory } from "@/lib/service-catalog";
+import { openFreeHelp } from "@/lib/free-search-help";
 import {
   categoryGraphPath, cityGraphPath, type GraphCategory, type GraphCity,
   type GraphProfile, type RelatedGraphProfile,
@@ -131,7 +132,12 @@ export function PublicSeoDirectory({
         <a href="/tecnicos" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
           <Search className="h-4 w-4" aria-hidden="true" /> Explorar todos os técnicos
         </a>
-        <a href="/contato" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/25 bg-background px-5 py-2 text-sm font-semibold text-primary hover:bg-accent">
+        <a href="/contato" aria-haspopup="dialog" onClick={event => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          event.currentTarget.focus();
+          openFreeHelp({ mode: "managed" });
+        }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/25 bg-background px-5 py-2 text-sm font-semibold text-primary hover:bg-accent">
           Pedir ajuda <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </a>
       </div>

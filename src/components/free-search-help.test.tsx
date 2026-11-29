@@ -2,17 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FreeSearchHelp } from "./free-search-help";
 import { openFreeHelp } from "@/lib/free-search-help";
-const routeState = vi.hoisted(() => ({ pathname: "/tecnicos" }));
+const routeState = vi.hoisted(() => ({ pathname: "/tecnicos", matches: [] as { routeId: string; pathname: string; status: string; loaderData?: unknown }[] }));
 vi.mock("@tanstack/react-router", () => ({
-  useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
-    select({ location: { pathname: routeState.pathname } }),
+  useRouterState: ({ select }: { select: (state: { location: { pathname: string }; matches: typeof routeState.matches }) => unknown }) =>
+    select({ location: { pathname: routeState.pathname }, matches: routeState.matches }),
 }));
 
 vi.mock("./assistance-funnel", () => ({
-  AssistanceFunnel: ({ context }: { context: { city?: string; service?: string } }) =>
-    <div><div data-testid="guided-funnel">Etapa 1 de 3 · {context.city ?? ""} · {context.service ?? ""}</div><textarea aria-label="Rascunho de teste" /></div>,
+  AssistanceFunnel: ({ context }: { context: { city?: string; service?: string; categorySlug?: string } }) =>
+    <div><div data-testid="guided-funnel">Etapa 1 de 3 · {context.city ?? ""} · {context.service ?? ""} · {context.categorySlug ?? ""}</div><textarea aria-label="Rascunho de teste" /></div>,
 }));
-afterEach(() => { cleanup(); document.body.style.overflow = ""; routeState.pathname = "/tecnicos"; });
+afterEach(() => { cleanup(); document.body.style.overflow = ""; routeState.pathname = "/tecnicos"; routeState.matches = []; });
 
 describe("Funil flutuante de atendimento", () => {
   it("não cobre ações administrativas e mantém o funil acessível a eventos internos", async () => {
@@ -183,5 +183,22 @@ describe("H3: entrada contextual e preservação das LPs", () => {
     act(() => openFreeHelp({city:"Curitiba"}));
     expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
     expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
+  });
+});
+
+describe("H5D: contexto da rota no funil compartilhado", () => {
+  it("abre CTA de município e botão flutuante de categoria com seus dados carregados", async () => {
+    routeState.pathname = "/cidades/pr/curitiba";
+    routeState.matches = [{routeId:"/cidades/$uf/$cidade",pathname:routeState.pathname,status:"success",loaderData:{city:{name:"Curitiba",uf:"PR",slug:"curitiba"}}}];
+    const { rerender } = render(<FreeSearchHelp />);
+    act(() => openFreeHelp({mode:"managed"}));
+    expect((await screen.findByTestId("guided-funnel")).textContent).toContain("Curitiba");
+    fireEvent.click(screen.getByRole("button",{name:"Fechar atendimento"}));
+    routeState.pathname = "/categorias/redes";
+    routeState.matches = [{routeId:"/categorias/$categoria",pathname:routeState.pathname,status:"success",loaderData:{category:{slug:"redes"}}}];
+    rerender(<FreeSearchHelp />);
+    fireEvent.click(screen.getByRole("button",{name:/preciso de ajuda/i}));
+    expect((await screen.findByTestId("guided-funnel")).textContent).toContain("redes");
+    expect(screen.getByTestId("guided-funnel").textContent).not.toContain("Curitiba");
   });
 });
