@@ -17,6 +17,9 @@ import { useActiveServices } from "@/hooks/use-active-services";
 import { categoryKeyword, UNIFIED_DIRECTORY_PAGE_SIZE, unifiedPageCount, unifiedPageSlice } from "@/lib/admin-unified-pagination";
 import { canBulkAct, orderTechnicians, technicianState, type TechnicianBulkAction,
   type TechnicianSortMode, type TechnicianStateFilter, type TechnicianViewMode } from "@/lib/admin-technician-directory-view";
+import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
+import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
+import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult } from "@/lib/admin-technician-bulk-confirmation";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { portalTechnicianSearchOr } from "@/lib/admin-technician-locality-search";
 import { csvImportErrorText, prepareTechnicianCsv, type TechnicianImportRow } from "@/lib/admin-technician-csv-import";
@@ -436,11 +439,11 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     const skipped = selectedRows.length - actionable.length;
     const operation = bulkAction === "import" ? "cadastrar para edição" : bulkAction === "archive"
       ? "arquivar ou suspender" : "restaurar ou reativar";
-    if (!window.confirm(`Confirmar ${operation} em ${actionable.length} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e poderá resultar em êxito ou falha individual.`)) return;
+    if (!window.confirm(`Confirmar ${operation} em ${actionable.length} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e confirmada individualmente; respostas incertas não serão repetidas.`)) return;
     setBulkBusy(true);
     setFeedback(null);
     let done = 0;
-    let failures = 0;
+    let unconfirmed = 0;
     for (const row of actionable) {
       try {
         if (bulkAction === "import") {
@@ -455,42 +458,48 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
               is_demo: false, phone_action: "keep",
             }, _reason: bulkReason.trim(),
           });
-          if (error || data?.ok !== true) throw new Error("not_confirmed");
+          if (error || !confirmedTechnicianRegistryImportResult(data)) throw new Error("not_confirmed");
         } else if (row.registry) {
+          const action = bulkAction === "archive" ? "archive" : "restore";
           const { data, error } = await db.rpc("eut_admin_technician_record_archive", {
             _technician_id: row.registry.technician_id,
             _expected_updated_at: row.registry.updated_at,
-            _action: bulkAction === "archive" ? "archive" : "restore",
+            _action: action,
             _reason: bulkReason.trim(),
           });
-          if (error || data?.ok !== true) throw new Error("not_confirmed");
+          if (error || !confirmedTechnicianArchiveResult(data, row.registry.technician_id, action))
+            throw new Error("not_confirmed");
         } else if (row.portalId) {
-          const intendedStatus = bulkAction === "archive" ? "suspenso" : "aprovado";
+          const action = bulkAction === "archive" ? "suspender" : "reativar";
+          const previousStatus = bulkAction === "archive" ? "aprovado" : "suspenso";
           const { data, error } = await db.rpc("eut_admin_technician_action", {
-            p_id: row.portalId, p_action: bulkAction === "archive" ? "suspender" : "reativar",
+            p_id: row.portalId, p_action: action,
             p_value: {}, p_reason: bulkReason.trim(),
           });
-          if (error || data?.id !== row.portalId || data?.status !== intendedStatus)
+          if (error || !confirmedAdminTechnicianAction(data, row.portalId, action, previousStatus, row.name))
             throw new Error("not_confirmed");
         } else if (row.wpPostId !== undefined) {
+          const action = bulkAction === "archive" ? "arquivar" : "restaurar";
           const { data, error } = await db.rpc("eut_admin_legacy_action", {
-            p_ids: [row.wpPostId], p_action: bulkAction === "archive" ? "arquivar" : "restaurar",
+            p_ids: [row.wpPostId], p_action: action,
             p_value: "", p_reason: bulkReason.trim(),
           });
-          if (error || data?.updated !== 1 || data?.published !== false)
+          if (error || !confirmedLegacyTechnicianBulkAction(data, action))
             throw new Error("not_confirmed");
         } else throw new Error("unsupported");
         done += 1;
       } catch {
-        failures += 1;
+        // The request may have committed before a transport/response failure.
+        // Do not retry automatically or describe an uncertain result as saved.
+        unconfirmed += 1;
       }
     }
     setBulkBusy(false);
     setBulkAction(null);
     setBulkReason("");
     setSelected(new Set());
-    if (done) refreshAfterSaved();
-    setFeedback(`${done} alteração(ões) confirmada(s) no banco. ${failures ? `${failures} não concluída(s); nenhuma delas foi presumida como salva. ` : ""}${skipped ? `${skipped} ficha(s) sem ação compatível foram ignoradas.` : ""}`);
+    if (done || unconfirmed) refreshAfterSaved();
+    setFeedback(`${done} alteração(ões) com resposta exata confirmada. ${unconfirmed ? `${unconfirmed} operação(ões) sem confirmação completa; confira o estado no diretório antes de repetir. ` : ""}${skipped ? `${skipped} ficha(s) sem ação compatível foram ignoradas.` : ""}`);
   }
 
   function filterRegion(value: string) {
