@@ -118,66 +118,74 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
           <span className="max-w-[220px] truncate font-medium text-foreground" aria-current="page">{t.display_name}</span>
         </nav>
 
-        <section aria-labelledby="tecnico-nome" className="relative isolate overflow-hidden rounded-[28px] bg-brand-navy p-6 text-brand-navy-foreground shadow-[0_24px_70px_-24px_rgba(7,28,57,.5)] sm:p-9 lg:p-10">
+        <section aria-labelledby="tecnico-nome" className="relative isolate overflow-hidden rounded-[24px] bg-brand-navy p-4 sm:p-9 text-brand-navy-foreground shadow-[0_24px_70px_-24px_rgba(7,28,57,.5)] lg:p-10">
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-32 h-[380px] w-[380px] rounded-full bg-primary/25 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 left-1/4 h-[320px] w-[440px] rounded-full bg-brand-glow/10 blur-3xl" />
-          <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-center">
-            <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row sm:gap-7">
-              <div className="relative shrink-0 rounded-[26px] border border-white/20 bg-white/10 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,.55)]">
-                <TechnicianAvatar name={t.display_name} avatarPath={t.avatar_path}
-                  className="h-32 w-32 border-white/30 ring-4 ring-white/10 sm:h-36 sm:w-36" loading="eager" />
-                <span aria-hidden="true" className="absolute -bottom-2 -right-2 inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/20 bg-brand-glow text-brand-navy shadow-lg">
-                  <BriefcaseBusiness className="h-5 w-5" />
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white">
-                    <MonitorCheck className="h-3.5 w-3.5" aria-hidden="true" /> Perfil profissional publicado
+          <div className="relative grid gap-4 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-center">
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-start gap-4 sm:gap-6">
+                <div className="relative shrink-0 rounded-2xl border border-white/20 bg-white/10 p-1.5 sm:rounded-[26px] sm:p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,.55)]">
+                  <TechnicianAvatar name={t.display_name} avatarPath={t.avatar_path}
+                    className="h-20 w-20 border-white/30 ring-2 ring-white/10 sm:h-28 sm:w-28 lg:h-32 lg:w-32" loading="eager" />
+                  <span aria-hidden="true" className="absolute -bottom-2 -right-2 inline-flex h-7 w-7 items-center justify-center rounded-xl border border-white/20 bg-brand-glow sm:h-10 sm:w-10 text-brand-navy shadow-lg">
+                    <BriefcaseBusiness className="h-4 w-4 sm:h-5 sm:w-5" />
                   </span>
-                  {t.referral_highlight && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200/40 bg-cyan-500/20 px-3 py-1 text-xs font-semibold text-cyan-50">
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Destaque por indicações
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white">
+                      <MonitorCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Perfil profissional publicado
                     </span>
-                  )}
+                    {t.referral_highlight && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-200/40 bg-cyan-500/20 px-3 py-1 text-xs font-semibold text-cyan-50">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Destaque por indicações
+                      </span>
+                    )}
+                  </div>
+                  <h1 id="tecnico-nome" className="mt-2 break-words text-2xl font-extrabold sm:mt-3 leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">{t.display_name}</h1>
+                  <p className="mt-2 flex items-start gap-2 text-sm leading-5 text-white/85 sm:text-base">
+                    <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-glow" aria-hidden="true" />
+                    <span>{location}</span>
+                  </p>
+
+                  {t.online_now && <p className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-emerald-200"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-emerald-300" />Atividade recente · disponibilidade não garantida</p>}
                 </div>
-                <h1 id="tecnico-nome" className="mt-4 break-words text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">{t.display_name}</h1>
-                <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-white/85 sm:text-base">
-                  <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-glow" aria-hidden="true" />
-                  <span>{location}</span>
-                </p>
-                <p className="mt-4 max-w-xl text-sm leading-6 text-white/75">Conheça as áreas e serviços informados por este profissional e descreva sua necessidade diretamente pelo portal.</p>
-                {t.online_now && <p className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-emerald-200"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-emerald-300" />Atividade recente · disponibilidade não garantida</p>}
-                <div className="mt-6 flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap">
-                  <Link to="/area-cliente" search={{ tecnico: t.id }}
-                    className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
-                    Descrever meu problema <ArrowUpRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none" />
-                  </Link>
-                  <a href="#servicos"
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
-                    Conhecer os serviços <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                  </a>
-                  <button type="button" onClick={() => { void copyPublicProfileUrl(); }}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
-                    <Copy aria-hidden="true" className="h-4 w-4" /> Copiar link do perfil
-                  </button>
-                  <button type="button" onClick={() => { void sharePublicProfileUrl(); }}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
-                    <Share2 aria-hidden="true" className="h-4 w-4" /> Compartilhar perfil
-                  </button>
-                </div>
-                {shareStatus && <p role="status" aria-live="polite" className="mt-2 text-sm text-white/85">
-                  {shareStatus === "copied" ? "Link público copiado para compartilhar." : "Copie o endereço desta página pelo navegador."}
-                </p>}
               </div>
+              <p className="mt-4 max-w-xl text-sm leading-5 text-white/80">Conte o que aconteceu. Não precisa saber o nome técnico do serviço.</p>
+              <div className="mt-3 grid w-full gap-2 sm:flex sm:flex-wrap">
+                <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })}
+                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
+                  Descrever meu problema <ArrowUpRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none" />
+                </button>
+                <a href="#servicos"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
+                  Conhecer os serviços <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </a>
+              </div>
+              <Link to="/area-cliente" search={{ tecnico: t.id }} className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-white/90 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <LockKeyhole aria-hidden="true" className="h-4 w-4 shrink-0" /> Registrar pedido na minha conta
+              </Link>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <button type="button" onClick={() => { void copyPublicProfileUrl(); }}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <Copy aria-hidden="true" className="h-4 w-4" /> Copiar link do perfil
+                </button>
+                <button type="button" onClick={() => { void sharePublicProfileUrl(); }}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold text-white/90 underline-offset-4 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  <Share2 aria-hidden="true" className="h-4 w-4" /> Compartilhar perfil
+                </button>
+              </div>
+              {shareStatus && <p role="status" aria-live="polite" className="mt-2 text-sm text-white/85">
+                {shareStatus === "copied" ? "Link público copiado para compartilhar." : "Copie o endereço desta página pelo navegador."}
+              </p>}
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-sm">
+            <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-3 sm:p-5 backdrop-blur-sm">
               <p className="text-xs font-semibold uppercase tracking-[.17em] text-white/65">Informações do perfil</p>
-              <div className="mt-4 grid grid-cols-2 gap-4">
-                <div><strong className="block text-3xl font-extrabold text-white">{t.specialties.length}</strong><span className="mt-1 block text-xs text-white/75">Áreas declaradas</span></div>
-                <div><strong className="block text-3xl font-extrabold text-white">{t.service_slugs.length}</strong><span className="mt-1 block text-xs text-white/75">Serviços listados</span></div>
+              <div className="mt-2 grid grid-cols-2 gap-3 sm:mt-4">
+                <div><strong className="block text-2xl font-extrabold sm:text-3xl text-white">{t.specialties.length}</strong><span className="mt-1 block text-xs text-white/75">Áreas declaradas</span></div>
+                <div><strong className="block text-2xl font-extrabold sm:text-3xl text-white">{t.service_slugs.length}</strong><span className="mt-1 block text-xs text-white/75">Serviços listados</span></div>
               </div>
-              <div className="mt-4 flex items-start gap-2 border-t border-white/15 pt-3">
+              <div className="mt-3 flex items-start gap-2 border-t border-white/15 pt-3">
                 <MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-brand-glow" />
                 <p className="text-xs leading-5 text-white/80">Base informada: <span className="font-semibold text-white">{t.city}{t.state_uf ? `/${t.state_uf}` : ""}</span>{additionalCities.length > 0 ? ` · +${additionalCities.length} ${additionalCities.length === 1 ? "outro município declarado" : "outros municípios declarados"}` : ""}.</p>
               </div>
@@ -185,7 +193,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
             </div>
           </div>
           {topCategories.length > 0 && (
-            <div className="relative mt-7 flex flex-wrap gap-2 border-t border-white/15 pt-6" aria-label="Áreas de atuação informadas">
+            <div className="relative mt-4 flex flex-wrap gap-2 border-t border-white/15 pt-3 sm:mt-7 sm:pt-6" aria-label="Áreas de atuação informadas">
               {topCategories.map((slug) => (
                 <span key={slug} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/95">{categoryLabel(slug, categories)}</span>
               ))}
@@ -194,7 +202,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
           )}
         </section>
 
-        <nav aria-label="Seções deste perfil" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
+        <nav aria-label="Seções deste perfil" className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
           {([
             { href: "#especialidades", label: "Especialidades", icon: BriefcaseBusiness },
             { href: "#servicos", label: "Serviços", icon: Wrench },
@@ -202,9 +210,9 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
             ...(operations ? [{ href: "#condicoes", label: "Condições", icon: Navigation }] : []),
             { href: "#sobre", label: "Sobre", icon: BadgeInfo },
           ]).map(({ href, label, icon: Icon }) => (
-            <a key={href} href={href} className="group flex min-h-16 items-center gap-2.5 rounded-2xl border border-border bg-card/95 px-3.5 py-3 text-sm font-bold text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon aria-hidden="true" className="h-[18px] w-[18px]" /></span>
-              <span className="min-w-0 flex-1">{label}</span>
+            <a key={href} href={href} className="group flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 sm:min-h-16 sm:gap-2.5 sm:rounded-2xl sm:py-3 text-sm font-bold text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9 sm:rounded-xl"><Icon aria-hidden="true" className="h-[18px] w-[18px]" /></span>
+              <span className="min-w-0 flex-1 break-words">{label}</span>
               <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-primary/60 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none md:block" />
             </a>
           ))}
@@ -417,13 +425,14 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                 <p className="mt-2 text-sm leading-6 text-white/85">Descreva sua necessidade para organizar o pedido com segurança.</p>
               </div>
               <div className="space-y-3 p-5">
-                <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center text-sm font-bold text-primary-foreground shadow-sm transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
+                <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center text-sm font-bold text-primary-foreground shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   Descrever meu problema <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <button type="button" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-accent/50 px-4 text-center text-sm font-semibold text-primary transition-colors hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
-                  Solicitar contato via atendimento <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">A descrição é opcional e depende do consentimento do cliente. Nenhum número é revelado aqui. O pagamento está pausado. O funil registra seu interesse sem liberar telefone privado.</p>
+                <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-accent/50 px-4 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  Registrar pedido na minha conta <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <p className="text-xs leading-5 text-muted-foreground">O atendimento guiado envia sua necessidade à equipe do portal. Na sua conta, acompanhe pedidos privados e decida se deseja compartilhá-los com o técnico.</p>
+                <p className="border-t border-border pt-3 text-xs leading-5 text-muted-foreground">O envio depende do consentimento do cliente. Nenhum número é revelado aqui. O pagamento está pausado. O funil registra seu interesse sem liberar telefone privado.</p>
               </div>
             </div>
             <Link to="/tecnicos" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-primary hover:underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar à busca</Link>
@@ -432,13 +441,13 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
         <PublicProfileConnections links={links} />
       </div>
 
-      <nav aria-label="Ações rápidas deste técnico" className="fixed inset-x-3 bottom-3 z-30 flex gap-2 rounded-2xl border border-border bg-background/95 p-2 shadow-[0_12px_44px_-16px_rgba(7,28,57,.45)] backdrop-blur-xl lg:hidden">
-        <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-center text-xs font-bold text-primary-foreground sm:text-sm">
+      <nav aria-label="Ações rápidas deste técnico" className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-2xl border border-border bg-background/95 p-2 shadow-[0_12px_44px_-16px_rgba(7,28,57,.45)] backdrop-blur-xl lg:hidden">
+        <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 min-w-0 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-primary px-2 text-center text-xs font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm">
           <MessageSquareText className="h-4 w-4 shrink-0" aria-hidden="true" /> Descrever problema
-        </Link>
-        <button type="button" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 flex-1 items-center justify-center gap-1 rounded-xl border border-primary/25 bg-accent px-3 text-center text-xs font-bold text-primary sm:text-sm">
-          <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" /> Pedir contato
         </button>
+        <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-primary/25 bg-accent px-2 text-center text-xs font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm">
+          <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" /> Minha conta
+        </Link>
       </nav>
     </div>
   );
