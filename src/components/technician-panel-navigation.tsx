@@ -6,6 +6,7 @@ import {
   TECHNICIAN_PANEL_TABS, technicianTabHref,
   type TechnicianPanelTab,
 } from "@/lib/technician-panel-navigation";
+import { AccountWorkspaceNavigation } from "./account-workspace-navigation";
 
 const ICONS = {
   inicio: LayoutDashboard,
@@ -21,11 +22,24 @@ const ICONS = {
 
 /** The links change the URL hash and show one real panel view at a time. */
 export function TechnicianPanelNavigation({
-  active, onChange,
+  active, onChange, legacy = true,
 }: {
   active: TechnicianPanelTab;
   onChange: (tab: TechnicianPanelTab) => void;
+  legacy?: boolean;
 }) {
+  if (!legacy) {
+    const entries = TECHNICIAN_PANEL_TABS.map((tab) => ({
+      ...tab, icon: ICONS[tab.key], href: technicianTabHref(tab.key),
+      primary: tab.key === "inicio" || tab.key === "solicitacoes" || tab.key === "indicacoes",
+    }));
+    const select = (keys: readonly TechnicianPanelTab[]) => keys.flatMap((key) => entries.filter((item) => item.key === key));
+    return <AccountWorkspaceNavigation active={active} onChange={onChange} label="Navegação do painel do técnico" groups={[
+      { name: "Meu trabalho", destinations: select(["inicio", "solicitacoes", "indicacoes"]) },
+      { name: "Perfil e cobertura", destinations: select(["perfil", "cobertura", "operacao", "foto"]) },
+      { name: "Conta e segurança", destinations: select(["configuracoes", "recuperacao"]) },
+    ]} />;
+  }
   return (
     <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
       <div className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4">
