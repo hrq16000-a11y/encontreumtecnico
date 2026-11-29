@@ -176,4 +176,78 @@ describe("LP4 real discovery console", () => {
     submit(); expect(fixture.navigate.mock.lastCall?.[0].search).not.toHaveProperty("modalidade");
   });
 
+  it("analyzes only on click without locality, then applies a category with explicit consent and preserves confirmed filters", () => {
+    render(<Console />);
+    fireEvent.change(screen.getByLabelText("Modalidade de atendimento (opcional)"), {target:{value:"bench"}});
+    fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
+    fireEvent.change(screen.getByLabelText("O que está acontecendo?"), {target:{value:"Notebook não liga, moro em Curitiba."}});
+    expect(screen.queryByText(/Orientação inicial/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    expect(screen.getByText("Computadores e notebooks", {exact:true})).toBeInTheDocument();
+    expect(screen.getByText(/Não é diagnóstico/)).toBeInTheDocument();
+    expect(fixture.help).not.toHaveBeenCalled();
+    expect(fixture.navigate).not.toHaveBeenCalled();
+    expect(readUiTextDraft("lp4-search")).not.toMatchObject({specialty:"computadores", municipality:"4106902"});
+    expect(JSON.stringify(readUiTextDraft("lp4-search"))).not.toContain("Notebook não liga");
+    local();
+    fireEvent.click(screen.getByRole("button", {name:"Usar categoria na busca"}));
+    expect(screen.getByRole("tab", {name:"Busca rápida"})).toHaveFocus();
+    expect(screen.getByRole("combobox", {name:"Serviço ou especialidade"})).toHaveValue("Computadores e notebooks");
+    expect(screen.getByRole("combobox", {name:"Município"})).toHaveValue("São José dos Pinhais");
+    expect(screen.getByLabelText("Modalidade de atendimento (opcional)")).toHaveValue("bench");
+    expect(fixture.navigate).not.toHaveBeenCalled();
+    submit();
+    expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({to:"/tecnicos",search:expect.objectContaining({especialidade:"computadores",servico:"",cidade:"São José dos Pinhais",uf:"PR",modalidade:"bench"})});
+  });
+  it("opens existing help only after accepting a valid suggestion and confirmed locality; never infers modality", () => {
+    render(<Console />);
+    fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
+    fireEvent.change(screen.getByLabelText("O que está acontecendo?"), {target:{value:"Notebook não liga"}});
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    fireEvent.click(screen.getByRole("button", {name:"Continuar com sugestão"}));
+    expect(fixture.help).not.toHaveBeenCalled();
+    local();
+    fireEvent.click(screen.getByRole("button", {name:"Continuar com sugestão"}));
+    expect(fixture.help).toHaveBeenCalledExactlyOnceWith({city:"São José dos Pinhais",uf:"PR",initialProblem:"Notebook não liga",categorySlug:"computadores",service:"Computadores e notebooks",draftScope:"portal-lp4-sintoma",placement:"lp4-console-sintoma"});
+  });
+  it("clears stale suggestions on edit and makes undecidable text a manual path", () => {
+    render(<Console />); local();
+    fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
+    const input = screen.getByLabelText("O que está acontecendo?");
+    fireEvent.change(input, {target:{value:"Notebook não liga"}});
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    fireEvent.change(input, {target:{value:"Notebook sem Wi-Fi"}});
+    expect(screen.queryByRole("button", {name:"Usar categoria na busca"})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    expect(screen.getByText(/Não foi possível identificar/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Continuar com atendimento"}));
+    expect(fixture.help).toHaveBeenCalledExactlyOnceWith({city:"São José dos Pinhais",uf:"PR",initialProblem:"Notebook sem Wi-Fi",draftScope:"portal-lp4-sintoma",placement:"lp4-console-sintoma"});
+  });
+  it("allows discarding a suggestion and does not retain an inactive category on catalogue failure", () => {
+    const {rerender} = render(<Console />);
+    local(); fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
+    const input = screen.getByLabelText("O que está acontecendo?");
+    fireEvent.change(input, {target:{value:"Notebook não liga"}});
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    fireEvent.click(screen.getByRole("button", {name:"Descartar sugestão"}));
+    expect(input).toHaveFocus();
+    expect(screen.getByRole("button", {name:"Continuar com atendimento"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    fixture.catalogError = true; rerender(<Console />);
+    expect(screen.queryByRole("button", {name:"Usar categoria na busca"})).not.toBeInTheDocument();
+    expect(screen.getByText(/Catálogo indisponível/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Continuar com atendimento"}));
+    expect(fixture.help.mock.lastCall?.[0]).not.toHaveProperty("categorySlug");
+  });
+  it("validates short input without blocking the original manual help path", () => {
+    render(<Console />); local(); fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
+    const input = screen.getByLabelText("O que está acontecendo?");
+    fireEvent.change(input, {target:{value:"Notebook"}});
+    fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
+    expect(screen.getByRole("alert")).toHaveTextContent("pelo menos 10 caracteres");
+    expect(input).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", {name:"Continuar com atendimento"}));
+    expect(fixture.help).toHaveBeenCalledOnce();
+  });
+
 });
