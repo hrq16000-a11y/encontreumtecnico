@@ -226,3 +226,12 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - O replay das 90 migrations terminou sem erro e a asserção chegou ao bootstrap.
 - O bootstrap falhou porque usava `to_regclass()` para testar nomes de schemas; essa função procura relações, não namespaces. Corrigido para `to_regnamespace()`. As verificações de tabelas e RPCs permanecem inalteradas.
 - É uma correção exclusiva do teste local; não indica falha de migration nem alteração no Supabase produtivo.
+
+
+### Quinta dependência manual — slugs públicos de técnicos (29/11/2026)
+
+- O P0 confirmou que `public.technicians.public_slug` é NOT NULL em produção, mas não era criado por nenhuma das 86 migrations registradas.
+- A origem foi localizada em `docs/sql/eut-technician-public-slugs-20261110.sql`: gerador determinístico, trigger imutável após atribuição, backfill, índice único e constraint de formato. Consulta read-only confirmou esses objetos em produção.
+- A PR #595 adiciona o baseline `20261110050000`, depois do baseline IBGE e antes das migrations de catálogo público. O replay passa a ter **91 arquivos**: 86 migrations remotas e cinco etapas SQL manuais/intermediárias.
+- O P0 agora valida a função, trigger, índice e coluna de slug; nenhum perfil ou slug produtivo foi consultado ou alterado.
+- O OTP recebeu instrumentação local sem expor tokens: a próxima execução registrará apenas timestamps/booleans da janela de envio e da sessão GoTrue para identificar por que o JWT magiclink válido recebe HTTP 403. A regra de segurança não foi relaxada.
