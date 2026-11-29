@@ -1,4 +1,4 @@
-import { ENRICHED_CATEGORY_PATHS } from "@/lib/service-catalog";
+import { ENRICHED_CATEGORY_PATHS, getEnrichedServiceCategory } from "@/lib/service-catalog";
 import { GUIDE_PATHS } from "@/lib/public-guides";
 /** Public sitemap builder. Never accept names, phones or private legacy records. */
 export const SITE = "https://www.encontreumtecnico.com.br";
@@ -24,8 +24,18 @@ export function buildPublicSitemapXml(
   categories: readonly { slug: string; count: number; updated_at?: string | null }[] = [],
   options: { includeStatic?: boolean } = {},
 ): string {
-  const lines = (options.includeStatic === false ? [] : [...PUBLIC_PATHS, ...GUIDE_PATHS, ...ENRICHED_CATEGORY_PATHS]).map((path) =>
+  const lines = (options.includeStatic === false ? [] : [...PUBLIC_PATHS, ...GUIDE_PATHS]).map((path) =>
     `  <url><loc>${SITE}${path}</loc></url>`);
+  if (options.includeStatic !== false) {
+    for (const path of ENRICHED_CATEGORY_PATHS) {
+      const date = getEnrichedServiceCategory(path.slice("/servicos/".length))?.guide.updatedAt;
+      const parsed = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : NaN;
+      const modified = Number.isFinite(parsed) && parsed <= Date.now() &&
+        new Date(parsed).toISOString().slice(0, 10) === date
+        ? `<lastmod>${date}</lastmod>` : "";
+      lines.push(`  <url><loc>${SITE}${path}</loc>${modified}</url>`);
+    }
+  }
   const seen = new Set<string>();
   for (const profile of profiles) {
     const slug = profile.public_slug;

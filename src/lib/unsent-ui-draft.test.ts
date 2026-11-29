@@ -20,7 +20,7 @@ describe("navigation draft for non-sensitive search fields", () => {
     saveUiTextDraft("lp3-problem", { description: "Wi-Fi" }, sessionStorage);
     expect(readUiTextDraft("home", sessionStorage)).toBeNull();
     expect(readUiTextDraft("problem", sessionStorage)).toBeNull();
-    expect(readUiTextDraft("lp3-home", sessionStorage)?.city).toBe("Curitiba");
+    expect(readUiTextDraft("lp3-home", sessionStorage)?.["city"]).toBe("Curitiba");
   });
   it("never stores huge data and expires after 45 minutes", () => {
     expect(saveUiTextDraft("problem", { description: "a".repeat(4000) }, sessionStorage)).toBe(false);
