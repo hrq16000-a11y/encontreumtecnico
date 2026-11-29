@@ -1,3 +1,4 @@
+import { normalizeAssistanceAttribution } from "@/lib/assistance-attribution";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -34,6 +35,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
   const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
+  const [attribution] = useState(() => normalizeAssistanceAttribution(restored?.attribution ?? context.attribution ?? {sourcePath: context.sourcePath, placement: context.placement}));
   const [origin] = useState(() => assistanceDraftOrigin(context));
   const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? null);
   const [step, setStep] = useState(restored?.step ?? (context.mode ? 1 : 0));
@@ -89,13 +91,14 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
   const submitLock = useRef(false);
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState(restored?.submissionUncertain === true);
   const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [savedWhatsAppLead, setSavedWhatsAppLead] = useState<SavedAssistanceLead | null>(null);
-  const [error, setError] = useState("");
+  const uncertainMessage = "Não foi possível confirmar a gravação anterior. Guarde o protocolo " + requestId + " e confira com a equipe antes de reenviar.";
+  const [error, setError] = useState(restored?.submissionUncertain ? uncertainMessage : "");
   const recordedSteps = useRef(new Set<number>());
   const whatsappRecorded = useRef(false);
   function trackStep(stepNumber: number) {
@@ -104,8 +107,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     trackDiscoveryEvent("contact_funnel_step_completed", { step: stepNumber });
   }
   const cityEdited = useRef(Boolean(restored?.locationEdited || restored?.city || restored?.uf || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ origin, mode, step, name, email, whatsapp, requestId, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
-  latestDraft.current = { origin, mode, step, name, email, whatsapp, requestId, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
+  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
   function preserve(patch: Partial<AssistanceDraft>) {
     latestDraft.current = { ...latestDraft.current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -116,10 +119,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { origin, mode, step, name, email, whatsapp, requestId, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, origin, mode, step, name, email, whatsapp, requestId, service, when, problem, city, uf, neighborhood, locationSource, sent]);
+  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim() || uf.trim()) return;
@@ -162,10 +165,12 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       setError("Confira seu nome, o e-mail exigido pelo registro atual, o WhatsApp (se informado) e a autorização.");
       return;
     }
+    const canonical = assistanceDirectoryFilters(service, categories, activeServices);
     const payload = buildAssistanceLead({
       // Only a catalogue-selected municipality can be recorded as a city.
       mode, name, email, whatsapp, service, when, problem, city: cityIbgeId ? city : "", uf,
-      cityIbgeId, locationSource, sourcePath: context.sourcePath,
+      cityIbgeId, locationSource, attribution, categorySlug: canonical.especialidade === "Todas" ? undefined : canonical.especialidade,
+      serviceSlug: canonical.servico, searchModality: context.serviceModality,
       neighborhood: cityIbgeId ? neighborhood : "",
       technicianId: context.technicianId, technicianName: context.technicianName,
       sourceGuide: context.guideSlug,
@@ -187,11 +192,13 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     } catch (failure) {
       const code = failure && typeof failure === "object" && "code" in failure && typeof failure.code === "string" ? failure.code : "";
       if (code === "23505") {
+        preserve({submissionUncertain:true});
         setUncertain(true);
         setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
       } else if (/^23[0-9A-Z]{3}$/.test(code) || code === "42501") {
         setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
       } else {
+        preserve({submissionUncertain:true});
         setUncertain(true);
         setError("Não foi possível confirmar a gravação. Ela pode ter ocorrido. Guarde o protocolo " + requestId + " e confira com a equipe antes de reenviar.");
       }
@@ -309,7 +316,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             {city.trim() ? <>Região sugerida: <strong>{city}{uf ? "/" + uf : ""}</strong>. Você poderá corrigir na próxima etapa.</> :
               <>A localização aproximada será usada quando disponível; não é obrigatório informar endereço.</>}
           </p>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
           <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim()} onClick={nextStep} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
@@ -376,13 +383,13 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
           </div>
           <label className="flex items-start gap-2 text-xs leading-5 text-foreground">
             <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 accent-primary" />
-            Autorizo o portal a utilizar os dados deste pedido para responder ao meu atendimento, conforme a Política de Privacidade.
+            Autorizo o portal a registrar os dados deste pedido, incluindo o contexto de origem, para acompanhar e responder ao atendimento, conforme a Política de Privacidade.
           </label>
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
           <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !email.includes("@") || Boolean(whatsapp.trim() && !normalizeAssistanceWhatsApp(whatsapp))}

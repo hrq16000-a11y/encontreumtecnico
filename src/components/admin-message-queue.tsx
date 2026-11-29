@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateAdminContactAction } from "@/lib/admin-contact-controls";
 import type { Tables } from "@/integrations/supabase/types";
 import { cleanAdminQuery, clearAdminFocusedRecordQuery } from "@/lib/admin-search";
+import { assistanceProtocol } from "@/lib/assistance-attribution";
 import { assistanceLeadWhatsApp } from "@/lib/assistance-intent";
 
 const db = supabase as unknown as SupabaseClient;
@@ -19,7 +20,7 @@ export function AdminMessageQueue() {
   const [focusedId, setFocusedId] = useState(() => {
     if (typeof window === "undefined") return null;
     const id = new URLSearchParams(window.location.search).get("registro");
-    return id && /^[a-f0-9-]{36}$/i.test(id) ? id : null;
+    return id ? assistanceProtocol(id) : null;
   });
   const [term, setTerm] = useState(cleanAdminQuery(draft));
   const [filter, setFilter] = useState<Filter>("todas");
@@ -47,7 +48,9 @@ export function AdminMessageQueue() {
     if (focusedId) query = query.eq("id", focusedId);
     else {
       if (filter !== "todas") query = query.eq("status", filter);
-      if (term) query = query.or(["name", "subject"].map((field) => `${field}.ilike.%${term}%`).join(","));
+      const protocol = assistanceProtocol(term);
+      if (protocol) query = query.eq("id", protocol);
+      else if (term) query = query.or(["name", "subject"].map((field) => `${field}.ilike.%${term}%`).join(","));
     }
     void Promise.resolve(query.order("created_at", { ascending: false }).order("id")
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1))
@@ -132,7 +135,7 @@ export function AdminMessageQueue() {
       <label className="min-w-0 text-sm font-semibold">Localizar mensagem
         <span className="mt-1 flex items-center rounded-xl border border-input bg-background px-3">
           <Search className="h-4 w-4 text-muted-foreground" /><input value={draft} onChange={(event) => { setDraft(event.target.value); leaveFocusedRecord(); }}
-            placeholder="Assunto ou remetente" maxLength={70} className="min-h-12 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" /></span>
+            placeholder="Protocolo, assunto ou remetente" maxLength={70} className="min-h-12 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" /></span>
       </label>
       <label className="text-sm font-semibold">Situação
         <select value={filter} onChange={(event) => { setFilter(event.target.value as Filter); leaveFocusedRecord(); }}
@@ -158,6 +161,7 @@ export function AdminMessageQueue() {
         <div className="flex flex-wrap items-start justify-between gap-2"><strong className="break-words">{row.subject}</strong>
           <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{row.status}</span></div>
         <p className="mt-1 break-words text-xs text-muted-foreground">{row.name} · {new Date(row.created_at).toLocaleString("pt-BR")}</p>
+        <p className="mt-1 break-all text-xs text-muted-foreground">Protocolo: {row.id}</p>
         <p className="mt-3 whitespace-pre-line break-words text-sm">{row.message}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {phone && <a href={"https://wa.me/" + phone.slice(1)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white">Responder por WhatsApp</a>}
@@ -173,7 +177,7 @@ export function AdminMessageQueue() {
         {pending?.id === row.id && <form className="mt-3 grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3"
           onSubmit={(event) => { event.preventDefault(); void updateStatus(); }}>
           <p className="text-xs text-muted-foreground">
-            Confirmar a situação {pending.status}. Esta anotação não comprova que um e-mail foi enviado.
+            Confirmar a situação {pending.status}. Esta anotação não comprova envio ou recebimento por e-mail ou WhatsApp.
           </p>
           <label className="grid gap-1 text-sm font-semibold">
             Justificativa de auditoria (8 a 500 caracteres, sem dados privados)

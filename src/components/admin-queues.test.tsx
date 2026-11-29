@@ -225,3 +225,18 @@ describe("filas administrativas em interação real de React", () => {
     await waitFor(() => expect(screen.queryByText("Registro localizado pela pesquisa global.")).toBeNull());
   });
 });
+
+it("localiza solicitação pelo protocolo UUID exato através da caixa existente", async () => {
+  const id = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  mockDb.messages = [
+    {id, name:"Cliente sintético", email:"teste@example.test", subject:"Pedido pelo funil",message:"Descrição de teste", status:"nova",created_at:"2026-11-29T00:00:00Z"},
+    {id:"78af4122-a5c7-4f2b-8c32-f88bc7899b01",name:"Outro cliente",email:"outro@example.test",subject:"Outro pedido",message:"Outro problema",status:"nova",created_at:"2026-11-29T00:00:00Z"}
+  ];
+  render(<AdminMessageQueue />);
+  expect(await screen.findByText("Outro pedido")).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox",{name:"Localizar mensagem"}),{target:{value:id.toUpperCase()}});
+  await waitFor(() => expect(screen.queryByText("Outro pedido")).toBeNull());
+  expect(screen.getByText("Pedido pelo funil")).toBeTruthy();
+  expect(screen.getByText("Protocolo: "+id)).toBeTruthy();
+  expect(mockDb.updates).toBe(0);
+});

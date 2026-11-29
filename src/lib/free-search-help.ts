@@ -1,3 +1,4 @@
+import { captureAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 import { BRAZIL_STATES } from "./service-taxonomy";
 import { isServiceModality, type ServiceModality } from "./service-modality-contract";
 import type { ServiceCategory } from "./service-catalog";
@@ -19,6 +20,7 @@ export type FreeHelpContext = {
   draftScope?: `portal-${"home" | "contato" | "lp4"}-${"geral" | "privacidade"}` | "portal-lp4-sintoma" | `service-${ServiceCategory["slug"]}`;
   sourcePath?: string;
   placement?: string;
+  attribution?: AssistanceAttribution;
 };
 
 const clean = (value: unknown) =>
@@ -29,6 +31,8 @@ const clean = (value: unknown) =>
 /** Snapshot only allowlisted directory filters, never an arbitrary query or problem text. */
 export function contextualFreeHelp(context: FreeHelpContext, pathname: string, search: string): FreeHelpContext {
   const result = { ...context, sourcePath: pathname, placement: clean(context.placement) || "contextual-cta" };
+  const attribution = captureAssistanceAttribution(pathname, result.placement, search);
+  if (Object.keys(attribution).length) result.attribution = attribution;
   if (pathname !== "/tecnicos") return result;
   const query = new URLSearchParams(search);
   const uf = clean(query.get("uf")).toUpperCase();

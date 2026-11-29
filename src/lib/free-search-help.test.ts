@@ -5,11 +5,11 @@ import { matchingAssistanceDraft, type AssistanceDraft } from "./assistance-draf
 describe("Contexto do funil a partir da busca", () => {
   it("captura apenas filtros esperados, sem descrição sensível, query integral ou UTM", () => {
     const ctx = contextualFreeHelp({}, "/tecnicos", "?cidade=Curitiba&uf=PR&bairro=Centro&especialidade=computadores&servico=formatacao-de-notebooks&modalidade=remote&problema=secreto&utm_source=segredo");
-    expect(ctx).toEqual({sourcePath:"/tecnicos", placement:"contextual-cta", city:"Curitiba", uf:"PR", neighborhood:"Centro", categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks", serviceModality:"remote"});
+    expect(ctx).toEqual({sourcePath:"/tecnicos", placement:"contextual-cta", attribution:{sourcePath:"/tecnicos",placement:"contextual-cta"}, city:"Curitiba", uf:"PR", neighborhood:"Centro", categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks", serviceModality:"remote"});
   });
   it("mantém a prioridade do CTA e rejeita parâmetros incompatíveis", () => {
     expect(contextualFreeHelp({city:"Florianópolis",uf:"SC",service:"Redes"}, "/tecnicos", "?cidade=Curitiba&uf=PR&bairro=Centro&especialidade=computadores&modalidade=invalid"))
-      .toEqual({city:"Florianópolis",uf:"SC",service:"Redes",sourcePath:"/tecnicos",placement:"contextual-cta"});
+      .toEqual({city:"Florianópolis",uf:"SC",service:"Redes",sourcePath:"/tecnicos",placement:"contextual-cta",attribution:{sourcePath:"/tecnicos",placement:"contextual-cta"}});
     const invalid = contextualFreeHelp({}, "/tecnicos", "?cidade=Curitiba&uf=ZZ&especialidade=Todas&servico=%3Ctag%3E");
     expect(invalid.city).toBeUndefined();
     expect(invalid.serviceSlug).toBeUndefined();

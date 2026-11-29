@@ -1,3 +1,4 @@
+import { assistanceCrmContext, normalizeAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 export type AssistanceMode = "direct" | "managed";
 
 type LeadFields = {
@@ -7,6 +8,10 @@ type LeadFields = {
   technicianId?: string | undefined; technicianName?: string | undefined;
   sourceGuide?: string | undefined;
   sourcePath?: string | undefined;
+  attribution?: AssistanceAttribution | undefined;
+  categorySlug?: string | undefined;
+  serviceSlug?: string | undefined;
+  searchModality?: string | undefined;
   cityIbgeId?: number | null;
   locationSource?: "context" | "ip" | "gps" | "manual";
 };
@@ -40,8 +45,10 @@ export function buildAssistanceLead(fields: LeadFields) {
   const technicianName = typeof fields.technicianName === "string" ? fields.technicianName.replace(/[\r\n<>]/g, " ").trim().slice(0, 100) : "";
   const sourceGuide = typeof fields.sourceGuide === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(fields.sourceGuide) && fields.sourceGuide.length <= 96
     ? fields.sourceGuide : "";
-  const sourcePath = typeof fields.sourcePath === "string" && /^\/[a-z0-9/_-]{0,159}$/i.test(fields.sourcePath) ? fields.sourcePath : "";
-  return {
+  const attribution = normalizeAssistanceAttribution(fields.attribution ?? { sourcePath: fields.sourcePath });
+  const sourcePath = attribution.sourcePath ?? "";
+  const crmContext = assistanceCrmContext(attribution, fields.categorySlug, fields.serviceSlug, fields.searchModality);
+  const result = {
     name, email,
     subject: ((fields.mode === "managed" ? "Gestão assistida sem antecipação — " : "Interesse em aquisição de contato (NÃO PAGO) — ") + service).slice(0, 150),
     message: [
@@ -56,7 +63,10 @@ export function buildAssistanceLead(fields: LeadFields) {
       ...(fields.cityIbgeId && fields.city ? ["Município IBGE: " + fields.cityIbgeId + " · fonte: " + (fields.locationSource || "context")] : []),
       "Problema: " + issue,
       "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.",
+      ...(crmContext ? [crmContext] : []),
     ].join("\n"),
   };
+  // Existing DB constraint: never silently truncate the issue or send a payload too long.
+  return Array.from(result.message).length <= 3000 ? result : null;
 }
 
