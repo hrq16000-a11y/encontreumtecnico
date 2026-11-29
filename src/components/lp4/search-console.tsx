@@ -11,6 +11,7 @@ import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { openFreeHelp } from "@/lib/free-search-help";
 import { SERVICE_MODALITIES, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
 import type { Lp4Intent } from "./discovery";
+import type { RegionalPreviewRequest } from "./regional-preview";
 
 const stateOptions = BRAZIL_STATES.map(uf => ({
   value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf, keywords: uf,
@@ -19,10 +20,12 @@ const INPUT = "lp4-search-input";
 const ALL = "Todas";
 type Tab = "quick" | "symptom";
 
-export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
+export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPreview, onPreviewReset}: {
   catalog: ReturnType<typeof useActiveCategories>;
   serviceCatalog: ReturnType<typeof useActiveServices>;
   intent?: Lp4Intent | null;
+  onPreview?: (request: RegionalPreviewRequest) => void;
+  onPreviewReset?: () => void;
 }) {
   const navigate = useNavigate();
   const { categories, loading: categoriesLoading, error: categoriesError } = catalog;
@@ -43,6 +46,12 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
   const { cities, loading: cityLoading, error: cityError, retry } = useMunicipalities(uf);
   const choices = discoveryChoices(categories, services);
   const city = cities.find(item => String(item.id) === cityId && item.uf === uf);
+
+  const selected = choice === ALL ? { especialidade: ALL, servico: "" }
+    : choice && choices.some(item => item.value === choice) ? resolveDiscoveryChoice(choices, "", choice, categories, services) : null;
+  // A previous result must never be presented under a different or invalid
+  // confirmed selection. This only clears state; no search on field edits.
+  useEffect(() => { onPreviewReset?.(); }, [onPreviewReset, mode, selected?.especialidade, selected?.servico, city?.id, uf, modality]);
 
   useEffect(() => {
     const draft = readUiTextDraft("lp4-search");
@@ -99,7 +108,7 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
     setError("");
   }
 
-  function submit() {
+  function submit(preview = false) {
     if (!ready) return;
     if (!uf || !city) {
       setError("Confirme o estado e um município da lista antes de continuar.");
@@ -119,14 +128,19 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
         draftScope: "portal-lp4-sintoma", placement: "lp4-console-sintoma" });
       return;
     }
-    const selected = choice === ALL ? { especialidade: ALL, servico: "" }
-      : choice ? resolveDiscoveryChoice(choices, "", choice, categories, services) : null;
-    if (!selected || (choice !== ALL && !choices.some(item => item.value === choice))) {
+    if (!selected) {
       setError("Confirme um serviço ou especialidade da lista, ou selecione todas.");
       document.getElementById("lp4-search-service")?.focus();
       return;
     }
     setError("");
+    if (preview && onPreview) {
+      onPreview({
+        filters: { ...selected, cidade: city.name, uf: city.uf, bairro: "", regiao: "", prioridade: "regiao", pagina: 1, modalidade: modality },
+        serviceLabel: choices.find(item => item.value === choice)?.label ?? "Todas as especialidades",
+      });
+      return;
+    }
     void navigate({ to: "/tecnicos", search: { ...selected, cidade: city.name, uf: city.uf,
       bairro: "", regiao: "", prioridade: "regiao", pagina: 1, ...(modality ? { modalidade: modality } : {}) } });
   }
@@ -192,6 +206,8 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
         aria-haspopup={mode === "symptom" ? "dialog" : undefined}>
         {mode === "quick" ? <><Search size={19} aria-hidden="true" /> Encontrar agora</> : "Continuar com atendimento"}<ArrowRight size={18} aria-hidden="true" />
       </button>
+      {mode === "quick" && onPreview && <button type="button" className="lp4-preview-trigger" disabled={!ready}
+        onClick={() => submit(true)}>Ver prévia regional <ArrowRight size={16} aria-hidden="true" /></button>}
     </form>
     <div className="lp4-search-alternatives">
       <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }}>Diretório nacional</Link>

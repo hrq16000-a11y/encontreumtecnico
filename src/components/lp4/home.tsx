@@ -6,13 +6,24 @@ import { Lp4Discovery, type Lp4Intent } from "./discovery";
 import { Lp4Modalities } from "./modalities";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { Lp4RegionalPreview, type RegionalPreviewRequest } from "./regional-preview";
 
 /** R4: one shared catalogue, one search console, contextual editorial discovery. */
 export function Lp4Home() {
   const catalog = useActiveCategories();
   const serviceCatalog = useActiveServices();
   const [intent, setIntent] = useState<Lp4Intent | null>(null);
+  const [preview, setPreview] = useState<RegionalPreviewRequest | null>(null);
+  const clearPreview = useCallback(() => setPreview(null), []);
+  function showPreview(request: RegionalPreviewRequest) {
+    // Repeated clicks with the same confirmed selection reuse the same result.
+    if (preview && JSON.stringify(preview.filters) === JSON.stringify(request.filters)) {
+      document.getElementById("lp4-regional-title")?.focus();
+      return;
+    }
+    setPreview(request);
+  }
   const choose = (next: Lp4Intent) => setIntent(next);
   return (
     <Lp4Shell>
@@ -28,9 +39,10 @@ export function Lp4Home() {
             </div>
             <p className="lp4-trust"><ShieldCheck size={17} aria-hidden="true" /> Sem leilão de preços. Contatos protegidos.</p>
           </div>
-          <Lp4SearchConsole catalog={catalog} serviceCatalog={serviceCatalog} intent={intent} />
+          <Lp4SearchConsole catalog={catalog} serviceCatalog={serviceCatalog} intent={intent} onPreview={showPreview} onPreviewReset={clearPreview} />
         </div>
       </section>
+      {preview && <Lp4RegionalPreview key={JSON.stringify(preview.filters)} request={preview} categories={catalog.categories} />}
       <Lp4Discovery categories={catalog.categories} loading={catalog.loading} error={catalog.error} onChoose={choose} />
       <Lp4Modalities onChoose={choose} />
     </Lp4Shell>
