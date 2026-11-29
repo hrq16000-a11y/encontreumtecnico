@@ -1,6 +1,6 @@
-# R24.2 — persistência editorial privada (candidata)
+# R24.2–R24.3 — persistência editorial privada
 
-**Data:** 29/11/2026. **Projeto:** Encontre um Técnico. **Estado:** candidata SQL em homologação isolada, não aplicada ao Supabase de produção. Não alimentar páginas públicas, recomendações, sitemap ou analytics ainda.
+**Data:** 29/11/2026. **Projeto:** Encontre um Técnico. **Estado:** SQL homologado e aplicado ao Supabase de produção na R24.3; integração administrativa candidata, sem publicação web. Ver evidência R24.3 abaixo. Não alimentar páginas públicas, recomendações, sitemap ou analytics ainda.
 
 ## Contrato e limites
 
@@ -22,7 +22,7 @@ Casos: RLS e grants; anon, identidade ausente, usuário comum simulando metadata
 
 1. Confirmar projeto EUT ativo, schema ausente, assinaturas, permissões, owner dos objetos e histórico de migrations. Em 29/11 verificou-se PostgreSQL 17.11, categoria slug text, confirmação de e-mail timestamptz, `has_role` existente, nenhum schema/RPC novo; branch principal registra `MIGRATIONS_FAILED` sem branch isolada. Não resolver essa marca inventando histórico, resetando ou reaplicando migrations existentes.
 2. Registrar SHA candidato e gates SQL + CI geral; obter procedimento auditado para aplicar **somente** esta candidata aditiva, com registro de migration oficial e advisors posteriores. Não abrir branch Supabase paga. Confirmar que `eut_knowledge` não é exposto pela Data API; nenhuma mudança de configuração necessária nesta candidata.
-3. Validar metadados reais após eventual aplicação: RLS, grants, schemas, funções, owners, zero registros e não exposição; não inserir fixture em produção. Homologar integração autenticada isoladamente antes de adicionar UI ao painel existente e antes de ligar qualquer rota pública.
+3. Validar metadados reais após eventual aplicação: RLS, grants, schemas, funções, owners, zero registros e não exposição; não inserir fixture em produção. Homologar integração autenticada isoladamente antes de publicar a UI do painel existente e antes de ligar qualquer rota pública.
 4. Rollback separado e explícito: somente se vazio, com lock e sem CASCADE. Quando houver dados, não apagar versões; desabilitar consumidores/rollback de aplicativo e preservar armazenamento para recuperação, mediante nova operação auditada. Não tocar tabelas originais.
 
 **Custo:** nenhuma infraestrutura persistente nova, nenhuma fila Lovable/Max; pipeline utiliza runner descartável existente e não necessita deploy Vercel. Não se garante que minutos de CI sejam ilimitados; sem novo serviço/assinatura.
