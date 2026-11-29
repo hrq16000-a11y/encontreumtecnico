@@ -4,6 +4,9 @@
 // EUT_SEO_CITY_PATH=/cidades/pr/jardim-alegre
 // EUT_SEO_CATEGORY_PATH=/categorias/...
 // EUT_SEO_PROFILE_PATH=/tecnicos/...
+import { JSDOM } from "jsdom";
+import { auditJsonLdDocument } from "./eut-jsonld-audit.mjs";
+
 const provided = process.env.EUT_SEO_SMOKE_ORIGIN;
 const city = process.env.EUT_SEO_CITY_PATH;
 const category = process.env.EUT_SEO_CATEGORY_PATH;
@@ -23,7 +26,13 @@ if (
 ) {
   throw new Error("Origem de homologação fora da lista permitida.");
 }
+// Existing editorial categories, not speculative city/problem/price URLs.
+const editorialPaths = ["climatizacao", "automacao", "cftv", "computadores", "comunicacoes", "impressoras", "redes", "software"]
+  .map(slug => "/servicos/" + slug);
 const cases = [
+  ["/", 200, "html", true],
+  ...editorialPaths.map(path => [path, 200, "html", true]),
+  ["/servicos/categoria-ficticia-homologacao", 404, "html", false],
   [city, 200, "html", true],
   [category, 200, "html", true],
   [profile, 200, "html", true],
@@ -60,7 +69,7 @@ for (const [path, expected, format, assertCanonical] of cases) {
       } else if (format === "xml" && !text.includes("<urlset")) problems.push("XML de URLs ausente");
       else if (format === "html") {
         if (!text.includes("<h1")) problems.push("HTML SSR sem H1");
-        if (path !== profile && !text.includes('href="/tecnicos/')) problems.push("HTML SSR sem interlinks para técnico");
+        if ((path === city || path === category) && !text.includes('href="/tecnicos/')) problems.push("HTML SSR sem interlinks para técnico");
         if (assertCanonical) {
           const expectedUrl = expectedCanonical + path;
           const canonicalTag = text.match(/<link\b[^>]*rel=["']canonical["'][^>]*>/i)?.[0] ||
@@ -69,6 +78,21 @@ for (const [path, expected, format, assertCanonical] of cases) {
           if (/name=["']robots["'][^>]*content=["']noindex/i.test(text)) problems.push("noindex indevido");
         }
       }
+    }
+    if (format === "html" && response.status === expected) {
+      const editorial = editorialPaths.includes(path);
+      const requiredTypes = expected !== 200 ? [] : editorial
+        ? ["CollectionPage", "Article", "BreadcrumbList", "FAQPage"]
+        : path === "/" ? ["Organization", "WebSite"] : ["BreadcrumbList"];
+      const dom = new JSDOM(text);
+      try {
+        const audit = auditJsonLdDocument(dom.window.document, {
+          canonical: expectedCanonical + path, requiredTypes,
+          forbiddenTypes: expected === 404 ? ["CollectionPage", "Article", "FAQPage", "BreadcrumbList"] : [],
+          checkVisibleFaq: editorial,
+        });
+        problems.push(...audit.errors);
+      } finally { dom.window.close(); }
     }
     const pass = problems.length === 0;
     if (!pass) errors.push({ path, problems });
