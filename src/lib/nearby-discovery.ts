@@ -1,5 +1,6 @@
 import { normalizeChoice, rankChoices, type ChoiceOption } from "./searchable-options";
 import { discoverySignalCategories } from "./problem-triage-local";
+import { expandedDiscoveryCategories } from "./technical-expansion";
 type Category = { slug: string; label: string; description?: string | null };
 type Service = { slug: string; label: string; category_slug: string };
 
@@ -24,9 +25,12 @@ function intentWords(text: string): Set<string> {
     computadores: "computador", impressoras: "impressora", cameras: "camera", roteadores: "roteador",
     instalar: "instalacao", instalacoes: "instalacao", configurar: "configuracao",
     recuperar: "recuperacao", arquivos: "dados", arquivo: "dados",
+    televisao: "tv", televisor: "tv", tvs: "tv", smartphones: "celular", smartphone: "celular", iphone: "celular",
+    celulares: "celular", tablets: "tablet", ipad: "tablet", consoles: "console", videogames: "videogame",
+    conserto: "reparo", consertar: "reparo", radios: "radio", monitores: "monitor",
   };
   return new Set(normalizeChoice(text).replace(/wi\s+fi/g, "wifi").split(/[^a-z0-9]+/)
-    .filter(word => (word.length >= 3 || word === "pc") && !COMMON_WORDS.has(word))
+    .filter(word => (word.length >= 3 || word === "pc" || word === "tv") && !COMMON_WORDS.has(word))
     .map(word => typeof aliases[word] === "string" ? aliases[word] : word));
 }
 
@@ -39,7 +43,7 @@ export function rankDiscoverySuggestions(
 ): ChoiceOption[] {
   const literal = rankChoices(options, query);
   if (literal.length || !query.trim()) return literal;
-  const candidateCategories = discoverySignalCategories(query);
+  const candidateCategories = expandedDiscoveryCategories(query, categories) ?? discoverySignalCategories(query);
   if (!candidateCategories.length) return [];
   const words = intentWords(query);
   const repair = /\b(?:nao liga|nao funciona|nao imprime|nao grava|parou|lento|lenta|travando|atolad[oa])\b/.test(normalizeChoice(query));

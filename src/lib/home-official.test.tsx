@@ -32,7 +32,7 @@ vi.mock("@/components/home-public-proof", () => ({HomePublicProof: () => null}))
 vi.mock("@/components/home-regional-counts", () => ({HomeRegionalCounts: () => null}));
 
 const Home = Route.options?.component ?? (Route as unknown as {component:React.ComponentType}).component;
-afterEach(() => { cleanup(); sessionStorage.clear(); mocked.regional = null; vi.clearAllMocks(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); mocked.regional = null; vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("Home oficial — console de busca", () => {
   it("abre com descrição livre, mantém a busca direta e preserva o relato ao alternar abas", async () => {
@@ -59,6 +59,26 @@ describe("Home oficial — console de busca", () => {
     fireEvent.change(screen.getByRole("combobox",{name:"Localidade"}),{target:{value:"Florianopolis"}});
     await waitFor(() => expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull());
     expect(screen.getByText("Florianópolis/SC",{exact:true})).toBeVisible();
+    expect(mocked.navigate).not.toHaveBeenCalled();
+  });
+
+  it("preenche bairro pelo CEP digitado no mesmo campo e não guarda o código postal", async () => {
+    mocked.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
+    const lookup = vi.fn().mockResolvedValue({ok:true,json:async()=>({cep:"88000-000",localidade:"Florianópolis",uf:"SC",ibge:"4205407",bairro:"Centro",logradouro:"Rua sintética",complemento:"Número 8"})});
+    vi.stubGlobal("fetch", lookup);
+    render(<Home />);
+    await waitFor(() => expect(screen.getByText("Curitiba/PR",{exact:true})).toBeVisible());
+    expect(lookup).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Alterar localização"}));
+    fireEvent.change(screen.getByRole("combobox",{name:"Localidade"}),{target:{value:"88000-000"}});
+    await waitFor(() => expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull(),{timeout:3000});
+    expect(screen.getByText("Florianópolis/SC",{exact:true})).toBeVisible();
+    expect(screen.getByText(/· Centro/)).toBeVisible();
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(lookup.mock.calls[0]?.[0]).toBe("https://viacep.com.br/ws/88000000/json/");
+    const shared = sessionStorage.getItem("eut-service-locality-v1") ?? "";
+    expect(shared).toContain('"neighborhood":"Centro"');
+    expect(JSON.stringify(sessionStorage)).not.toMatch(/88000-?000|Rua sintética|Número 8/);
     expect(mocked.navigate).not.toHaveBeenCalled();
   });
 

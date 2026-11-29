@@ -58,7 +58,6 @@ export const Route = createFileRoute("/")({
             {
               "@type": "Organization",
               name: "Encontre um Técnico",
-              legalName: "Ping Soluções",
               url: SITE,
               logo: new URL(logo.url, SITE).href,
               areaServed: "BR",
@@ -261,7 +260,7 @@ function HomePage() {
               <div className="mt-3 grid gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-white/90">
                     <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4 text-brand-glow" aria-hidden="true" />
-                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : locationPending ? "Identificando sua região…" : "Região ainda não detectada"}
+                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationNeighborhood ? " · " + locationNeighborhood : ""}{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : locationPending ? "Identificando sua região…" : "Região ainda não detectada"}
                     </span>
                     <button type="button" ref={locationToggleRef} aria-expanded={locationOpen} aria-controls="localidade-busca-home"
                       onClick={() => setLocationOpen(value => !value)} className="min-h-11 rounded px-2 font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
@@ -271,7 +270,7 @@ function HomePage() {
                   <div id="localidade-busca-home" hidden={!locationOpen}>
                     {locationOpen && <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
                       <SearchMunicipalityChoice unified id="busca-cidade" uf={locationUf} city={city}
-                        onChange={(cidade, uf) => { trackDiscoveryEvent("location_selected"); applyLocality({ city:cidade, uf, neighborhood:"", source:"manual" }); closeLocationEditor(); }} />
+                        onChange={(cidade, uf, _id, bairro = "") => { trackDiscoveryEvent("location_selected"); applyLocality({ city:cidade, uf, neighborhood:bairro, source:"manual" }); closeLocationEditor(); }} />
                       <ManualSearchGps onLocated={area => { applyLocality({...area, source:"gps"}); closeLocationEditor(); }} />
                     </div>}
                   </div>
@@ -316,7 +315,7 @@ function HomePage() {
             if (!active && !categoriesLoading && !categoriesError) return null;
             return (
             <li key={item.slug} className={index === 0 || index === 3 ? "lg:col-span-4" : "lg:col-span-2"}>
-              <Link to={active ? "/tecnicos" : "/servicos"} onClick={clearDirectoryTriageHandoff} search={active ? { especialidade: item.slug, cidade: city, uf: locationUf, regiao: "", prioridade: locationUf ? "regiao" : "" } : {}}
+              <Link to={active ? "/tecnicos" : "/servicos"} onClick={clearDirectoryTriageHandoff} search={active ? { especialidade: item.slug, cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "" } : {}}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
                 <div className="overflow-hidden bg-brand-navy/10">
                   <img src={item.src} alt={item.alt} width={1200} height={630} loading="lazy" decoding="async"
@@ -336,7 +335,7 @@ function HomePage() {
         {categoriesLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Consultando especialidades disponíveis…</p> : categoriesError ? <p role="status" className="mt-4 text-sm text-muted-foreground">Catálogo indisponível no momento. Consulte todos os serviços.</p> : (
           <ul aria-label="Outras especialidades ativas" className="mt-4 flex flex-wrap gap-2">
             {categories.filter(category => !HOME_VISUALS.some(item => item.slug === category.slug)).map(category => (
-              <li key={category.slug}><Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: category.slug, cidade: city, uf: locationUf, regiao: "", prioridade: locationUf ? "regiao" : "" }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">{category.label} <ArrowRight className="h-4 w-4 text-primary" aria-hidden="true" /></Link></li>
+              <li key={category.slug}><Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: category.slug, cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "" }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">{category.label} <ArrowRight className="h-4 w-4 text-primary" aria-hidden="true" /></Link></li>
             ))}
           </ul>
         )}
@@ -353,7 +352,7 @@ function HomePage() {
           <ul className="mt-6 grid gap-4 md:grid-cols-3">
             {HOME_MODALITIES.map(({code, icon: Icon, title, description}) => (
               <li key={code}>
-                <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: city, uf: locationUf, regiao: "", prioridade: locationUf ? "regiao" : "", modalidade: code }}
+                <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "", modalidade: code }}
                   className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors duration-150 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
                   <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-6 w-6" aria-hidden="true" /></span>
                   <h3 className="mt-4 text-lg font-bold text-foreground">{title}</h3>

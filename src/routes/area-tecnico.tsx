@@ -41,8 +41,8 @@ import { addPublicProfileTopic, PUBLIC_PROFILE_TOPICS, publicProfileHasTopic,
   technicianProfileEnrichment } from "@/lib/technician-profile-enrichment";
 import { TechnicianPanelNavigation } from "@/components/technician-panel-navigation";
 import { TechnicianPublicProfileLink } from "@/components/technician-public-profile-link";
-import { technicianTabFromHash, technicianTabHref, type TechnicianPanelTab } from "@/lib/technician-panel-navigation";
-import { ArrowRight, ShieldCheck, MapPin, UserRound, Inbox, Camera } from "lucide-react";
+import { TECHNICIAN_PANEL_TABS, technicianTabFromHash, technicianTabHref, type TechnicianPanelTab } from "@/lib/technician-panel-navigation";
+import { ArrowRight, ShieldCheck, MapPin, UserRound, Inbox, Camera, Share2 } from "lucide-react";
 
 export const Route = createFileRoute("/area-tecnico")({
   head: () => ({
@@ -428,12 +428,13 @@ export function TechnicianAreaPage() {
 
   const input = "mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
+  const PanelContent = lp2 ? "main" : "section";
   return (
     <PageShell>
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="mb-7 rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8">
+      <section className={lp2 ? "mx-auto max-w-7xl px-4 py-10 sm:px-6" : "mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8"}>
+        <div className={lp2 ? "mb-7 rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8" : "mb-4 rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm sm:mb-6 sm:p-6"}>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">Meu espaço profissional</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">Painel do técnico</h1>
+          <h1 className={lp2 ? "mt-2 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl" : "mt-1 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl"}>Painel do técnico</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Perfil, cobertura, solicitações e indicações organizados por área. Cadastro livre, sem mensalidade e sem intermediação.</p>
         </div>
         {loading ? (
@@ -491,9 +492,15 @@ export function TechnicianAreaPage() {
           </div>
         ) : (
           <div className="grid min-w-0 gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
-            <TechnicianPanelNavigation active={panelTab} onChange={setPanelTab} />
-            <main id={technicianTabHref(panelTab).slice(1)} className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
-              aria-label={"Área do técnico: " + panelTab}>
+            <TechnicianPanelNavigation active={panelTab} onChange={setPanelTab} legacy={lp2} />
+            <PanelContent id={technicianTabHref(panelTab).slice(1)} className={"min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6" + (lp2 ? "" : " scroll-mt-24")}
+              tabIndex={lp2 ? undefined : -1} aria-label={"Área do técnico: " + panelTab}>
+              {!lp2 && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                  <p className="text-xs font-semibold text-muted-foreground">Painel / {TECHNICIAN_PANEL_TABS.find((item) => item.key === panelTab)?.label}</p>
+                  {roles.includes("cliente") && <Link to="/area-cliente" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Abrir minha área de cliente <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" /></Link>}
+                </div>
+              )}
               {panelTab === "inicio" && (
                 <div>
                   <ConnectedGoogleIdentity user={user} />
@@ -529,9 +536,17 @@ export function TechnicianAreaPage() {
               <p className="mt-3 text-xs text-muted-foreground">Informações digitadas podem estar em rascunho. Uma edição só está salva quando o servidor confirma a gravação.</p>
             </section>
             {currentStatus === "aprovado" && profileId && (
-              <TechnicianPublicProfileLink ownerId={user.id} profileId={profileId}>
+              <TechnicianPublicProfileLink ownerId={user.id} profileId={profileId} promote={!lp2}>
                 Conferir meu perfil publicado
               </TechnicianPublicProfileLink>
+            )}
+            {!lp2 && (
+              <a href={technicianTabHref("indicacoes")} onClick={() => setPanelTab("indicacoes")}
+                className="mt-5 flex gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Share2 className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+                <span><strong className="block font-semibold text-foreground">Divulgue seu trabalho e convide outros técnicos</strong>
+                  <span className="mt-1 block text-sm text-muted-foreground">Seu cadastro é gratuito. Confira seu link de indicação e acompanhe o progresso real dos convites.</span></span>
+              </a>
             )}
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               {([
@@ -985,7 +1000,7 @@ export function TechnicianAreaPage() {
                 <section aria-labelledby="area-indicacoes-titulo">
                   <h2 id="area-indicacoes-titulo" className="text-2xl font-bold text-foreground">Missões e indicações</h2>
                   <p className="mt-2 text-sm text-muted-foreground">Convide técnicos de forma voluntária. Destaque só após indicações qualificadas, sem comissão financeira automática.</p>
-                  <TechnicianMissions userId={user.id} />
+                  {lp2 ? <TechnicianMissions userId={user.id} /> : <TechnicianMissions key={user.id} userId={user.id} promote />}
                 </section>
               )}
               {panelTab === "configuracoes" && (
@@ -1004,7 +1019,7 @@ export function TechnicianAreaPage() {
                   </div>
                 </section>
               )}
-            </main>
+            </PanelContent>
           </div>
         )}
       </section>

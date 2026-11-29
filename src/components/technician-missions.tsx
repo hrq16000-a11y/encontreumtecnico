@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Share2 } from "lucide-react";
 
 const db = supabase as unknown as SupabaseClient;
 const STORAGE_KEY = "eut-pending-technician-invite";
@@ -24,7 +26,7 @@ const claimMessages: Record<string, string> = {
   prazo_encerrado: "O prazo de associação do convite terminou. A participação na rede continua gratuita.",
 };
 
-export function TechnicianMissions({ userId }: { userId: string }) {
+export function TechnicianMissions({ userId, promote = false }: { userId: string; promote?: boolean }) {
   const [dashboard, setDashboard] = useState<MissionDashboard | null>(null);
   const [link, setLink] = useState("");
   const [pendingCode, setPendingCode] = useState<string | null>(null);
@@ -45,13 +47,14 @@ export function TechnicianMissions({ userId }: { userId: string }) {
       invited_public_profiles: Math.max(0, Number(data.invited_public_profiles) || 0),
     };
     setDashboard(summary);
-    setLink(`${window.location.origin}/convite/${summary.code}`);
+    setLink(`${promote ? "https://www.encontreumtecnico.com.br" : window.location.origin}/convite/${summary.code}`);
   }
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setDashboard(null);
+    setLink("");
     setMessage(null);
     const stored = sessionStorage.getItem(STORAGE_KEY);
     setPendingCode(stored && CODE_PATTERN.test(stored) ? stored : null);
@@ -67,7 +70,7 @@ export function TechnicianMissions({ userId }: { userId: string }) {
           invited_accounts: Math.max(0, Number(data.invited_accounts) || 0),
           invited_public_profiles: Math.max(0, Number(data.invited_public_profiles) || 0),
         });
-        setLink(`${window.location.origin}/convite/${data.code}`);
+        setLink(`${promote ? "https://www.encontreumtecnico.com.br" : window.location.origin}/convite/${data.code}`);
       }
       setLoading(false);
     }).catch(() => {
@@ -77,7 +80,7 @@ export function TechnicianMissions({ userId }: { userId: string }) {
       }
     });
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, promote]);
 
   async function acceptInvitation() {
     if (!pendingCode || saving) return;
@@ -109,6 +112,17 @@ export function TechnicianMissions({ userId }: { userId: string }) {
       setMessage("Link de indicação copiado.");
     } catch {
       setMessage("Não foi possível copiar automaticamente. Selecione o endereço abaixo para copiar.");
+    }
+  }
+
+  async function shareInvitation() {
+    if (!link) return;
+    if (!navigator.share) { await copyLink(); return; }
+    try {
+      await navigator.share({ title: "Convite gratuito — Encontre um Técnico", text: "Conheça nossa rede de assistência técnica. Cadastro gratuito para o prestador, sem mensalidade.", url: link });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      await copyLink();
     }
   }
 
@@ -176,6 +190,30 @@ export function TechnicianMissions({ userId }: { userId: string }) {
                 className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                 Copiar link
               </button>
+              {promote && (
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <button type="button" disabled={!link || saving} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-4 text-sm font-semibold text-primary">
+                      <Share2 className="h-4 w-4" aria-hidden="true" /> Compartilhar convite
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl max-h-[90dvh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>Ajude nossa rede a crescer</DialogTitle>
+                      <DialogDescription>Convide profissionais de confiança. O cadastro é gratuito e as indicações são voluntárias. O progresso depende de novos cadastros associados, não de cliques.</DialogDescription>
+                    </DialogHeader>
+                    <label className="grid gap-1 text-sm font-medium">
+                      Seu link de convite
+                      <input readOnly value={link} onFocus={(event) => event.currentTarget.select()} className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => void copyLink()} className="min-h-11 rounded-md border border-input px-4 text-sm font-semibold">Copiar convite</button>
+                      <button type="button" onClick={() => void shareInvitation()} className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">Compartilhar</button>
+                    </div>
+                    {message && <p role="status" className="text-sm">{message}</p>}
+                  </DialogContent>
+                </Dialog>
+              )}
               <button type="button" disabled={saving} onClick={() => void refresh().then(() => setMessage("Missões atualizadas.")).catch(() => setMessage("Não foi possível atualizar agora."))}
                 className="min-h-11 rounded-md border border-input px-4 py-2 text-sm font-semibold text-foreground">
                 Atualizar missões

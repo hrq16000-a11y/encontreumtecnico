@@ -29,7 +29,7 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
   });
 
   it("mantém filtros montados e reinicia apenas rascunhos dependentes quando a cidade muda", () => {
-    expect(page).toContain('rememberServiceLocality({city:cidade,uf,neighborhood:"",source:"manual"})');
+    expect(page).toContain('rememberServiceLocality({city:cidade,uf,neighborhood:bairro,source:"manual"})');
     expect(page).toContain('key={`filtro-cidade-${search.uf}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-bairro-${search.uf}-${search.cidade}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-regiao-${search.uf}-${search.cidade}-${filterResetRevision}`}');
@@ -69,8 +69,12 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
     expect(page).toContain("Esta página da busca não tem resultados");
     expect(page).toContain('onClick={() => void update({ pagina: 1 })}');
     expect(page).toContain("Voltar à primeira página");
-    expect(page).toContain("if (technicians.length > 0 || !searchArea || search.pagina > 1) return;");
-    expect(page).toContain("search.servico, search.pagina]);");
+    expect(page).not.toContain('openDirectoryHelp("directory-empty")');
+    expect(page).not.toContain("eut-free-help-invite");
+    expect(page).toContain("onClick={() => openDirectoryHelp()}");
+    expect(page).toContain("Pedir ajuda grátis");
+    expect(page).toContain("restoreResultsFocus.current = true; void update({ modalidade:");
+    expect(page).toContain("resultsHeadingRef.current?.focus()");
     expect(page).toContain('title="Nenhum técnico encontrado com estes filtros"');
   });
 

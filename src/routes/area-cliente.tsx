@@ -28,6 +28,9 @@ import { saveClientRequestDraftImmediately } from "@/lib/client-request-live-dra
 import { ownedRequestForAction } from "@/lib/client-request-action";
 import { clientRequestStepError, type ClientRequestDraft, type ClientRequestStep } from "@/lib/client-request-wizard";
 import { mayShareDirectRequest, regionalClientReturnPath, regionalRequestRecipient } from "@/lib/regional-client-intent";
+import { ClientPanelNavigation } from "@/components/client-panel-navigation";
+import { CLIENT_PANEL_TABS, clientTabFromHash, clientTabHref, initialClientTab, type ClientPanelTab } from "@/lib/client-panel-navigation";
+import { ArrowRight, ClipboardList, MessageCirclePlus, Search, ShieldCheck, UserRound } from "lucide-react";
 
 export const Route = createFileRoute("/area-cliente")({
   validateSearch: zodValidator(z.object({ tecnico: z.string().optional(), modo: z.literal("regional").optional(), categoria: z.string().optional() })),
@@ -80,6 +83,18 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<ClientRequestStep>(1);
+  const [clientPanelTab, setClientPanelTab] = useState<ClientPanelTab>(() => initialClientTab("", Boolean(tecnico || regionalRequest)));
+  useEffect(() => {
+    if (lp2) return;
+    const syncTab = () => setClientPanelTab(initialClientTab(window.location.hash, Boolean(tecnico || regionalRequest)));
+    syncTab();
+    window.addEventListener("hashchange", syncTab);
+    return () => window.removeEventListener("hashchange", syncTab);
+  }, [lp2, tecnico, regionalRequest]);
+
+  function revealRequestIfNoExplicitTab() {
+    if (!lp2 && !clientTabFromHash(window.location.hash)) setClientPanelTab("novo");
+  }
   const stepHeadingRef = useRef<HTMLHeadingElement>(null);
   const pendingSubmission = useRef<{ fingerprint: string; id: string } | null>(null);
   const draftOwnerRef = useRef<string | null>(null);
@@ -130,6 +145,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
         region: existing.form.region.slice(0, 120),
       });
       setStep(existing.step as ClientRequestStep);
+      if (existing.form.title.trim() || existing.form.description.trim()) revealRequestIfNoExplicitTab();
       setMsg("Recuperamos seu rascunho nesta aba. Confira os dados antes de enviar.");
     }
     // Never show editable blank inputs before this account's draft was checked.
@@ -160,7 +176,9 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
       const valid = rememberTechnicianTarget(tecnico);
       setTechnicianTarget(valid ? tecnico : null);
     } else {
-      setTechnicianTarget(recallTechnicianTarget());
+      const recalled = recallTechnicianTarget();
+      setTechnicianTarget(recalled);
+      if (recalled) revealRequestIfNoExplicitTab();
     }
   }, [tecnico, regionalRequest]);
 
@@ -170,6 +188,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
     if (loading || !user || !roles.includes("cliente")) return;
     const draft = consumeTriageDraft();
     if (!draft) return;
+    revealRequestIfNoExplicitTab();
     setForm((current) => ({
       ...current,
       title: draft.description.slice(0, 120).trim(),
@@ -386,6 +405,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
       setTechnicianTarget(null);
       setForm((current) => ({ ...current, title: "", description: "" }));
       setStep(1);
+      if (!lp2) {
+        setClientPanelTab("pedidos");
+        window.location.hash = clientTabHref("pedidos");
+      }
       void load();
     } catch {
       if (currentUserIdRef.current === owner) {
@@ -445,29 +468,83 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
     }
   }
 
+  const hasRequestDraft = Boolean(form.title.trim() || form.description.trim());
+  const requestsReady = ownRows !== null && !rowsError;
+  const Shell = lp2 ? "section" : "div";
   return (
     <PageShell>
-      <section className="mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Área do cliente</h1>
+      <Shell className={lp2 ? "mx-auto max-w-3xl px-4 py-10" : "mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-8"}>
+        {lp2 ? <h1 className="text-2xl font-bold tracking-tight text-foreground">Área do cliente</h1> :
+          <div className="mb-4 rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm sm:mb-6 sm:p-6">
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Meu espaço de atendimento</p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Área do cliente</h1>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Peça ajuda, acompanhe suas solicitações e negocie o serviço diretamente com o profissional.</p>
+          </div>}
         {loading ? (
           <p className="mt-4 text-sm text-muted-foreground">Carregando…</p>
         ) : !user || !roles.includes("cliente") ? (
-          <>
+          <div className={lp2 ? "contents" : "max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6"}>
+            {!lp2 && <h2 className="text-xl font-bold text-foreground">Acompanhe seus pedidos em um só lugar</h2>}
             <SelectedTechnicianLoginHint visible={!regionalRequest && Boolean(effectiveTechnicianTarget)} />
             <p className="mt-4 text-sm text-muted-foreground">
+              {lp2 ? null : "Entre para registrar sua necessidade e consultar as respostas de forma privada."}
               <Link to={lp2 ? "/lp2/entrar" : "/entrar"} onClick={() => {
                 if (!regionalRequest) return;
                 try { sessionStorage.setItem("eut-after-login", regionalClientReturnPath(categoria)); } catch { /* Storage unavailable. */ }
-              }} className="font-medium text-primary underline">Entre com uma conta de cliente</Link> para abrir e acompanhar suas solicitações.
+              }} className={lp2 ? "font-medium text-primary underline" : "mt-4 flex min-h-12 w-fit items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground"}>{lp2 ? "Entre com uma conta de cliente" : "Entrar na minha conta"}{!lp2 && <ArrowRight className="h-4 w-4" aria-hidden="true" />}</Link>{lp2 ? " para abrir e acompanhar suas solicitações." : null}
             </p>
-          </>
+          </div>
         ) : draftRestoredOwnerId !== user.id ? (
           <p className="mt-4 text-sm text-muted-foreground" role="status" aria-live="polite" aria-busy="true">
             Recuperando seu rascunho privado…
           </p>
         ) : (
-          <>
-            <ConnectedGoogleIdentity user={user} />
+          <div className={lp2 ? "contents" : "grid min-w-0 gap-5 lg:grid-cols-[250px_minmax(0,1fr)]"}>
+            {!lp2 && <ClientPanelNavigation active={clientPanelTab} onChange={setClientPanelTab} />}
+            <div className={lp2 ? "contents" : "min-w-0 scroll-mt-24 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"}
+              id={lp2 ? undefined : clientTabHref(clientPanelTab).slice(1)}
+              tabIndex={lp2 ? undefined : -1} role={lp2 ? undefined : "region"}
+              aria-label={lp2 ? undefined : CLIENT_PANEL_TABS.find((item) => item.key === clientPanelTab)?.label}>
+            {!lp2 && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <p className="text-xs font-semibold text-muted-foreground">Painel / {CLIENT_PANEL_TABS.find((item) => item.key === clientPanelTab)?.label}</p>
+              {roles.includes("tecnico") && <Link to="/area-tecnico" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Abrir meu painel de técnico <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" /></Link>}
+            </div>}
+            {lp2 ? <ConnectedGoogleIdentity user={user} /> : clientPanelTab === "inicio" && (
+              <section aria-labelledby="cliente-resumo">
+                <h2 id="cliente-resumo" className="text-xl font-bold text-foreground">Como podemos ajudar?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Você não precisa conhecer o nome técnico do serviço. Comece descrevendo o problema.</p>
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  <a href={clientTabHref("novo")} onClick={() => setClientPanelTab("novo")}
+                    className="flex min-h-28 gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 focus-visible:ring-2 focus-visible:ring-ring">
+                    <MessageCirclePlus aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+                    <span><strong className="block text-foreground">{hasRequestDraft ? "Continuar minha solicitação" : "Pedir ajuda"}</strong>
+                      <span className="mt-1 block text-sm text-muted-foreground">{hasRequestDraft ? "Seu rascunho está disponível nesta aba." : "Descreva o que está acontecendo."}</span></span>
+                  </a>
+                  <a href={clientTabHref("pedidos")} onClick={() => setClientPanelTab("pedidos")}
+                    className="flex min-h-28 gap-3 rounded-xl border border-border bg-background p-4 focus-visible:ring-2 focus-visible:ring-ring">
+                    <ClipboardList aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+                    <span><strong className="block text-foreground">Meus pedidos</strong>
+                      <span className="mt-1 block text-sm text-muted-foreground">{requestsReady ? ownRows.length + " solicitação(ões) no histórico" : rowsError ? "Histórico indisponível no momento" : "Consultando seu histórico…"}</span></span>
+                  </a>
+                  <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "" }}
+                    className="flex min-h-28 gap-3 rounded-xl border border-border bg-background p-4 focus-visible:ring-2 focus-visible:ring-ring">
+                    <Search aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+                    <span><strong className="block text-foreground">Encontrar técnico</strong>
+                      <span className="mt-1 block text-sm text-muted-foreground">Explore profissionais e serviços na sua região.</span></span>
+                  </Link>
+                  <a href={clientTabHref("conta")} onClick={() => setClientPanelTab("conta")}
+                    className="flex min-h-28 gap-3 rounded-xl border border-border bg-background p-4 focus-visible:ring-2 focus-visible:ring-ring">
+                    <UserRound aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+                    <span><strong className="block text-foreground">Minha conta</strong>
+                      <span className="mt-1 block text-sm text-muted-foreground">Identidade e recuperação de cadastro.</span></span>
+                  </a>
+                </div>
+                <p className="mt-5 flex gap-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-foreground">
+                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> Seus pedidos são privados. Nenhum profissional recebe a descrição sem sua autorização.
+                </p>
+              </section>
+            )}
+            {(lp2 || clientPanelTab === "novo") && <>
             <h2 className="mt-6 text-lg font-semibold text-foreground">{regionalRequest ? "Registrar pedido regional" : "Registrar minha necessidade"}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {regionalRequest ? "Descreva sua necessidade e guarde o pedido no histórico privado. Nenhum perfil externo não reivindicado será notificado ou apresentado como técnico cadastrado." : "Em quatro passos, você descreve o serviço, informa apenas sua região e decide se quer compartilhar com o profissional escolhido. Nenhuma mensagem é enviada automaticamente e nenhum contato privado é liberado."}
@@ -548,9 +625,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                   }} />}
                   {locationEditor && <>
                     <UnifiedMunicipalityChoice id="cliente-localidade" city={form.city} uf={localityUf}
-                      onChange={(city,uf) => {
-                        const nextForm = {...form, city, region: placeKey(city) === placeKey(form.city) ? form.region : ""};
-                        rememberServiceLocality({city,uf,neighborhood:"",source:"manual"});
+                      onChange={(city,uf,_id,bairro) => {
+                        const nextForm = {...form, city, region: bairro ?? (placeKey(city) === placeKey(form.city) ? form.region : "")};
+                        rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        if (bairro !== undefined) setLocationEditor(false);
                         saveLiveDraft(nextForm,step); setForm(nextForm); setShareNow(false);
                       }} />
                     <label className="text-sm font-medium text-foreground">Bairro ou região aproximada (opcional)
@@ -647,7 +725,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                 )}
               </div>
             </form>
+            </>}
 
+            {(lp2 || clientPanelTab === "conta") && <>
+            {!lp2 && <><h2 className="text-xl font-bold text-foreground">Minha conta</h2><ConnectedGoogleIdentity user={user} /></>}
             <details className="mt-5 rounded-xl border border-border bg-card p-4">
               <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary">
                 Já tinha uma conta no site antigo? Recuperar cadastro
@@ -656,7 +737,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                 <LegacyAccountActivation userId={user.id} role="cliente" />
               </div>
             </details>
+            </>}
 
+            {(lp2 || clientPanelTab === "pedidos") && <>
+            {!lp2 && msg && <p role="status" className="mb-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">{msg}</p>}
             <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-foreground">Meus pedidos e respostas</h2>
               <button type="button" onClick={() => void load()}
@@ -711,9 +795,11 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                 ))}
               </ul>
             )}
-          </>
+            </>}
+            </div>
+          </div>
         )}
-      </section>
+      </Shell>
     </PageShell>
   );
 }

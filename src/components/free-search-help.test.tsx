@@ -67,10 +67,11 @@ describe("Funil flutuante de atendimento", () => {
     expect(document.activeElement).toBe(close);
     expect(pressTab(false)).toBe(false); // Internal forward navigation remains native.
 
+    expect(outside.closest("[inert]")).toBeTruthy();
+    expect(trigger.closest("[inert]")).toBeTruthy();
     outside.focus();
-    expect(pressTab(false)).toBe(true);
     expect(document.activeElement).toBe(close);
-    outside.focus();
+    expect(pressTab(false)).toBe(false);
     expect(pressTab(true)).toBe(true);
     expect(document.activeElement).toBe(draft);
     expect((draft as HTMLTextAreaElement).value).toBe("Texto preservado durante a navegação");
@@ -78,6 +79,7 @@ describe("Funil flutuante de atendimento", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    expect(outside.closest("[inert]")).toBeNull();
   });
 
   it.each(["/area-tecnico", "/lp2/meu-perfil"])("não sobrepõe o rodapé sticky do Wizard em 390px (%s), sem desativar o atendimento", async (pathname) => {
@@ -182,6 +184,7 @@ describe("H3: entrada contextual e preservação das LPs", () => {
     render(<FreeSearchHelp />);
     act(() => openFreeHelp({city:"Curitiba"}));
     expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
+    expect(screen.getByRole("dialog").parentElement?.classList.contains("eut-assistance-viewport")).toBe(false);
     expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
   });
 });
@@ -201,4 +204,14 @@ describe("H5D: contexto da rota no funil compartilhado", () => {
     expect((await screen.findByTestId("guided-funnel")).textContent).toContain("redes");
     expect(screen.getByTestId("guided-funnel").textContent).not.toContain("Curitiba");
   });
+});
+
+
+it("habilita a área útil somente no funil oficial, sem duplicar o wizard", async () => {
+  render(<FreeSearchHelp />);
+  act(() => openFreeHelp({city:"Curitiba",mode:"managed"}));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.parentElement?.classList.contains("eut-assistance-viewport")).toBe(true);
+  expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });

@@ -2,6 +2,9 @@ name: EUT regional IP hint, privacy and smooth arrival
 on:
   pull_request:
     paths:
+      - 'src/lib/postal-locality.ts'
+      - 'src/lib/postal-locality.test.ts'
+      - 'src/components/unified-municipality-choice.test.tsx'
       - 'src/lib/service-locality.ts'
       - 'src/hooks/use-service-locality.ts'
       - 'src/components/unified-municipality-choice.tsx'
@@ -32,7 +35,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Coarse-region unit tests and GPS priority
-        run: bunx vitest run src/lib/regional-suggestion.test.ts src/lib/neighborhood-sources.test.ts src/lib/service-locality.test.ts src/lib/home-official.test.tsx src/components/assistance-funnel.test.tsx
+        run: bunx vitest run src/lib/regional-suggestion.test.ts src/lib/neighborhood-sources.test.ts src/lib/service-locality.test.ts src/lib/postal-locality.test.ts src/components/unified-municipality-choice.test.tsx src/lib/home-official.test.tsx src/components/assistance-funnel.test.tsx
       - name: Privacy and no implicit GPS prompts
         run: |
           node --input-type=module <<'NODE'

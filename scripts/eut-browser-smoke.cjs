@@ -156,7 +156,7 @@ async function pilar1AssistanceViewport(page, width) {
   await service.press("Enter");
   assert.equal(await service.getAttribute("data-choice-value"), "Redes e Wi-Fi");
   await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
-  const toggle = dialog.getByRole("button", { name: /Corrigir região|Informar cidade|Ocultar edição/ });
+  const toggle = dialog.getByRole("button", { name: /Corrigir região|Corrigir localização|Informar cidade|Ocultar edição/ });
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert(await toggle.evaluate(el => document.activeElement === el), "Location disclosure lost focus");
@@ -164,7 +164,7 @@ async function pilar1AssistanceViewport(page, width) {
   if (await unified.count()) {
     assert.equal(await dialog.getByRole("combobox", { name: "Estado (UF)" }).count(), 0);
     // Make an actual change even when approximate IP already selected Curitiba.
-    if (await unified.getAttribute("data-choice-value") === "4106902") {
+    if (await unified.getAttribute("data-choice-value") === "4106902" || await unified.inputValue() === "Curitiba/PR") {
       await unified.fill("Florianopolis");
       await dialog.getByText("Florianópolis/SC", {exact:true}).first().waitFor();
       await unified.waitFor({state:"hidden"});
@@ -189,6 +189,8 @@ async function pilar1AssistanceViewport(page, width) {
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert(await toggle.evaluate(el => document.activeElement === el), "Collapsed location lost focus");
     }
+  // The UF-specific IBGE catalogue may still be loading after the editor closes.
+  await dialog.getByRole("status").filter({ hasText: /^Curitiba\/PR$/ }).waitFor({ state: "visible" });
   assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
   assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "Consent must not be preselected");
   assert(await dialog.getByRole("button", { name: /Solicitar gestão/ }).isDisabled(), "Submit without consent/contact enabled");
@@ -197,6 +199,8 @@ async function pilar1AssistanceViewport(page, width) {
   assert(await trigger.evaluate(el => document.activeElement === el), "Closing did not return focus");
   await trigger.click();
   await dialog.getByText("Curitiba/PR", {exact: true}).waitFor();
+  // The UF-specific IBGE catalogue may still be loading after the editor closes.
+  await dialog.getByRole("status").filter({ hasText: /^Curitiba\/PR$/ }).waitFor({ state: "visible" });
   assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
   await dialog.getByRole("button", { name: "Voltar ao problema" }).click();
   assert.equal(await problem.inputValue(), description, "Draft description lost");
@@ -210,7 +214,7 @@ async function anonymousPrivatePanels(page) {
   // Real Chromium against production, without an auth token. Read only.
   // Never click buttons that could create, approve, block, pay or edit anything.
   const checks = [
-    { path: "/area-cliente", marker: "Entre com uma conta de cliente", forbidden: "Registrar minha necessidade" },
+    { path: "/area-cliente", marker: "Entrar na minha conta", forbidden: "Registrar minha necessidade" },
     { path: "/area-tecnico", marker: "Entre para acessar seu painel", forbidden: "Cadastro guiado" },
     { path: "/admin/tecnicos", marker: "Entre com uma conta de administrador", forbidden: "Gestão administrativa de técnicos" },
   ];

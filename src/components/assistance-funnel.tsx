@@ -152,11 +152,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     else setCityIbgeId(null);
   }, [city, uf, cities]);
 
-  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual") {
+  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual", replaceNeighborhood = false) {
     cityEdited.current = true;
     const moved = placeKey(city) !== placeKey(area.city) || uf !== area.uf;
     setCity(area.city); setUf(area.uf); setCityIbgeId(null); setLocationSource(source);
-    const nextNeighborhood = moved ? area.neighborhood : neighborhood || area.neighborhood;
+    const nextNeighborhood = moved || replaceNeighborhood ? area.neighborhood : area.neighborhood || neighborhood;
     setNeighborhood(nextNeighborhood);
     if (area.city && area.uf) rememberServiceLocality({ ...area, neighborhood: nextNeighborhood, source });
     preserve({ city: area.city, uf: area.uf, locationSource: source, locationEdited: true, neighborhood: nextNeighborhood });
@@ -337,7 +337,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <>A localização aproximada será usada quando disponível; não é obrigatório informar endereço.</>}
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim()} onClick={nextStep} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
               Continuar <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -359,6 +359,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-muted-foreground">Região do atendimento</p>
                 <p className="mt-1 text-sm font-bold" role="status">{cityIbgeId ? city + "/" + uf : regionalLoading || citiesLoading ? "Identificando sua região…" : "Localidade ainda não confirmada"}</p>
+                {cityIbgeId && neighborhood && <p className="text-xs font-medium text-foreground">Bairro: {neighborhood}</p>}
                 {cityIbgeId && <p className="text-xs text-muted-foreground">{locationSource === "ip" ? "Sugerida pelo IP · aproximada" : locationSource === "gps" ? "Sugerida pelo dispositivo" : "Localidade informada"} · pode corrigir.</p>}
                 {!cityIbgeId && city && !citiesLoading && <p className="text-xs text-muted-foreground">Município informado ou sugerido não confirmado: {city}/{uf}.</p>}
               </div>
@@ -371,7 +372,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               onLocated={area => updateArea(area, "gps")} /></div>}
             {showLocationEditor && <div className="mt-3 grid gap-3">
               <UnifiedMunicipalityChoice id={fieldId + "-city"} city={city} uf={uf}
-                onChange={(name, state, id) => { updateArea({city:name,uf:state,neighborhood:""}, "manual"); setCityIbgeId(id); closeLocationEditor(); }} />
+                onChange={(name, state, id, bairro) => { updateArea({city:name,uf:state,neighborhood:bairro ?? ""}, "manual", bairro !== undefined); setCityIbgeId(id); closeLocationEditor(); }} />
               <CustomerLocationButton autoIfGranted={false} compact onLocated={area => { updateArea(area, "gps"); closeLocationEditor(); }} />
               <label className="block text-xs font-semibold">Bairro (opcional)
                 <input className={input} value={neighborhood} maxLength={80} onChange={e => {
@@ -408,7 +409,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !normalizeAssistanceContact(email, whatsapp)}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">

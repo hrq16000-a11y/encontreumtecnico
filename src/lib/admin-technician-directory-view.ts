@@ -3,6 +3,24 @@ export type TechnicianSortMode = "name-asc" | "name-desc" | "newest" | "updated"
 export type TechnicianStateFilter = "all" | "active" | "inactive" | "review";
 export type TechnicianBulkAction = "import" | "archive" | "restore";
 
+export type TechnicianCatalogFilter = "all" | "missing" | "missing-category" | "missing-service";
+
+/** Only persisted and editable catalog selections, never textual historical hints.
+ * An unavailable selection is not evidence that the profile is incomplete. */
+export function matchesTechnicianCatalogFilter(
+  row: { demo?: boolean | undefined; categorySlugs?: readonly string[] | undefined; serviceSlugs?: readonly string[] | undefined },
+  filter: TechnicianCatalogFilter,
+): boolean {
+  if (filter === "all") return true;
+  if (row.demo || !Array.isArray(row.categorySlugs) || !Array.isArray(row.serviceSlugs)) return false;
+  const missingCategory = row.categorySlugs.length === 0;
+  const missingService = row.serviceSlugs.length === 0;
+  if (filter === "missing-category") return missingCategory;
+  if (filter === "missing-service") return missingService;
+  return missingCategory || missingService;
+}
+
+
 export type DirectoryActionRow = {
   key: string;
   name: string;
