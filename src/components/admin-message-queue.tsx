@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { validateAdminContactAction } from "@/lib/admin-contact-controls";
 import type { Tables } from "@/integrations/supabase/types";
 import { cleanAdminQuery, clearAdminFocusedRecordQuery } from "@/lib/admin-search";
+import { assistanceLeadWhatsApp } from "@/lib/assistance-intent";
 
 const db = supabase as unknown as SupabaseClient;
 type Message = Tables<"contact_messages">;
@@ -122,7 +123,7 @@ export function AdminMessageQueue() {
   return <section className="mt-5 space-y-4" aria-label="Caixa de entrada administrativa">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-bold">Caixa de entrada</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Buscar, responder por e-mail externo e registrar alterações com motivo auditável. O painel não confirma o envio de e-mails.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">Buscar, responder por WhatsApp ou e-mail e registrar alterações com motivo auditável. O painel não confirma envio ou recebimento.</p></div>
       <button type="button" onClick={() => setRevision((n) => n + 1)} disabled={loading}
         className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input px-3 text-sm disabled:opacity-40">
         <RefreshCcw className="h-4 w-4" /> Atualizar</button>
@@ -151,7 +152,7 @@ export function AdminMessageQueue() {
       total === null ? "Total indisponível" : `${total.toLocaleString("pt-BR")} mensagem(ns) · página ${page + 1} de ${pages}`}</p>
     {!loading && !error && rows.length === 0 && <p className="rounded-lg border border-border p-4 text-sm">Nenhuma mensagem para este filtro.</p>}
     <ul className="grid gap-3" aria-busy={loading}>
-      {!loading && rows.map((row) => <li key={row.id} id={`admin-registro-${row.id}`}
+      {!loading && rows.map((row) => { const phone = assistanceLeadWhatsApp(row.message); return <li key={row.id} id={`admin-registro-${row.id}`}
         className={"min-w-0 rounded-xl border bg-background p-4 " +
           (focusedId === row.id ? "border-primary ring-2 ring-primary/30" : "border-border")}>
         <div className="flex flex-wrap items-start justify-between gap-2"><strong className="break-words">{row.subject}</strong>
@@ -159,6 +160,7 @@ export function AdminMessageQueue() {
         <p className="mt-1 break-words text-xs text-muted-foreground">{row.name} · {new Date(row.created_at).toLocaleString("pt-BR")}</p>
         <p className="mt-3 whitespace-pre-line break-words text-sm">{row.message}</p>
         <div className="mt-4 flex flex-wrap gap-2">
+          {phone && <a href={"https://wa.me/" + phone.slice(1)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white">Responder por WhatsApp</a>}
           <a href={`mailto:${row.email}?subject=${encodeURIComponent(`Re: ${row.subject}`)}`}
             className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Responder por e-mail</a>
           {row.status !== "respondida" && <button type="button" disabled={Boolean(busyId) || refreshRequired} onClick={() => chooseStatus(row.id, "respondida")}
@@ -191,7 +193,7 @@ export function AdminMessageQueue() {
             </button>
           </div>
         </form>}
-      </li>)}
+      </li>})}
     </ul>
     <nav aria-label="Paginação de mensagens" className="flex flex-wrap items-center justify-between gap-2">
       <button type="button" disabled={loading || page === 0} onClick={() => setPage((n) => n - 1)}
@@ -202,3 +204,4 @@ export function AdminMessageQueue() {
     </nav>
   </section>;
 }
+

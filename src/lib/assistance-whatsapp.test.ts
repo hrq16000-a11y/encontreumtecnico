@@ -29,8 +29,8 @@ describe("happen-after-save WhatsApp handoff", () => {
     expect(article).not.toContain("api.whatsapp.com");
     expect(article).not.toContain("wa.me");
     expect(readFileSync("src/components/guide-lead-callout.tsx", "utf8")).toContain("openFreeHelp");
-    expect(funnel).toContain("if (requestError) throw requestError;");
-    expect(funnel.indexOf("setSavedWhatsAppLead(lead);")).toBeGreaterThan(funnel.indexOf("if (requestError) throw requestError;"));
+    expect(funnel).toContain("if (requestError) {");
+    expect(funnel.indexOf("setSavedWhatsAppLead({ ...lead, id: requestId });")).toBeGreaterThan(funnel.indexOf("if (requestError) {"));
     expect(funnel).toContain("buildSavedLeadWhatsAppUrl(savedWhatsAppLead)");
     expect(funnel).toContain("Toque em Enviar no WhatsApp");
   });
@@ -40,3 +40,4 @@ describe("happen-after-save WhatsApp handoff", () => {
     expect(url).not.toMatch(/status=enviado|delivery=confirmed|contact_entitlement/i);
   });
 });
+

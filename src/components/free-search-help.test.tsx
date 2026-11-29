@@ -177,11 +177,11 @@ describe("H3: entrada contextual e preservação das LPs", () => {
       expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
     } finally { window.history.replaceState(null, "", original); }
   });
-  it.each(["/lp2","/lp3","/lp4"])("mantém a apresentação existente em %s", async pathname => {
+  it.each(["/lp2","/lp3","/lp4"])("aplica o modal compacto em %s sem alterar o contexto LP", async pathname => {
     routeState.pathname = pathname;
     render(<FreeSearchHelp />);
     act(() => openFreeHelp({city:"Curitiba"}));
-    expect(screen.getByRole("heading", {name:/Precisou de um técnico/})).toBeTruthy();
+    expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
     expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
   });
 });

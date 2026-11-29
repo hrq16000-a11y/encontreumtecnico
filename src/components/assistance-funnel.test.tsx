@@ -5,6 +5,7 @@ import { guideDraftScope, portalHelpContext } from "@/lib/free-search-help";
 import { readAssistanceDraft } from "@/lib/assistance-draft";
 
 const directoryMock = vi.hoisted(() => ({
+  regional: null as import("@/lib/regional-suggestion").RegionalSuggestion | null,
   draft: null as import("@/lib/assistance-draft").AssistanceDraft | null,
   navigate: vi.fn(),
   categories: [
@@ -22,7 +23,7 @@ vi.mock("@/hooks/use-active-categories", () => ({
 vi.mock("@/hooks/use-active-services", () => ({
   useActiveServices: () => ({ services: directoryMock.services, loading: false, error: false }),
 }));
-vi.mock("@/hooks/use-regional-suggestion", () => ({ useRegionalSuggestion: () => ({ area: null }) }));
+vi.mock("@/hooks/use-regional-suggestion", () => ({ useRegionalSuggestion: () => ({ area: directoryMock.regional, loading: false }) }));
 vi.mock("@/hooks/use-municipalities", () => ({
   normalizedCityText: (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(),
   useMunicipalities: (uf: string) => ({
@@ -43,11 +44,31 @@ vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   directoryMock.draft = null;
+  directoryMock.regional = null;
   directoryMock.navigate.mockReset();
   vi.clearAllMocks();
 });
 
 describe("Localidade do atendimento guiado", () => {
+  it("preenche região por IP mesmo em rascunho anteriormente vazio", async () => {
+    directoryMock.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
+    directoryMock.draft = {mode:"managed",step:2,name:"",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
+    expect(screen.getByText(/Sugerida pelo IP/)).toBeTruthy();
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Usar minha localização"})).toBeNull();
+  });
+  it("explica a descrição exigida e oferece GPS somente se não houver região válida", () => {
+    render(<AssistanceFunnel context={{mode:"managed",service:"Outro serviço"}} onClose={vi.fn()} />);
+    const issue = screen.getByRole("textbox", {name:/Qual problema/});
+    expect(issue.hasAttribute("required")).toBe(true);
+    fireEvent.click(screen.getByRole("button",{name:/Continuar/}));
+    expect(screen.getByRole("alert").textContent).toContain("10 caracteres");
+    fireEvent.change(issue,{target:{value:"Equipamento não está funcionando"}});
+    fireEvent.click(screen.getByRole("button",{name:/Continuar/}));
+    expect(screen.getByRole("button",{name:"Usar minha localização"})).toBeTruthy();
+  });
   it("retoma a etapa e as edições do mesmo assunto sem reutilizar outro rascunho", async () => {
     const context = portalHelpContext("contato");
     vi.mocked(readAssistanceDraft).mockReturnValueOnce({
@@ -57,8 +78,10 @@ describe("Localidade do atendimento guiado", () => {
     });
     render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
     expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-geral");
+    await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
     expect(screen.getByRole("combobox", { name: "Estado (UF)" })).toBeTruthy();
-    await waitFor(() => expect((screen.getByRole("combobox", { name: "Município selecionado" }) as HTMLSelectElement).value).toBe("4106902"));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Município" }).getAttribute("data-choice-value")).toBe("4106902"));
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Voltar ao problema" }));
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Redes e Wi-Fi");
@@ -97,9 +120,11 @@ describe("Localidade do atendimento guiado", () => {
   it("preserva edição e etapa ao reabrir na mesma origem, acima do contexto inicial", async () => {
     directoryMock.draft = {origin: {mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}, mode: "managed", step: 2, name: "", email: "", service: "Formatação de notebooks", when: "Amanhã", problem: "Notebook reinicia durante o trabalho", city: "Florianópolis", uf: "SC", neighborhood: "Centro"};
     render(<AssistanceFunnel context={{mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("Florianópolis/SC")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
     const uf = screen.getByRole("combobox", {name: "Estado (UF)"}) as HTMLInputElement;
     expect(uf.value).toBe("SC");
-    await waitFor(() => expect((screen.getByRole("combobox", {name: "Município selecionado"}) as HTMLSelectElement).value).toBe("4205407"));
+    await waitFor(() => expect(screen.getByRole("combobox", {name: "Município"}).getAttribute("data-choice-value")).toBe("4205407"));
     fireEvent.click(screen.getByRole("button", {name: "Voltar ao problema"}));
     expect((screen.getByRole("combobox", {name: "Tipo de serviço"}) as HTMLInputElement).value).toBe("Formatação de notebooks");
     expect((screen.getByRole("textbox", {name: /Qual problema/}) as HTMLTextAreaElement).value).toBe("Notebook reinicia durante o trabalho");
@@ -147,24 +172,27 @@ describe("Localidade do atendimento guiado", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Continuar/i }));
 
+    await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
+    expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
     const state = screen.getByRole("combobox", { name: "Estado (UF)" }) as HTMLInputElement;
     expect(state.value).toBe("PR");
-    const officialCity = screen.getByRole("combobox", { name: "Município selecionado" }) as HTMLSelectElement;
-    await waitFor(() => expect(officialCity.value).toBe("4106902"));
+    const officialCity = screen.getByRole("combobox", { name: "Município" });
+    await waitFor(() => expect(officialCity.getAttribute("data-choice-value")).toBe("4106902"));
     expect(screen.queryByRole("textbox", { name: "Cidade (opcional)" })).toBeNull();
     fireEvent.change(state, { target: { value: "santa catarina" } });
     expect(state.getAttribute("data-choice-value")).toBe("PR");
-    expect(officialCity.value).toBe("4106902");
+    expect(officialCity.getAttribute("data-choice-value")).toBe("4106902");
     fireEvent.keyDown(state, { key: "ArrowDown" });
     fireEvent.keyDown(state, { key: "Enter" });
     expect(state.getAttribute("data-choice-value")).toBe("SC");
-    expect(officialCity.value).toBe("");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar município na lista oficial" }), {
+    expect(officialCity.getAttribute("data-choice-value")).toBe("");
+    fireEvent.change(officialCity, {
       target: { value: "Flori" },
     });
-    fireEvent.change(officialCity, { target: { value: "4205407" } });
-    expect(officialCity.value).toBe("4205407");
-    expect(screen.getByText("Código IBGE 4205407")).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", {name:"Florianópolis/SC"}));
+    expect(officialCity.getAttribute("data-choice-value")).toBe("4205407");
+    expect(screen.getByText("Florianópolis/SC")).toBeTruthy();
   });
 
   it("não grava cidade inexistente vinda de sugestão ou contexto externo", async () => {
@@ -205,19 +233,21 @@ describe("Localidade do atendimento guiado", () => {
       target: { value: "Meu notebook reinicia sozinho e preciso de manutenção" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Continuar/i }));
-    await waitFor(() => expect((screen.getByRole("combobox", {
-      name: "Município selecionado",
-    }) as HTMLSelectElement).value).toBe("4106902"));
+    await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
     fireEvent.change(screen.getByRole("textbox", { name: "Seu nome" }), {
       target: { value: "Cliente sintético" },
     });
     fireEvent.change(screen.getByRole("textbox", { name: "E-mail para resposta" }), {
       target: { value: "cliente-sintetico@example.com" },
     });
+    fireEvent.change(screen.getByRole("textbox", { name: /WhatsApp/ }), {target:{value:"(41) 99999-1234"}});
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: /Registrar interesse/i }));
     await waitFor(() => expect(screen.getByText("Pedido registrado!")).toBeTruthy());
     expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0]?.[0].message).toContain("WhatsApp para retorno: +5541999991234");
+    expect(insert.mock.calls[0]?.[0].id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(screen.getByText(insert.mock.calls[0]?.[0].id)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Ver técnicos na minha região/i }));
     expect(directoryMock.navigate).toHaveBeenCalledWith({
       to: "/tecnicos", search: {
@@ -261,9 +291,10 @@ describe("Localidade do atendimento guiado", () => {
   });
 });
 
+
 describe("H3: funil contextual compacto", () => {
   it("aproveita serviço canônico e localidade IBGE, permite edição e move o foco para a etapa", async () => {
-    render(<AssistanceFunnel compact context={{mode:"managed", categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks", city:"Curitiba", uf:"PR", serviceModality:"remote", initialProblem:"Notebook reinicia durante o trabalho"}} onClose={vi.fn()} />);
+    render(<AssistanceFunnel context={{mode:"managed", categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks", city:"Curitiba", uf:"PR", serviceModality:"remote", initialProblem:"Notebook reinicia durante o trabalho"}} onClose={vi.fn()} />);
     expect((screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement).value).toBe("Formatação de notebooks");
     expect(screen.getByText("Suporte remoto")).toBeTruthy();
     expect((screen.getByRole("textbox", {name:/Qual problema/}) as HTMLTextAreaElement).value).toBe("Notebook reinicia durante o trabalho");
@@ -271,17 +302,17 @@ describe("H3: funil contextual compacto", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", {name:/Onde podemos ajudar/}));
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
-    fireEvent.click(screen.getByRole("button", {name:"Alterar localidade"}));
+    fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
     expect((screen.getByRole("combobox", {name:"Estado (UF)"}) as HTMLInputElement).value).toBe("PR");
-    expect((screen.getByRole("combobox", {name:"Município selecionado"}) as HTMLSelectElement).value).toBe("4106902");
-    fireEvent.click(screen.getByRole("button", {name:"Confirmar localidade"}));
+    expect(screen.getByRole("combobox", {name:"Município"}).getAttribute("data-choice-value")).toBe("4106902");
+    fireEvent.click(screen.getByRole("button", {name:"Ocultar edição"}));
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Voltar ao problema"}));
     expect(document.activeElement).toBe(screen.getByRole("heading", {name:"O que você precisa?"}));
   });
 
   it("não preenche serviço inativo ou município sem correspondência oficial", () => {
-    render(<AssistanceFunnel compact context={{mode:"managed", categorySlug:"inexistente", serviceSlug:"inexistente", city:"Cidade inventada", uf:"PR"}} onClose={vi.fn()} />);
+    render(<AssistanceFunnel context={{mode:"managed", categorySlug:"inexistente", serviceSlug:"inexistente", city:"Cidade inventada", uf:"PR"}} onClose={vi.fn()} />);
     expect((screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement).value).toBe("");
     expect(screen.getByRole("button", {name:/Continuar/})).toHaveProperty("disabled", true);
   });
