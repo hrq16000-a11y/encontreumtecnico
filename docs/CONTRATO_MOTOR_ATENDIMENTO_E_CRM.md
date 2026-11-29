@@ -56,3 +56,7 @@ A descrição anterior de e-mail obrigatório foi superada pela [PR #548](https:
 
 ### H4C — contrato de projeção mínima Google Sheets
 Ver [EUT_GOOGLE_SHEETS_H4C.md](integrations/EUT_GOOGLE_SHEETS_H4C.md). Adaptador server-only em staging, sem rota ou worker ativo; exige destino privado, autorização de metadados, UUID persistido, token escopado e lease durável, reconciliação por releitura e QA isolado. A planilha não é fonte primária; não contém automaticamente nome, e-mail, telefone ou descrição. Integração não ativada.
+
+## Referências competitivas (29/11/2026)
+
+Consultar [CONTRATO_REFERENCIAS_COMPETITIVAS.md](CONTRATO_REFERENCIAS_COMPETITIVAS.md): EncontreAqui.pt e Zaask como desafios de experiência e eficiência; adotar apenas mecanismos compatíveis com este projeto e com o motor canônico, preservando dados, privacidade e regras comerciais. Não importar modelos de marketplace/monetização, avaliações, pagamentos ou IA sem autorização e evidência. Registro documental, sem ativação de recursos.
