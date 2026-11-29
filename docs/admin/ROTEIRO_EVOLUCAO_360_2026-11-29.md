@@ -169,3 +169,12 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - A main avançou de `39130580` para `a3df2b4bd0957ad6bf24173d72d48ab8f050aec1` com a norma permanente de coordenação entre chats e frentes em `AGENTS.md` e o registro de reconciliação. Essa norma agora é obrigatória para esta frente: conferir SHA/base e produção antes de cada micro-rodada; preservar alterações paralelas; não criar painel duplicado.
 - A produção avançou além do H5G para a navegação cliente/prestador da PR #593: Production READY `0529e0340a362a059331c9f3624e439976612644`, deployment `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. A PR #594 integrou a história concorrente à main com 20/20 workflows e 44 testes dirigidos aprovados; nenhuma nova migration ou alteração Supabase. Não republicar a prévia R3 antiga nem regredir o estado #593.
 - A PR #595 foi reconciliada por merge normal com essa atualização de main. O baseline IBGE continua apenas na branch candidata; nenhuma alteração no Supabase produtivo.
+
+
+### Segunda dependência SQL manual — 29/11/2026
+
+- O replay local passou pelo baseline IBGE e pelas migrations até `20261120215405`, mas o preflight dessa versão parou por ausência de `public.eut_account_operational()`.
+- A origem foi identificada em `docs/sql/eut-admin-accounts-moderation-20261111.sql`, também fora de `supabase_migrations`. O script depende das tabelas de moderação já criadas em `20261110220247` e precisa anteceder `20261111065634`/`20261111075718`.
+- Consulta read-only em produção confirmou a existência de `eut_account_operational()`, `eut_admin_accounts_snapshot`, `eut_admin_account_edit_name`, dois guards, duas policies, dois triggers e a constraint de auditoria correspondente. Isso comprova presença dos objetos, não igualdade integral dos corpos/ACLs; a comparação completa continua pendente antes de qualquer reconciliação remota.
+- A PR #595 agora inclui o segundo baseline versionado `20261111000000`. O replay local passa a ter **88 arquivos**: 86 versões já registradas remotamente e dois baselines de SQL manual previamente aplicado, ausentes do histórico remoto. O workflow local exige os três objetos principais antes de executar o OTP.
+- Nenhum SQL, migration repair, DDL ou dado foi executado em produção. Ambos os baselines precisam de backup externo restaurável e comparação integral antes de serem registrados como aplicados no projeto remoto.

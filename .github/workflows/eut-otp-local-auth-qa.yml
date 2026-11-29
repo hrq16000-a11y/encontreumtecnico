@@ -66,8 +66,11 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
           DO $
           BEGIN
-            IF (SELECT count(*) FROM public.eut_ibge_municipalities) <> 5571 THEN
-              RAISE EXCEPTION 'Local IBGE catalog missing or incomplete';
+            IF (SELECT count(*) FROM public.eut_ibge_municipalities) <> 5571
+               OR to_regprocedure('public.eut_account_operational()') IS NULL
+               OR to_regprocedure('public.eut_admin_accounts_snapshot(text,text,integer)') IS NULL
+               OR to_regprocedure('public.eut_admin_account_edit_name(uuid,text,text)') IS NULL THEN
+              RAISE EXCEPTION 'Local IBGE or account-moderation baseline missing/incomplete';
             END IF;
           END $;
           SQL
