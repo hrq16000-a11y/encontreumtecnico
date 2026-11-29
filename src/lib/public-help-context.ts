@@ -41,7 +41,7 @@ export function resolvePublicHelpContext(
         if (problem) {
           result.initialProblem = problem;
           result.mode = "managed";
-          const scope = guideDraftScope(filters.especialidade);
+          const scope = guideDraftScope(filters["especialidade"] ?? "Todas");
           if (scope) result.draftScope = scope;
         }
       }
@@ -54,18 +54,18 @@ export function resolvePublicHelpContext(
   const data = record(match.loaderData);
   const params = record(match.params);
   if (match.routeId === "/cidades/$uf/$cidade") {
-    const city = record(data.city);
+    const { name, uf, slug: citySlug } = record(data["city"]);
     if (!explicit.city && !explicit.uf && !explicit.neighborhood &&
-      text(city.name) && text(city.uf) && slug(city.slug) &&
-      path === "/cidades/" + city.uf.toLowerCase() + "/" + city.slug &&
-      validMunicipality(city.uf, city.name)) {
-      result.city = city.name;
-      result.uf = city.uf.toUpperCase();
+      text(name) && text(uf) && slug(citySlug) &&
+      path === "/cidades/" + uf.toLowerCase() + "/" + citySlug &&
+      validMunicipality(uf, name)) {
+      result.city = name;
+      result.uf = uf.toUpperCase();
     }
   } else if (match.routeId === "/categorias/$categoria" || match.routeId === "/servicos/$categoria") {
     // The category graph returns a public canonical slug; the editorial loader
     // only succeeds for a canonical enriched category.
-    const category = match.routeId === "/categorias/$categoria" ? record(data.category).slug : params.categoria;
+    const category = match.routeId === "/categorias/$categoria" ? record(data["category"])["slug"] : params["categoria"];
     const prefix = match.routeId === "/categorias/$categoria" ? "/categorias/" : "/servicos/";
     if (!hasService(explicit) && slug(category) && path === prefix + category) {
       result.categorySlug = category;
@@ -73,15 +73,16 @@ export function resolvePublicHelpContext(
   } else if (match.routeId === "/tecnicos/$tecnicoId") {
     // Only the approved canonical public loader may supply a preference.
     // Never copy the professional's city-base into the customer's location.
-    if (slug(data.public_slug) && path === "/tecnicos/" + data.public_slug &&
-      typeof data.id === "string" && isValidTechnicianId(data.id) && text(data.display_name) &&
-      (!explicit.technicianId || explicit.technicianId === data.id) &&
-      (!explicit.technicianName || explicit.technicianName === data.display_name)) {
-      result.technicianId = data.id;
-      result.technicianName = data.display_name;
-      if (!hasService(explicit) && Array.isArray(data.specialties) &&
-        data.specialties.length === 1 && slug(data.specialties[0])) {
-        result.categorySlug = data.specialties[0];
+    const { public_slug: publicSlug, id, display_name: displayName, specialties } = data;
+    if (slug(publicSlug) && path === "/tecnicos/" + publicSlug &&
+      typeof id === "string" && isValidTechnicianId(id) && text(displayName) &&
+      (!explicit.technicianId || explicit.technicianId === id) &&
+      (!explicit.technicianName || explicit.technicianName === displayName)) {
+      result.technicianId = id;
+      result.technicianName = displayName;
+      if (!hasService(explicit) && Array.isArray(specialties) &&
+        specialties.length === 1 && slug(specialties[0])) {
+        result.categorySlug = specialties[0];
       }
     }
   }
