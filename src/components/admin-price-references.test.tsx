@@ -27,7 +27,8 @@ async function openNew(){
   fill("Data de observação","2020-01-01");fill("Válida até","2099-12-31");fill("Motivo da alteração","Motivo de teste");
 }
 describe("AdminPriceReferences — mocked RPC only",()=>{
-  beforeEach(()=>rpc.mockReset());
+  // beforeEach must return void: returning the mock registers it as a cleanup callback.
+  beforeEach(()=>{rpc.mockReset();});
   it("denies access rather than claiming an empty list",async()=>{
     rpc.mockResolvedValue({data:null,error:{code:"42501"}});render(<AdminPriceReferences/>);
     expect(await screen.findByRole("alert")).toHaveTextContent("Acesso negado");
