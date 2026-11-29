@@ -31,6 +31,8 @@ describe("apresentação e orientação inicial", () => {
   it("não presume oferta a partir da especialidade, de texto vago ou conexão negada", () => {
     expect(suggestServiceModality("software", "Preciso de ajuda")).toMatch(/não há informação suficiente/);
     expect(suggestServiceModality("Todas", "Configurar servidor sem internet")).not.toMatch(/remoto/i);
+    expect(suggestServiceModality("software", "Preciso atualizar, mas não está com internet")).not.toMatch(/remoto pode ser uma opção/);
+    expect(suggestServiceModality("software", "Preciso configurar, o equipamento está conectado à tomada")).not.toMatch(/remoto pode ser uma opção/);
     expect(suggestServiceModality("cftv", "Preciso instalar câmeras")).toMatch(/presencial/);
   });
 });

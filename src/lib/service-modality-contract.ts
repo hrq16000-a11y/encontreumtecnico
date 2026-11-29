@@ -40,8 +40,8 @@ export function suggestServiceModality(category: string, description: string): s
     return "Avaliação presencial no endereço do cliente.";
   }
   if (/\b(suporte remoto|acesso remoto|configurar|atualizar|software|lento|lentidao)\b/.test(problem) &&
-      /\b(com internet|conectad[oa]|liga normalmente|funciona normalmente|acesso remoto disponivel)\b/.test(problem) &&
-      !/\b(nao funciona|nao conecta|nao ha|sem acesso|sem conexao|sem internet)\b/.test(problem)) {
+      /\b(com internet|tem internet|internet funciona(?:ndo)?|conectad[oa] (?:a|na) internet|acesso remoto disponivel)\b/.test(problem) &&
+      !/\b(nao funciona|nao conecta|nao ha|nao tem|nao esta|nao consigo|sem acesso|sem conexao|sem internet|internet instavel)\b/.test(problem)) {
     return "Suporte remoto pode ser uma opção inicial, mediante avaliação e conexão disponível; visita presencial se necessário.";
   }
   if (["computadores", "impressoras"].includes(category)) {
