@@ -13,6 +13,7 @@ import { exactMunicipality } from "@/lib/service-locality";
 import type { ActiveCategory } from "@/hooks/use-active-categories";
 import type { ActiveService } from "@/hooks/use-active-services";
 
+import { expandedLocalTriage } from "@/lib/technical-expansion";
 import { suggestServiceModality } from "@/lib/service-modality-contract";
 
 export function ProblemAssistant({ categories, services, catalogLoading, homeArea }: {
@@ -50,12 +51,12 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
       setResult({ ok: false, error: "Descreva o problema com pelo menos 10 caracteres." });
       return;
     }
-    if (loading) return;
+    if (loading || catalogLoading) return;
     trackDiscoveryEvent("triage_started");
     setLoading(true);
     setResult(null);
     try {
-      const r = await triage({ data: { description } });
+      const r = expandedLocalTriage(description, categories) ?? await triage({ data: { description } });
       setResult(r);
       if (r.ok) {
         trackDiscoveryEvent("triage_completed");
@@ -105,7 +106,7 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
         />
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || catalogLoading}
           className="h-10 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
         >
           {loading ? "Analisando…" : "Sugerir categoria"}
