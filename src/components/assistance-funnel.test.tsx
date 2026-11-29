@@ -33,7 +33,8 @@ vi.mock("@/hooks/use-municipalities", () => ({
   }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
-vi.mock("@/lib/assistance-draft", () => ({
+vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/assistance-draft")>(),
   readAssistanceDraft: vi.fn(() => directoryMock.draft),
   saveAssistanceDraft: vi.fn(),
   clearAssistanceDraft: vi.fn(),
@@ -79,13 +80,22 @@ describe("Localidade do atendimento guiado", () => {
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Acesso remoto a câmeras");
     expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("Grava normalmente mas não funciona no celular.");
   });
+  it("não repõe a descrição inicial quando o usuário apagou o texto do rascunho", () => {
+    directoryMock.draft = {
+      mode: "managed", step: 1, name: "", email: "", service: "Outro serviço",
+      when: "Nos próximos dias", problem: "", city: "", uf: "", neighborhood: "",
+    };
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-geral");
+    expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("");
+  });
   it("abre privacidade com intenção própria em vez do rascunho geral", () => {
     render(<AssistanceFunnel context={portalHelpContext("contato", "privacidade")} onClose={vi.fn()} />);
     expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-privacidade");
     expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toContain("privacidade ou meus dados pessoais");
   });
   it("preserva edição e etapa ao reabrir na mesma origem, acima do contexto inicial", async () => {
-    directoryMock.draft = {mode: "managed", step: 2, name: "", email: "", service: "Formatação de notebooks", when: "Amanhã", problem: "Notebook reinicia durante o trabalho", city: "Florianópolis", uf: "SC", neighborhood: "Centro"};
+    directoryMock.draft = {origin: {mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}, mode: "managed", step: 2, name: "", email: "", service: "Formatação de notebooks", when: "Amanhã", problem: "Notebook reinicia durante o trabalho", city: "Florianópolis", uf: "SC", neighborhood: "Centro"};
     render(<AssistanceFunnel context={{mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}} onClose={vi.fn()} />);
     const uf = screen.getByRole("combobox", {name: "Estado (UF)"}) as HTMLInputElement;
     expect(uf.value).toBe("SC");

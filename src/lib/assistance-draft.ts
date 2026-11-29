@@ -7,7 +7,7 @@ const originFields = ["mode", "service", "initialProblem", "city", "uf", "neighb
 /** Compare the opening intent, not fields the visitor subsequently edited. */
 export function assistanceDraftOrigin(context: FreeHelpContext): DraftOrigin {
   const { mode, service, initialProblem, city, uf, neighborhood } = context;
-  return { mode, service, initialProblem, city, uf, neighborhood };
+  return { ...(mode ? { mode } : {}), ...(service ? { service } : {}), ...(initialProblem ? { initialProblem } : {}), ...(city ? { city } : {}), ...(uf ? { uf } : {}), ...(neighborhood ? { neighborhood } : {}) };
 }
 
 export function matchingAssistanceDraft(draft: AssistanceDraft | null, context: FreeHelpContext): AssistanceDraft | null {
