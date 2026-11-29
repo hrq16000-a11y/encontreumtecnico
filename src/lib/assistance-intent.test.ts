@@ -43,3 +43,26 @@ describe("WhatsApp preferencial na caixa privada", () => {
     expect(buildAssistanceLead({...data,mode:"managed",whatsapp:"123"})).toBeNull();
   });
 });
+
+describe("contexto privado e limites do CRM", () => {
+  it("registra contexto canônico, preferência e UTM permitidos sem URLs arbitrárias", () => {
+    const lead = buildAssistanceLead({...data,mode:"managed",attribution:{sourcePath:"/tecnicos",placement:"directory-results",utmSource:"google",utmMedium:"cpc",utmCampaign:"eut-cftv-curitiba"},categorySlug:"cftv",serviceSlug:"instalacao-cameras",searchModality:"onsite"});
+    expect(lead?.message).toContain("Origem do pedido: /tecnicos");
+    expect(lead?.message).toContain("CTA=directory-results");
+    expect(lead?.message).toContain("utm_campaign=eut-cftv-curitiba");
+    expect(lead?.message).toContain("especialidade=cftv");
+    expect(lead?.message).toContain("servico=instalacao-cameras");
+    expect(lead?.message).toContain("preferencia_na_busca=onsite");
+    expect(Object.keys(lead!)).toEqual(["name","email","subject","message"]);
+  });
+  it("rejeita origem privada, texto livre na atribuição e códigos inválidos", () => {
+    const lead = buildAssistanceLead({...data,mode:"managed",attribution:{sourcePath:"/redefinir-senha/secret",placement:"pessoa@example.com",utmSource:"telefone",utmCampaign:"eut-41999999999"},categorySlug:"nome@email.com",searchModality:"outro"});
+    expect(lead?.message).not.toMatch(/secret|pessoa@example|41999999999|nome@email|preferencia_na_busca|Contexto interno do CRM/);
+  });
+  it("mantém payload válido no limite atual de 3000 caracteres", () => {
+    const lead = buildAssistanceLead({...data,mode:"managed",problem:"a".repeat(1400),service:"s".repeat(100),when:"w".repeat(80),city:"c".repeat(80),uf:"PR",neighborhood:"b".repeat(80),technicianName:"n".repeat(100),technicianId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00",attribution:{sourcePath:"/tecnicos/"+"a".repeat(140),placement:"lp4-regional-preview",utmSource:"instagram",utmMedium:"paid_social",utmCampaign:"eut-campanha-"+"c".repeat(25)},categorySlug:"c".repeat(100),serviceSlug:"s".repeat(100),searchModality:"pickup_delivery"});
+    expect(lead).toBeTruthy();
+    expect(lead!.message.length).toBeLessThanOrEqual(3000);
+    expect(lead!.message).toContain("a".repeat(1400));
+  });
+});

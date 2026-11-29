@@ -16,7 +16,6 @@ import { contextualFreeHelp, type FreeHelpContext } from "@/lib/free-search-help
  */
 export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const compact = !/^\/lp[234](?:\/|$)/.test(pathname);
   const hasMobileHelpTab = showMobileQuickTabs(pathname);
   // The technician Wizard has its own sticky mobile navigation at the bottom.
   // Keep the help dialog/event intact, but do not float a second CTA above it.
@@ -41,12 +40,12 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
       returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const detail = (event as CustomEvent<FreeHelpContext>).detail;
       const explicit = detail && typeof detail === "object" ? detail : {};
-      setContext(compact ? contextualFreeHelp(explicit, pathname, window.location.search) : explicit);
+      setContext(contextualFreeHelp(explicit, pathname, window.location.search));
       setOpen(true);
     };
     window.addEventListener("eut-open-free-help", onRequest);
     return () => window.removeEventListener("eut-open-free-help", onRequest);
-  }, [pathname, compact]);
+  }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -91,7 +90,7 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
     <>
       {showTrigger && !inAdmin && <button type="button" ref={triggerRef} aria-haspopup="dialog"
         aria-expanded={open} aria-controls="eut-free-help-dialog"
-        onClick={() => { returnFocusRef.current = triggerRef.current; setContext(compact ? contextualFreeHelp({ placement: "floating-help" }, pathname, window.location.search) : {}); setOpen(true); }}
+        onClick={() => { returnFocusRef.current = triggerRef.current; setContext(contextualFreeHelp({ placement: "floating-help" }, pathname, window.location.search)); setOpen(true); }}
         className={"fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 min-h-12 items-center gap-2 rounded-full border border-white/30 bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-[0_14px_42px_-14px_rgba(7,28,57,.7)] transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none md:bottom-24 md:right-6 " + (hasMobileHelpTab || hasMobileTechnicianWizard ? "hidden md:inline-flex" : "inline-flex")}>
         <LifeBuoy className="h-5 w-5" aria-hidden="true" /> Preciso de ajuda
       </button>}

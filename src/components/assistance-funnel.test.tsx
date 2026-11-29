@@ -331,3 +331,18 @@ describe("H3: funil contextual compacto", () => {
     expect(screen.getByRole("button", {name:/Continuar/})).toHaveProperty("disabled", true);
   });
 });
+
+it("não reenvia solicitação inconclusiva reaberta com o mesmo protocolo", async () => {
+  const insert = vi.fn();
+  const { supabase } = await import("@/integrations/supabase/client");
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  directoryMock.draft = {mode:"managed",step:2,name:"Cliente sintético",email:"teste@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00",submissionUncertain:true};
+  render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+  expect(screen.getByRole("alert").textContent).toContain("78af4122-a5c7-4f2b-8c32-f88bc7899b00");
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+  expect(submit).toHaveProperty("disabled",true);
+  fireEvent.click(submit);
+  expect(insert).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+});
