@@ -76,7 +76,7 @@
 .lp4-theme :is(.lp4-nav a, .lp4-login, .lp4-join, .lp4-logo, .lp4-menu-toggle, .lp4-mobile-links a, .lp4-primary, .lp4-secondary, .lp4-entry, .lp4-inline-link, .lp4-footer a):focus-visible { outline: 3px solid #087c9e; outline-offset: 4px; }
 .lp4-theme .lp4-hero :is(a, button):focus-visible { outline-color: white; border-radius: .4rem; }
 @media (hover: hover) and (pointer: fine) { .lp4-theme .lp4-primary:hover { background: #a4f6ff; } .lp4-theme :is(.lp4-nav a,.lp4-inline-link,.lp4-footer a,.lp4-join,.lp4-mobile-links a):hover { text-decoration: underline; } .lp4-theme .lp4-secondary:hover { background: #213650; } .lp4-theme .lp4-entry:hover { background: #1a2b43; } }
-@media (max-width: 1050px) {
+@media (max-width: 1150px) {
   .lp4-theme .lp4-nav, .lp4-theme .lp4-join { display: none; }
   .lp4-theme .lp4-header-inner { min-height: 72px; }
   .lp4-theme .lp4-menu-toggle { display: inline-grid; }
@@ -242,3 +242,53 @@
 .lp4-theme .lp4-assistance-choice-secondary { color: #163b61; border: 1px solid #8294a9; }
 .lp4-theme .lp4-assistance-choice :is(button,summary):focus-visible { outline: 2px solid #087c9e; outline-offset: 3px; }
 .lp4-theme .lp4-assistance-choice-note { color: #475569; }
+
+/* R8 — editorial digest and transparent budgeting; no new motion/dependencies. */
+.lp4-theme .lp4-knowledge { padding-block: clamp(2rem,4.5vw,4.5rem); border-top: 1px solid var(--lp4-line); }
+.lp4-theme .lp4-knowledge-layout { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: clamp(1rem,3vw,2rem); align-items: start; }
+.lp4-theme .lp4-guide-digest { min-width: 0; }
+.lp4-theme .lp4-guide-digest h3 { display: flex; align-items: center; gap: .45rem; font: 700 1rem/1.4 Sora,Manrope,system-ui,sans-serif; }
+.lp4-theme .lp4-guide-digest h3 svg { flex: none; color: #08637c; }
+.lp4-theme .lp4-guide-feature { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1fr); border: 1px solid var(--lp4-line); background: white; border-radius: .85rem; overflow: hidden; }
+.lp4-theme .lp4-guide-feature img { width: 100%; height: 100%; aspect-ratio: 1200 / 630; object-fit: contain; background: #e9eff5; }
+.lp4-theme .lp4-guide-feature > div { min-width: 0; padding: 1rem; }
+.lp4-theme .lp4-guide-feature h4 { font: 700 clamp(1rem,1.5vw,1.24rem)/1.4 Sora,Manrope,system-ui,sans-serif; overflow-wrap: anywhere; margin-block: .55rem; }
+.lp4-theme .lp4-guide-feature h4 a { display: inline-block; min-height: 44px; color: var(--lp4-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.lp4-theme .lp4-guide-feature p:not(.lp4-kicker), .lp4-theme .lp4-guide-context { color: var(--lp4-muted); font-size: .83rem; line-height: 1.65; }
+.lp4-theme .lp4-guide-context { margin-top: .8rem; }
+.lp4-theme .lp4-guide-context a { color: #08637c; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.lp4-theme .lp4-guide-list { margin-top: .6rem; padding: 0; list-style: none; }
+.lp4-theme .lp4-guide-list li { border-bottom: 1px solid var(--lp4-line); }
+.lp4-theme .lp4-guide-list a { display: grid; grid-template-columns: minmax(0,1fr) 18px; gap: .8rem; align-items: center; min-height: 64px; padding: .65rem .25rem; overflow-wrap: anywhere; }
+.lp4-theme .lp4-guide-list small { display: block; color: #08637c; font-size: .73rem; font-weight: 750; }
+.lp4-theme .lp4-guide-list strong { display: block; font-size: .9rem; line-height: 1.45; margin-top: .18rem; }
+.lp4-theme .lp4-guide-list svg { color: #08637c; }
+.lp4-theme .lp4-budget-panel { min-width: 0; color: var(--lp4-ink); background: white; border: 1px solid var(--lp4-line); border-top: 3px solid #087c9e; border-radius: .85rem; padding: clamp(1rem,2.3vw,1.55rem); scroll-margin-top: 1rem; }
+.lp4-theme .lp4-budget-panel .lp4-kicker { display: flex; gap: .4rem; align-items: center; }
+.lp4-theme .lp4-budget-panel h3, .lp4-theme .lp4-faq h3 { margin: .45rem 0; font: 700 clamp(1.25rem,2vw,1.65rem)/1.3 Sora,Manrope,system-ui,sans-serif; letter-spacing: -.035em; }
+.lp4-theme .lp4-budget-panel p, .lp4-theme .lp4-faq p:not(.lp4-kicker) { color: var(--lp4-muted); font-size: .85rem; line-height: 1.6; }
+.lp4-theme .lp4-budget-panel dl { margin-block: 1rem; }
+.lp4-theme .lp4-budget-panel dl > div { padding: .7rem 0; border-top: 1px solid var(--lp4-line); }
+.lp4-theme .lp4-budget-panel dt { font-size: .88rem; font-weight: 800; }
+.lp4-theme .lp4-budget-panel dd { margin: .2rem 0 0; font-size: .8rem; color: var(--lp4-muted); line-height: 1.5; }
+.lp4-theme .lp4-contact-policy { border-top: 1px solid var(--lp4-line); padding-top: .9rem; }
+.lp4-theme .lp4-contact-policy h4 { font-size: .94rem; font-weight: 800; margin-bottom: .35rem; }
+.lp4-theme .lp4-knowledge-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; color: #08637c; font-size: .84rem; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.lp4-theme .lp4-faq { display: grid; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr); gap: 1.5rem; margin-top: clamp(2rem,4vw,3.25rem); border-top: 1px solid var(--lp4-line); padding-top: 1.5rem; }
+.lp4-theme .lp4-faq-list details { border-bottom: 1px solid var(--lp4-line); }
+.lp4-theme :is(.lp4-faq-list,.lp4-contact-policy) summary { min-height: 44px; padding-block: .7rem; line-height: 1.45; cursor: pointer; font-size: .86rem; font-weight: 750; overflow-wrap: anywhere; }
+.lp4-theme :is(.lp4-faq-list,.lp4-contact-policy) details > p { padding-bottom: .7rem; overflow-wrap: anywhere; }
+.lp4-theme .lp4-triage-actions .lp4-triage-guide { align-items: flex-start; padding-block: .45rem; line-height: 1.5; }
+.lp4-theme .lp4-triage-guide svg, .lp4-theme .lp4-knowledge-link svg { flex: none; }
+.lp4-theme .lp4-knowledge :is(a,summary):focus-visible, .lp4-theme .lp4-budget-panel:focus-visible { outline: 3px solid #087c9e; outline-offset: 3px; border-radius: .2rem; }
+@media (hover:hover) and (pointer:fine) {
+  .lp4-theme .lp4-guide-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (max-width: 820px) {
+  .lp4-theme .lp4-knowledge-layout, .lp4-theme .lp4-faq { grid-template-columns: minmax(0,1fr); }
+  .lp4-theme .lp4-faq { gap: .75rem; }
+}
+@media (max-width: 440px) {
+  .lp4-theme .lp4-guide-feature { grid-template-columns: minmax(0,1fr); }
+  .lp4-theme .lp4-guide-feature img { height: auto; }
+}

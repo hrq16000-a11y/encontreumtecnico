@@ -7,11 +7,12 @@ import { useActiveServices } from "@/hooks/use-active-services";
 import type { Lp4Intent } from "./discovery";
 import { Lp4SearchConsole, type Lp4ConsoleHelp } from "./search-console";
 import type { RegionalPreviewRequest } from "./regional-preview";
+import { getEnrichedServiceCategory } from "@/lib/service-catalog";
 
 const fixture = vi.hoisted(() => ({ navigate: vi.fn(), help: vi.fn(), retry: vi.fn(), cityError: false, catalogError: false }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => fixture.navigate,
-  Link: ({to, search: _search, ...props}: AnchorHTMLAttributes<HTMLAnchorElement> & {to: string; search?: unknown}) => <a href={to} {...props} />,
+  Link: ({to, search: _search, params, ...props}: AnchorHTMLAttributes<HTMLAnchorElement> & {to: string; search?: unknown; params?: {categoria: string}}) => <a href={params ? to.replace("$categoria", params.categoria) : to} {...props} />,
 }));
 vi.mock("@/hooks/use-active-categories", () => ({ useActiveCategories: () => ({
   categories: fixture.catalogError ? [] : [{slug:"computadores", label:"Computadores e notebooks", description:"informática"},{slug:"redes",label:"Redes e conectividade",description:"conexão"}], loading:false, error: fixture.catalogError,
@@ -44,6 +45,24 @@ function local() { select("Estado (UF)", "Parana"); select("Município", "SAO JO
 function submit() { fireEvent.click(screen.getByRole("button",{name:"Encontrar agora"})); }
 
 describe("LP4 real discovery console", () => {
+  it("presents only the existing category guide and budget explanation after a known symptom; editing invalidates them", () => {
+    render(<Console />);
+    fireEvent.click(screen.getByRole("tab",{name:"Descrever sintoma"}));
+    const input = screen.getByRole("textbox",{name:"O que está acontecendo?"});
+    fireEvent.change(input,{target:{value:"Notebook não liga"}});
+    expect(screen.queryByRole("link",{name:/Guia da especialidade/})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Analisar sintoma"}));
+    const link=screen.getByRole("link",{name:/Guia da especialidade/});
+    expect(link).toHaveTextContent(getEnrichedServiceCategory("computadores")!.guide.title);
+    expect(link).toHaveAttribute("href","/servicos/computadores");
+    expect(link).toHaveAttribute("target","_blank");
+    expect(link).toHaveAttribute("rel","noopener noreferrer");
+    expect(screen.getByRole("link",{name:"Entender os custos do atendimento"})).toHaveAttribute("href","#lp4-custos");
+    expect(fixture.help).not.toHaveBeenCalled();
+    fireEvent.change(input,{target:{value:"Wi-fi não conecta"}});
+    expect(screen.queryByRole("link",{name:/Guia da especialidade/})).toBeNull();
+    expect(screen.queryByRole("link",{name:/Entender os custos do atendimento/})).toBeNull();
+  });
   it("requests the preview only on explicit action with confirmed canonical filters; edits clear the previous result", () => {
     const onPreview = vi.fn(), onPreviewReset = vi.fn();
     render(<Console onPreview={onPreview} onPreviewReset={onPreviewReset}/>);

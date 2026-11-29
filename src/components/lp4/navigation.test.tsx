@@ -15,6 +15,7 @@ describe("LP4 responsive navigation", () => {
     expect(nav.getByRole("link", {name: "Encontrar técnicos"})).toHaveAttribute("href", "/tecnicos");
     expect(nav.getByRole("link", {name: "Especialidades"})).toHaveAttribute("href", "/servicos");
     expect(nav.getByRole("link", {name: "Guias técnicos"})).toHaveAttribute("href", "/guias");
+    expect(nav.getByRole("link", {name: "Custos"})).toHaveAttribute("href", "#lp4-custos");
     expect(nav.getByRole("link", {name: "Cobertura"})).toHaveAttribute("href", "/cobertura");
     expect(screen.getByRole("link", {name: "Minha conta"})).toHaveAttribute("href", "/entrar");
     expect(screen.getByRole("link", {name: "Sou técnico"})).toHaveAttribute("href", "/cadastro");
