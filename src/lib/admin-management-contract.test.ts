@@ -92,7 +92,8 @@ describe("Admin management hardening", () => {
     expect(nav).toContain('aria-modal={mobileOpen ? true : undefined}');
     expect(nav).toContain("event.shiftKey");
     expect(nav).toContain("z-[40]");
-    expect(nav).toContain("z-[41]");
+    expect(nav).toContain("z-[1]");
+    expect(nav).toContain("z-[0]");
     expect(nav).toContain("window.innerWidth >= 1024");
     expect(nav).toContain('querySelector<HTMLElement>("#eut-admin-navigation")');
     for (const source of [header]) {
