@@ -317,6 +317,7 @@ export type Database = {
           public_slug: string
           neighborhood: string | null
           state_uf: string | null
+          service_modalities: string[] | null
           service_slugs: string[]
           region: string | null
           reviewed_at: string | null
@@ -337,6 +338,7 @@ export type Database = {
           public_slug?: string
           neighborhood?: string | null
           state_uf?: string | null
+          service_modalities?: string[] | null
           service_slugs?: string[]
           region?: string | null
           reviewed_at?: string | null
@@ -357,6 +359,7 @@ export type Database = {
           public_slug?: string
           neighborhood?: string | null
           state_uf?: string | null
+          service_modalities?: string[] | null
           service_slugs?: string[]
           region?: string | null
           reviewed_at?: string | null

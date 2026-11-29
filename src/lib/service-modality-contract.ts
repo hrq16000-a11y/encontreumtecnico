@@ -9,6 +9,17 @@ export const SERVICE_MODALITIES = [
 
 export type ServiceModality = typeof SERVICE_MODALITIES[number]["code"];
 
+export function isServiceModality(value: unknown): value is ServiceModality {
+  return SERVICE_MODALITIES.some(({ code }) => code === value);
+}
+
+/** No declaration is not a positive match; never silently expand the filter. */
+export function filterDeclaredServiceModalities<T extends { service_modalities?: unknown }>(rows: T[], requested: string): T[] {
+  if (!requested) return rows;
+  if (!isServiceModality(requested)) return [];
+  return rows.filter(row => serviceModalityMatch(row.service_modalities, requested) === "declared");
+}
+
 export function declaredServiceModalities(input: unknown): ServiceModality[] {
   if (!Array.isArray(input)) return [];
   return SERVICE_MODALITIES.filter(({ code }) => input.includes(code)).map(({ code }) => code);

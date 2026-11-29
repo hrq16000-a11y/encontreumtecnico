@@ -19,18 +19,21 @@ const paths = [
     "SponsoredPublicSlot", "uf:", "bairro:",
   ]],
   ["src/components/legacy-public-archive.tsx", [
-    "legacy_public_archive", "wp_post_id", "Contato indisponível",
-    "/reivindicar-cadastro?wp=",
+    "readPublicLegacyArchivePage", "wp_post_id", "telefones particulares permanecem protegidos",
+    "atendimento não confirmado",
+  ]],
+  ["src/lib/public-legacy-archive-rpc.ts", [
+    "eut_public_legacy_archive_page", "pageSchema.safeParse(data)", ".strict()",
   ]],
   ["src/lib/legacy-archive-filters.ts", [
     "!search.servico?.trim()", "!search.uf?.trim()",
-    "!search.bairro?.trim()", "!search.cidade?.trim()",
+    "!search.bairro?.trim()", "!search.cidade?.trim()", "!search.modalidade?.trim()",
   ]],
   ["src/lib/legacy-avatar-urls.ts", [
     "transferredAvatars", "wp-candidate-530.webp",
   ]],
   ["src/routes/sitemap[.]xml.ts", [
-    "https://www.encontreumtecnico.com", "/tecnicos",
+    "buildPublicSitemapIndexXml(graph)", "getPublicGraphSnapshot()",
   ]],
 ];
 for (const [path, evidence] of paths) {
@@ -40,6 +43,14 @@ for (const [path, evidence] of paths) {
   }
 }
 
+// Archive must use the strict public RPC rather than direct raw table access.
+assert.ok(!read("src/components/legacy-public-archive.tsx").includes('.from("legacy_public_archive")'));
+assert.ok(!read("src/lib/public-legacy-archive-rpc.ts").includes('.from("legacy_public_archive")'));
+const sitemap = read("src/lib/public-sitemap-index.ts");
+assert.ok(sitemap.includes("buildPublicSitemapXml") && sitemap.includes("PUBLIC_PATHS"));
+const sitemapContract = read("src/lib/public-sitemap.ts");
+assert.ok(sitemapContract.includes('export const SITE = "https://www.encontreumtecnico.com.br"'));
+assert.ok(sitemapContract.includes('"/tecnicos"'));
 const sql = read("docs/sql/eut-wordpress-parity-readonly.sql");
 for (const marker of [
   "wp_contas_importadas", "wp_tecnicos_aguardando_titular",
