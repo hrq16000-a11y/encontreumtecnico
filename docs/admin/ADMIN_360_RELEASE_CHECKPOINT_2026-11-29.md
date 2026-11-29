@@ -49,9 +49,9 @@ Os gates de CI e de controle administrativo da candidata foram aprovados. A veri
 - As variáveis de ativação `EUT_ADMIN_CLIENTS` não estão configuradas no projeto Vercel.
 - Portanto, a A1.8 não pode ser declarada operacional em produção.
 
-A PR #595 permanece em Draft, com trabalho de reconciliação do histórico de migrations e baselines SQL. Sua base registrada ainda é `9ccaa66ea4b649a8a978e070fde532f3deab74e4`, anterior à `main` atual. Reconciliar a base antes de qualquer integração.
+A PR #595 permanece em Draft para concluir o histórico de migrations e baselines SQL. A base histórica registrada era `9ccaa66ea4b649a8a978e070fde532f3deab74e4`, mas a branch já foi reconciliada por merge de dois pais com a `main` vigente `79d2e8cab2e987570bb3c1ea484dae34065b8622` (HEAD `a2aa03753fc29e1782fedd7f3bb0af75fc519efd`, 15 commits à frente e zero atrás). CI, P0 e OTP local passaram; não há pendência de alinhamento Git.
 
-**Bloqueio de segurança:** não foi localizado um backup completo e restaurável nas fontes conectadas consultadas. A autorização para preparar a migração não substitui a evidência de backup, procedimento de restauração e compatibilidade com o banco produtivo. Não aplicar DDL, ativar flags ou expor telas dependentes até que esses gates sejam satisfeitos.
+**Bloqueio de segurança:** projeto oficial Supabase `Encontre um Técnico Admin`, ref `pqtzhctvjbfcunmrvxne`, conexão `Encontre1Tecnico`, região `sa-east-1`, PostgreSQL 17.11; organização no plano Free. A leitura atual confirmou 86 migrations registradas e a branch de desenvolvimento `main` em `MIGRATIONS_FAILED`. Não foi comprovado backup lógico externo restaurável nem teste de restauração. O pacote alcança objetos de `auth`, `storage`, funções, triggers, FKs e RLS; dump parcial de `public` não basta. Não executar `db push`, `migration repair`, reset de branch, DDL, escrita ou ativação produtiva.
 
 ## Google Sheets / CRM — ativação pendente
 
@@ -75,8 +75,8 @@ O Supabase permanece como fonte primária de verdade; o Sheets é uma projeção
 
 ## Próximas ações objetivas
 
-1. Obter e verificar um backup restaurável do Supabase produtivo; documentar restauração e rollback.
-2. Reconciliar a PR #595 com a `main` vigente e validar o replay em banco descartável, sem tocar no banco produtivo.
+1. Obter um backup lógico externo restaurável do projeto `pqtzhctvjbfcunmrvxne` e documentar restauração/rollback; confirmar que o backup cobre `auth`, `storage`, funções, triggers, FKs e RLS.
+2. Comparar integralmente os cinco baselines com os objetos produtivos e revalidar o replay em banco descartável; a reconciliação Git da #595 já está concluída.
 3. Só então planejar a ativação A1.8, com diff de DDL, dependências, autorização de execução e QA autenticado isolado.
 4. Configurar o Apps Script e o token de pull em canais seguros; aprovar retenção e corte temporal; testar sincronização sintética e idempotente.
 5. Confirmar persistência, painel administrativo e sincronização com a planilha antes de declarar a integração operacional.
@@ -84,3 +84,12 @@ O Supabase permanece como fonte primária de verdade; o Sheets é uma projeção
 ## Regra de status
 
 Cada entrega deve ser classificada separadamente como planejada, implementada, validada, integrada, publicada ou bloqueada. A presença de código na `main` não comprova publicação; um deployment READY não comprova migração de banco nem ativação de integração.
+
+
+## Atualização de conciliação — 29/11/2026, 22:05 UTC
+
+- **Main vigente:** `79d2e8cab2e987570bb3c1ea484dae34065b8622`.
+- **PR #595:** a comparação atual entre `main` e `chore/eut-migration-replay-reconcile-v2-20261129` confirma 15 commits à frente e zero atrás; HEAD `a2aa03753fc29e1782fedd7f3bb0af75fc519efd`. O conteúdo da branch já está alinhado ao HEAD atual da main, apesar do `base_sha` histórico exibido no snapshot da PR. O bloqueio de integração Git foi resolvido.
+- **Gate de segurança da #595 permanece NO-GO:** não foi comprovado backup restaurável completo nem teste de restauração. O pacote alcança objetos de `auth`, `storage`, funções, triggers, FKs e RLS; dump parcial de `public` não basta. Não executar `db push`, `migration repair`, DDL, escrita ou ativação produtiva.
+- **PR #555 / Google Sheets:** a comparação atual confirma 5 commits à frente e zero atrás da main. Continua Draft e sem sincronização. A planilha privada existente foi conferida somente por metadados/cabeçalhos; não criar outra planilha nem token na conversa. Faltam autorização dos escopos Apps Script, revisão de retenção/corte temporal, configuração segura e teste sintético idempotente.
+- **Produção vigente permanece:** READY `16ef61b4a1ed65bc8520243b33bc9645d2dd748f` / `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`; rollback `9e7e89afa4e4c4f820bf11f7c06713cb5b54442f` / `dpl_2QQcxAZwmfa4fZ4Xomqui91tzVWq`. Nenhuma migration ou alteração de dados produtivos foi executada nesta conciliação.
