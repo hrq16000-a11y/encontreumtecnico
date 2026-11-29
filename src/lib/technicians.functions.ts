@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { declaredServiceModalities, type ServiceModality } from "@/lib/service-modality-contract";
 import type { Database } from "@/integrations/supabase/types";
 import { rankTechniciansByDeclaredArea } from "@/lib/technician-local-ranking";
 import { collectPublicDirectoryPages, publicDirectoryPage } from "@/lib/public-directory-pagination";
@@ -27,6 +28,8 @@ export type PublicTechnician = {
   coverage_city_ids: number[];
   coverage_cities?: Array<{ id: number; name: string; uf: string }>;
   operations?: TechnicianOperations | null;
+  /** Optional explicit public declarations; absent means unknown, never inferred. */
+  service_modalities?: ServiceModality[];
   covers_entire_state?: boolean;
   online_now: boolean;
   pioneer_bronze?: boolean;
@@ -73,6 +76,7 @@ const adminPublicRow = z.object({
   avatar_path: z.string().nullable(),
   service_radius_km: z.number().nullable(),
   coverage_city_ids: z.array(z.number().int()),
+  service_modalities: z.unknown().optional(),
 });
 
 async function listAdminPublished(filters: {
@@ -99,6 +103,7 @@ async function listAdminPublished(filters: {
   const rows = z.array(adminPublicRow).parse(data);
   const sanitized = rows.map((r) => ({
     ...sanitizePublicTechnician(r),
+    service_modalities: declaredServiceModalities(r.service_modalities),
     online_now: false,
     pioneer_bronze: false,
     referral_highlight: false,
