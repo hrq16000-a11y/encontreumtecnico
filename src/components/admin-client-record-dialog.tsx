@@ -12,11 +12,14 @@ import {
   type ClientRecord, type ClientRecordRpc, type PendingClientCommand,
 } from "@/lib/admin-client-record-client";
 
+import { AdminClientLinkProof } from "@/components/admin-client-link-proof";
+import { CLIENT_LINK_PROOFS_ENABLED, canLinkClientRecord } from "@/lib/client-link-proof-client";
+
 const db = supabase as unknown as SupabaseClient;
 const rpc: ClientRecordRpc = (name, args) => db.rpc(name, args);
 // Deployment opt-in, not an authorization boundary. Backend role checks remain mandatory.
 // Must stay unset until the reviewed A1.2 + A1.3 SQL has been authorized and installed.
-export const ADMIN_CLIENT_RECORDS_ENABLED = import.meta.env.VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED === "true";
+export const ADMIN_CLIENT_RECORDS_ENABLED = import.meta.env["VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED"] === "true";
 const field = "min-h-11 min-w-0 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground disabled:opacity-60";
 const button = "min-h-11 rounded-lg border border-input px-4 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-40";
 type Action = ClientDraft["action"];
@@ -90,7 +93,9 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
   const [exitRequested, setExitRequested] = useState(false);
   const [issues, setIssues] = useState<string[]>([]);
   const [success, setSuccess] = useState(false);
-  const locked = busy || pending !== null;
+  const [proofOpen, setProofOpen] = useState(false);
+  const [proofNotice, setProofNotice] = useState(false);
+  const locked = busy || pending !== null || proofOpen;
   const editingFields = action === "create" || action === "update";
   const { cities: catalog, loading: cityLoading, error: cityError, retry: retryCities } = useMunicipalities(enabled && ready && editingFields && !locked ? searchUf : "");
   const cities = catalog.filter((item) => validCity(item) && item.uf === searchUf);
@@ -133,7 +138,7 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
   async function run(command: PendingClientCommand) {
     if (!enabled || writing.current) return;
     writing.current = true;
-    setBusy(true); setIssues([]); setSuccess(false); setExitRequested(false);
+    setBusy(true); setIssues([]); setSuccess(false); setProofNotice(false); setExitRequested(false);
     try {
       const outcome = await executeClientCommand(rpc, command);
       if (!mounted.current) return;
@@ -181,7 +186,7 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
 
   const actions: Action[] = !baseline ? ["create"] : baseline.archived ? ["restore"]
     : ["update", ...(baseline.active ? ["suspend" as const] : baseline.contactRestricted || baseline.accountRestricted ? [] : ["reactivate" as const]), "archive"];
-  function close() { if (!writing.current && !pending) onClose(); }
+  function close() { if (!writing.current && !pending && !proofOpen) onClose(); }
   return <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
     <DialogContent className="max-h-[90dvh] w-[calc(100%_-_1rem)] max-w-xl overflow-y-auto overscroll-contain rounded-xl p-4 motion-reduce:animate-none sm:p-6"
       onEscapeKeyDown={(event) => { if (locked) event.preventDefault(); }}
@@ -208,7 +213,14 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
         {baseline.accountRestricted && <p role="status">Conta vinculada exige revisão; esta ficha não pode ser reativada por este fluxo.</p>}
         {baseline.contactRestricted && <p role="status">Contato restrito — não pode ser substituído ou removido.</p>}
       </div>}
-      {ready && !pending && <form onSubmit={submit} className="min-w-0 space-y-4">
+      {proofNotice && <p role="status" className="rounded-lg border border-primary/40 p-3 text-sm font-semibold">Vínculo salvo e confirmado pela releitura da ficha e da prova.</p>}
+      {CLIENT_LINK_PROOFS_ENABLED && ready && baseline && !pending && canLinkClientRecord(baseline) && !proofOpen &&
+        <button type="button" className={button} disabled={busy} onClick={() => { setProofNotice(false); setProofOpen(true); }}>Vincular conta existente</button>}
+      {CLIENT_LINK_PROOFS_ENABLED && ready && baseline && proofOpen && !pending &&
+        <AdminClientLinkProof record={baseline} key={baseline.recordId + ":" + baseline.revision}
+          onLinked={(record) => { fill(record); setProofOpen(false); setProofNotice(true); onRefresh(); }}
+          onExit={() => { setProofOpen(false); setLoadRevision((n) => n + 1); onRefresh(); }} />}
+      {ready && !pending && !proofOpen && <form onSubmit={submit} className="min-w-0 space-y-4">
         <fieldset disabled={busy || !ready} className="min-w-0 space-y-3">
           {baseline && <label className="grid gap-1 text-sm font-semibold">Operação
             <select className={field} value={action} onChange={(event) => {
