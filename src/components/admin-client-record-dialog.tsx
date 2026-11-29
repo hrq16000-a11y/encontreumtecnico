@@ -180,7 +180,7 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
   }
 
   const actions: Action[] = !baseline ? ["create"] : baseline.archived ? ["restore"]
-    : ["update", ...(baseline.active ? ["suspend" as const] : baseline.contactRestricted ? [] : ["reactivate" as const]), "archive"];
+    : ["update", ...(baseline.active ? ["suspend" as const] : baseline.contactRestricted || baseline.accountRestricted ? [] : ["reactivate" as const]), "archive"];
   function close() { if (!writing.current && !pending) onClose(); }
   return <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
     <DialogContent className="max-h-[90dvh] w-[calc(100%_-_1rem)] max-w-xl overflow-y-auto overscroll-contain rounded-xl p-4 motion-reduce:animate-none sm:p-6"
@@ -204,6 +204,8 @@ export function AdminClientRecordDialog({ recordId, enabled = ADMIN_CLIENT_RECOR
       {baseline && <div className="space-y-1 rounded-lg border p-3 text-xs">
         <p className="break-all">UUID: {baseline.recordId} · Revisão {baseline.revision}</p>
         <p>Situação: {baseline.archived ? "Arquivada" : baseline.active ? "Ativa" : "Suspensa"}</p>
+        {baseline.authUserId && <p className="break-all">Conta vinculada: {baseline.authUserId}{baseline.accountExists ? "" : " (não localizada)"}. O estado da conta é independente da ficha.</p>}
+        {baseline.accountRestricted && <p role="status">Conta vinculada exige revisão; esta ficha não pode ser reativada por este fluxo.</p>}
         {baseline.contactRestricted && <p role="status">Contato restrito — não pode ser substituído ou removido.</p>}
       </div>}
       {ready && !pending && <form onSubmit={submit} className="min-w-0 space-y-4">

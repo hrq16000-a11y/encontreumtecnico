@@ -6,6 +6,7 @@ on:
       - 'docs/sql/eut-admin-client-records-proposal-20261129.sql'
       - 'docs/sql/eut-admin-client-unified-proposal-20261129.sql'
       - 'docs/sql/eut-admin-client-link-proof-proposal-20261129.sql'
+      - 'docs/sql/eut-admin-client-link-finalize-proposal-20261129.sql'
       - 'docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql'
       - 'docs/sql/tests/eut-admin-client-record-ephemeral-*.sql'
       - 'docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql'
@@ -115,3 +116,7 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-link-proof-proposal-20261129.sql
       - name: Verify exact proof, live session, ACL, expiry, restrictions and unchanged identities
         run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-link-proof-assertions-20261129.sql
+      - name: Install A1.6 explicit link and unified projection ONLY on disposable localhost
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-link-finalize-proposal-20261129.sql
+      - name: Verify single identity, linked CRUD, proof recovery, replay and negative authorization
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-link-finalize-assertions-20261129.sql

@@ -5,7 +5,7 @@ import { ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminAccountsManager } from "@/components/admin-accounts-manager";
 import { AdminClientRecordDialog, ADMIN_CLIENT_RECORDS_ENABLED } from "@/components/admin-client-record-dialog";
-import { manualClientId } from "@/lib/admin-client-record-client";
+import { linkedClientRecord, manualClientId } from "@/lib/admin-client-record-client";
 
 const USER_TABS = [
   { key: "todos", label: "Todos" },
@@ -119,6 +119,7 @@ type UnifiedUser = {
   linked_imports?: LinkedIdentity[]; linked_legacy_accounts?: LinkedIdentity[];
   profiles?: LinkedIdentity[];
   origin?: string; revision?: number; archived?: boolean;
+  linked_client?: unknown; linked_account_missing?: boolean;
 };
 type UnifiedPage = {
   total: number; items: UnifiedUser[]; has_more: boolean;
@@ -257,6 +258,7 @@ function UnifiedUsersList({ role, openAccount }: {
     <ul className="grid min-w-0 gap-3">
       {response?.items.map((item) => {
         const clientId = clientAccess ? manualClientId(item) : null;
+        const linkedClient = linkedClientRecord(item);
         const technician = item.record_key.startsWith("registry:") ||
           item.record_key.startsWith("portal:");
         const history = item.record_key.startsWith("wp:") ||
@@ -279,6 +281,16 @@ function UnifiedUsersList({ role, openAccount }: {
             <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
             <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
           </div>
+          {linkedClient && <div className="mt-3 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+            <p className="font-semibold">Ficha manual vinculada · {linkedClient.archived ? "Arquivada" : linkedClient.active ? "Ativa" : "Suspensa"}</p>
+            <p className="break-words">{linkedClient.name}{linkedClient.city ? " · " + linkedClient.city.name + "/" + linkedClient.city.uf : ""}</p>
+            <p className="break-all text-xs text-muted-foreground">Ficha: {linkedClient.recordId} · Revisão {linkedClient.revision}</p>
+            <p className="break-all">WhatsApp da ficha: {linkedClient.phone || "Não informado"}</p>
+            <p className="break-all">E-mail da ficha: {linkedClient.email || "Não informado"}</p>
+            {linkedClient.accountRestricted && <p className="text-xs text-destructive">Conta vinculada exige revisão.</p>}
+            {linkedClient.contactRestricted && <p className="text-xs text-destructive">Contato da ficha restrito.</p>}
+          </div>}
+          {item.linked_account_missing === true && clientId && <p className="mt-2 text-xs text-destructive">Vínculo histórico: conta não localizada. Revise a ficha sem reassociar automaticamente.</p>}
           {(linked.length > 0 || item.address) && <details className="mt-3 rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm font-semibold">Outros dados e vínculos desta identidade</summary>
             {item.address && <p className="mt-2 break-words text-xs text-muted-foreground">
