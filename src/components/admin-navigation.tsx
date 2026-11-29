@@ -157,6 +157,11 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
