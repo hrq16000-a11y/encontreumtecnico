@@ -84,7 +84,9 @@ describe("menu administrativo móvel: retorno de foco", () => {
     await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
 
     const drawer = screen.getByRole("dialog", { name: "Menu administrativo" });
-    expect(drawer.className).toContain("z-[41]");
+    expect(drawer.className).toContain("z-[1]");
+    expect(drawer.parentElement?.className).toContain("z-[40]");
+    expect(screen.getByRole("button", { name: "Fechar menu administrativo pelo fundo" }).className).toContain("z-[0]");
     fireEvent.click(screen.getByRole("button", { name: "Busca global" }));
     expect(screen.getByTestId("global-search-layer").className).toContain("z-50");
   });
