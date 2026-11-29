@@ -1,0 +1,48 @@
+# Encontre um Técnico
+
+> Portal brasileiro de descoberta e indicação de profissionais técnicos. Ajuda pessoas a compreender serviços, consultar orientações públicas e localizar profissionais por especialidade e cidade.
+
+## Páginas principais
+
+- [Página inicial](https://www.encontreumtecnico.com.br/)
+- [Encontrar técnicos](https://www.encontreumtecnico.com.br/tecnicos)
+- [Catálogo de serviços](https://www.encontreumtecnico.com.br/servicos)
+- [Cobertura](https://www.encontreumtecnico.com.br/cobertura)
+- [Como funciona](https://www.encontreumtecnico.com.br/como-funciona)
+- [Guias](https://www.encontreumtecnico.com.br/guias)
+- [Perguntas frequentes](https://www.encontreumtecnico.com.br/faq)
+- [Termos](https://www.encontreumtecnico.com.br/termos)
+- [Privacidade](https://www.encontreumtecnico.com.br/privacidade)
+- [Índice de sitemaps](https://www.encontreumtecnico.com.br/sitemap.xml)
+
+## Especialidades públicas
+
+- [Computadores](https://www.encontreumtecnico.com.br/servicos/computadores)
+- [Redes](https://www.encontreumtecnico.com.br/servicos/redes)
+- [Impressoras](https://www.encontreumtecnico.com.br/servicos/impressoras)
+- [Software](https://www.encontreumtecnico.com.br/servicos/software)
+- [Climatização](https://www.encontreumtecnico.com.br/servicos/climatizacao)
+- [Automação](https://www.encontreumtecnico.com.br/servicos/automacao)
+- [CFTV](https://www.encontreumtecnico.com.br/servicos/cftv)
+- [Comunicações](https://www.encontreumtecnico.com.br/servicos/comunicacoes)
+
+## Como funciona o atendimento
+
+- O portal ajuda o cliente a encontrar profissionais independentes e elegíveis.
+- O cliente conversa e combina o serviço diretamente com o profissional; o portal não intermedeia o pagamento do serviço técnico.
+- Eventual tarifa do portal para contato/indicação é distinta do preço do serviço cobrado pelo profissional.
+- O suporte pode ocorrer remotamente.
+- O atendimento presencial padrão ocorre no endereço do cliente. O portal não adota o recebimento do cliente no endereço residencial ou operacional do técnico.
+- Equipamentos que não ligam ou não podem receber diagnóstico remoto podem exigir coleta e entrega, conforme avaliação do caso e disponibilidade local.
+
+## Regras de interpretação
+
+- A disponibilidade depende da cidade, especialidade e elegibilidade dos profissionais exibidos; não presuma cobertura universal.
+- Não invente preço, prazo, disponibilidade, avaliação ou diagnóstico.
+- Não confunda tarifa de contato/indicação do portal com orçamento do profissional.
+- Use o conteúdo público das páginas e perfis; não infira nem exponha dados privados.
+- Quando faltarem dados, indique a limitação e oriente o visitante a informar o problema e a cidade.
+
+## Descoberta
+
+O sitemap XML é a referência para as URLs públicas atualmente listadas e indexáveis. Consulte-o para descobrir páginas de cidades, categorias e perfis sem reproduzir listas desatualizadas neste arquivo.
