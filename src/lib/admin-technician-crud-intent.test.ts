@@ -67,6 +67,14 @@ describe("P0 administração: validação local não substitui RBAC/RLS/SQL audi
     expect(fail(prepare({ categorySlugs: ["removida"] })).join(" ")).toMatch(/especialidades/);
     expect(fail(prepare({ serviceSlugs: ["manutencao-pc","manutencao-pc"] })).join(" ")).toMatch(/duplicatas/);
   });
+  it("valida somente modalidades do catálogo, sem duplicação e com limpeza explícita", () => {
+    expect(prepare({ serviceModalities: ["remote", "remote"] }).ok).toBe(false);
+    expect(prepare({ serviceModalities: ["fake"] as never }).ok).toBe(false);
+    const valid = prepare({ serviceModalities: ["remote", "onsite"] });
+    expect(valid.ok && valid.value.changes.serviceModalities).toEqual(["onsite", "remote"]);
+    const cleared = prepare({ serviceModalities: [] });
+    expect(cleared.ok && cleared.value.changes.serviceModalities).toEqual([]);
+  });
   it("não permite cobertura publicada em perfil pendente e exige revisão para gravação", () => {
     const pending = { ...GUARD, technicianStatus: "pendente" } as const;
     expect(fail(prepare({}, pending)).length).toBeGreaterThan(0);

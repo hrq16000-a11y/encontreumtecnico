@@ -28,7 +28,7 @@ describe("Paginação administrativa para milhares de técnicos", () => {
     const manager=readFileSync("src/components/admin-technician-manager.tsx","utf8");
     const admin=readFileSync("src/routes/admin.tsx","utf8");
     const directory=readFileSync("src/components/admin-technician-unified-directory.tsx","utf8");
-    expect(manager).toContain('select("id,status,display_name,bio,region,city,state_uf,specialties,avatar_path,created_at,updated_at,neighborhood,coverage_city_ids,service_slugs,service_radius_km", { count: "exact" })');
+    expect(manager).toContain('select("id,status,display_name,bio,region,city,state_uf,specialties,avatar_path,created_at,updated_at,neighborhood,coverage_city_ids,service_slugs,service_radius_km,service_modalities", { count: "exact" })');
     expect(manager).toContain("<AdminTechnicianComprehensiveDraft");
     const advanced = readFileSync("src/components/admin-technician-comprehensive-draft.tsx", "utf8");
     expect(advanced).toContain("prepareAdminTechnicianEdit");

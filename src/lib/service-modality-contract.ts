@@ -31,6 +31,21 @@ export function serviceModalityMatch(input: unknown, requested: ServiceModality)
   return declared.includes(requested) ? "declared" : "not_declared";
 }
 
+/** Strict administrative snapshot parser: undefined means unavailable or invalid, not unknown. */
+export function readServiceModalityDeclaration(input: unknown): ServiceModality[] | null | undefined {
+  if (input === null) return null;
+  if (!Array.isArray(input) || input.length > SERVICE_MODALITIES.length ||
+      !input.every(isServiceModality) || new Set(input).size !== input.length) return undefined;
+  return declaredServiceModalities(input);
+}
+
+/** Confirm the exact persisted meaning, distinguishing NULL from explicit clear. */
+export function confirmedServiceModalityDeclaration(actual: unknown, expected: ServiceModality[] | null): boolean {
+  const parsed = readServiceModalityDeclaration(actual);
+  return parsed !== undefined && JSON.stringify(parsed) ===
+    JSON.stringify(expected === null ? null : declaredServiceModalities(expected));
+}
+
 /** Public labels come only from allowlisted declarations, never from biography text. */
 export function publicServiceModalitySummary(input: unknown): string {
   const declared = declaredServiceModalities(input);
