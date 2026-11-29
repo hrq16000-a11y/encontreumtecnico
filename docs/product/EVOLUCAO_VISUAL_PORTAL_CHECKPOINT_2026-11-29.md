@@ -162,4 +162,5 @@ Uma rodada só conta como concluída quando houver: implementação reconciliada
 - **Branches antigas encerradas como substituídas:** #568, #570, #513, #499 e #479. H5C/H5D, protocolo de atendimento, modalidade canônica, localidade IBGE e CRUD individual já têm implementações posteriores; não reconstruir.
 - **Contagem executiva:** permanecem 7 rodadas principais no plano compartilhado. As reconciliações Git e a release R5 acima são micro-entregas dentro da primeira rodada, não redução artificial do escopo restante.
 - **#578 e #582:** encerradas como substituídas; nenhuma release adicional necessária. H5E e o hub `/guias` já estão presentes em versões posteriores; a diferença residual da #578 enfraquecia smoke e a da #582 removia guardas E2.1.
+- **R4 / E2.1 — catálogo:** leitura somente leitura confirmou 10 categorias ativas no banco. Das seis famílias previstas na expansão (26 serviços), apenas `impressoras` existe, com 2 serviços ativos; as cinco novas famílias não existem. Estado atual: 2/26 serviços ativos, 24/26 pendentes. Não executar DDL/ativação; preservar as guardas `completeCatalogSnapshot` e `expansionReadiness` da #601.
 
