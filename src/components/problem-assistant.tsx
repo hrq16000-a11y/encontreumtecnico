@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { triageProblem, type TriageResult } from "../lib/problem-triage.functions";
 import { saveTriageDraft } from "../lib/triage-draft";
+import { openFreeHelp, guideDraftScope } from "@/lib/free-search-help";
 
 function modalityGuidance(category: string, description: string): string {
   const problem = description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -126,6 +127,9 @@ export function ProblemAssistant() {
             className="mt-3 h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             Buscar técnicos com esses filtros
+          </button>
+          <button type="button" className="mt-2 ml-2 min-h-11 rounded-md border border-primary px-3 text-sm font-medium text-primary" onClick={() => openFreeHelp({ mode: "managed", initialProblem: description, city: result.city, service: result.category === "Todas" ? undefined : result.category, draftScope: guideDraftScope(result.category), placement: "problem-triage" })}>
+            Solicitar ajuda com este problema
           </button>
         </div>
       )}
