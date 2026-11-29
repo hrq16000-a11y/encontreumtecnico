@@ -1,16 +1,17 @@
 import { ArrowUpRight, Search, ShieldCheck } from "lucide-react";
-import { openFreeHelp } from "@/lib/free-search-help";
 import { Lp4Shell } from "./shell";
-import { Lp4SearchConsole } from "./search-console";
+import { Lp4SearchConsole, type Lp4ConsoleHelp } from "./search-console";
 import { Lp4Discovery, type Lp4Intent } from "./discovery";
 import { Lp4Modalities } from "./modalities";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { Lp4DraftResume } from "./assistance-entry";
 import { Lp4RegionalPreview, type RegionalPreviewRequest } from "./regional-preview";
 
 /** R4: one shared catalogue, one search console, contextual editorial discovery. */
 export function Lp4Home() {
+  const helpRef = useRef<Lp4ConsoleHelp>(null);
   const catalog = useActiveCategories();
   const serviceCatalog = useActiveServices();
   const [intent, setIntent] = useState<Lp4Intent | null>(null);
@@ -35,11 +36,12 @@ export function Lp4Home() {
             <p className="lp4-lead">Encontre ajuda técnica para o seu equipamento, na sua região, com negociação direta e atendimento de acordo com a sua necessidade.</p>
             <div className="lp4-actions">
               <a href="#lp4-busca" className="lp4-primary"><Search size={19} aria-hidden="true" /> Iniciar busca <ArrowUpRight size={18} aria-hidden="true" /></a>
-              <button type="button" className="lp4-secondary" aria-haspopup="dialog" onClick={() => openFreeHelp({ draftScope: "portal-lp4-geral", placement: "lp4-hero" })}>Não sei qual técnico preciso</button>
+              <button type="button" className="lp4-secondary" aria-haspopup="dialog" onClick={() => helpRef.current?.open()}>Pedir ajuda da equipe</button>
             </div>
+            <Lp4DraftResume />
             <p className="lp4-trust"><ShieldCheck size={17} aria-hidden="true" /> Sem leilão de preços. Contatos protegidos.</p>
           </div>
-          <Lp4SearchConsole catalog={catalog} serviceCatalog={serviceCatalog} intent={intent} onPreview={showPreview} onPreviewReset={clearPreview} />
+          <Lp4SearchConsole helpRef={helpRef} catalog={catalog} serviceCatalog={serviceCatalog} intent={intent} onPreview={showPreview} onPreviewReset={clearPreview} />
         </div>
       </section>
       {preview && <Lp4RegionalPreview key={JSON.stringify(preview.filters)} request={preview} categories={catalog.categories} />}

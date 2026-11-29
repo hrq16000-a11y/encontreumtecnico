@@ -21,7 +21,8 @@ describe("LP4 experimental publication contract", () => {
     const home = readFileSync("src/components/lp4/home.tsx", "utf8");
     const shell = readFileSync("src/components/lp4/shell.tsx", "utf8");
     const css = readFileSync("src/components/lp4/theme.css", "utf8");
-    expect(home).toContain('openFreeHelp({ draftScope: "portal-lp4-geral"');
+    expect(home).toContain('helpRef.current?.open()');
+    expect(shell).toContain('wrapIntake=');
     expect(shell).toContain('<FreeSearchHelp showTrigger={false}');
     expect(shell).toContain('<CookieNotice');
     expect(home + shell).not.toMatch(/@\/components\/lp[23]\/|src\/routes\/index|wa\.me|mailto:|tel:|Ping Soluções|cadastro verificado individualmente/i);

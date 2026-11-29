@@ -392,3 +392,68 @@ it("não reenvia solicitação inconclusiva reaberta com o mesmo protocolo", asy
   expect(insert).not.toHaveBeenCalled();
   expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
 });
+
+it("LP4 marks the exact protocol pending before INSERT, and only confirms after acknowledgement", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft, clearAssistanceDraft, assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  let acknowledge!: (value: {error: null})=>void;
+  const pending = new Promise<{error:null}>(resolve => { acknowledge=resolve; });
+  const context = {draftScope:"portal-lp4-sintoma" as const,placement:"lp4-console-sintoma",service:"Computadores e notebooks",initialProblem:"Notebook não liga"};
+  const protocol="78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Notebook não liga",city:"Curitiba",uf:"PR",neighborhood:"",requestId:protocol,attribution:{sourcePath:"/lp4",placement:"lp4-console-sintoma",utmSource:"google"}};
+  const insert=vi.fn(()=> {
+    expect(saveAssistanceDraft).toHaveBeenLastCalledWith(context.draftScope,expect.objectContaining({requestId:protocol,submissionUncertain:true}));
+    return pending;
+  });
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  expect(screen.getByText("Revisar pedido · Computadores e notebooks")).toBeInTheDocument();
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Pedido registrado!")).toBeNull();
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+  expect(insert.mock.calls[0]).toBeDefined();
+  acknowledge({error:null});
+  await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeInTheDocument());
+  expect(clearAssistanceDraft).toHaveBeenCalledExactlyOnceWith(context.draftScope);
+  expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeInTheDocument();
+});
+
+it("LP4 preserves the draft and unlocks after a definitive rejection without implying success", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft,clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const context={draftScope:"portal-lp4-geral" as const,placement:"lp4-console-busca",service:"Computadores e notebooks"};
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"};
+  const insert=vi.fn().mockResolvedValue({error:{code:"23514"}});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit=screen.getByRole("button",{name:/Solicitar gestão/});
+  fireEvent.click(submit);
+  await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Não conseguimos registrar"));
+  expect(saveAssistanceDraft).toHaveBeenLastCalledWith(context.draftScope,expect.objectContaining({requestId:directoryMock.draft.requestId,submissionUncertain:false}));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+  expect(submit).toBeEnabled();
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+});
+
+it("late LP4 acknowledgement cannot delete a different draft after the original intake closes", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  let acknowledge!: (value:{error:null})=>void;
+  const insert=vi.fn(()=>new Promise<{error:null}>(resolve=>{acknowledge=resolve;}));
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  const context={draftScope:"portal-lp4-geral" as const,service:"Computadores e notebooks"};
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"};
+  const {unmount}=render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  unmount();
+  directoryMock.draft={...directoryMock.draft,requestId:"11111111-2222-3333-4444-555555555555"};
+  acknowledge({error:null});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+});
