@@ -72,8 +72,11 @@ jobs:
                OR to_regprocedure('public.eut_admin_legacy_action(bigint[],text,text,text)') IS NULL
                OR to_regprocedure('public.eut_account_operational()') IS NULL
                OR to_regprocedure('public.eut_admin_accounts_snapshot(text,text,integer)') IS NULL
-               OR to_regprocedure('public.eut_admin_account_edit_name(uuid,text,text)') IS NULL THEN
-              RAISE EXCEPTION 'Local IBGE or admin-audit/moderation baseline missing/incomplete';
+               OR to_regprocedure('public.eut_admin_account_edit_name(uuid,text,text)') IS NULL
+               OR position('service_modalities' in pg_get_functiondef('public.eut_public_admin_technicians(text,text,text,text,text,text,integer,integer)'::regprocedure))=0
+               OR position('c.phone_e164 ~' in pg_get_functiondef('public.eut_public_admin_technicians(text,text,text,text,text,text,integer,integer)'::regprocedure))=0
+               OR position('service_modalities' in pg_get_functiondef('public.eut_admin_technician_change(uuid,timestamptz,jsonb,text)'::regprocedure))=0 THEN
+              RAISE EXCEPTION 'Local IBGE, admin-audit, moderation or H2B1 baseline missing/incomplete';
             END IF;
           END $;
           SQL

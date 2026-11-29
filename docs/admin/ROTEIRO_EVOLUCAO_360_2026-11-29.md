@@ -187,3 +187,13 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - Consulta read-only em produção confirmou nove colunas, PK, constraint de tipo, índice recente, RLS, policy SELECT para admin, grants restritos e existência das duas funções de auditoria e duas RPCs. Nenhuma linha da auditoria foi lida.
 - A PR #595 adiciona o baseline `20261111000000` para o log de gestão e reposiciona a moderação de contas para `20261111000001`, respeitando dependências. O replay local passa a ter **89 arquivos**: 86 migrations remotas e três baselines de SQL manual.
 - Nenhuma alteração produtiva. Os três baselines continuam sem registro no histórico remoto e exigem backup externo restaurável e comparação integral antes de qualquer repair ou aplicação.
+
+
+### Quarta dependência manual — endurecimento do catálogo público (29/11/2026)
+
+- O replay passou pelas 86 migrations remotas e pelos três baselines anteriores, chegando à migration H2B1 `20261129050039`. O guard abortou porque a projeção anterior `public.eut_public_admin_technicians` no replay não continha o predicado E.164 que o guard exige.
+- O contrato isolado H2B já registra exatamente essa etapa intermediária: `.github/workflows/eut-technician-modalities-ephemeral.yml` restaura o bloco `$previous$` de `docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql` antes de aplicar H2B1. Esse bloco foi usado como fonte exata do baseline `20261129000000`; não foi inventada uma projeção nova.
+- Consulta read-only em produção confirmou que a função pública atual contém o filtro E.164 e `service_modalities`, e que a RPC administrativa de alteração também contém `service_modalities`. A migração H2B1 já está registrada/aplicada no banco produtivo; nenhum SQL foi executado nesta inspeção.
+- A PR #595 adiciona o quarto baseline histórico, anterior a `20261129050039`. O replay local passa a conter **90 arquivos**: 86 migrations remotas e quatro etapas SQL manuais recuperadas. O workflow verifica a projeção H2B1 final.
+- Atualização paralela: a main avançou para `8807c573bfa959f2fbfeed886fc393f4ffea901c` após PR #597; a ficha pública e seu teste foram atualizados e o último READY documentado é `56848e3632` / `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. Esta branch incorpora integralmente essa evolução sem sobrescrever os arquivos de perfil público.
+- Nenhum dado, DDL, migration ou repair foi executado em produção. Os quatro baselines continuam sem registro no histórico remoto e exigem backup restaurável e comparação integral antes da reconciliação.
