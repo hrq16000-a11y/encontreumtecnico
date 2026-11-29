@@ -17,33 +17,36 @@ export type Database = {
       contact_messages: {
         Row: {
           created_at: string
-          email: string
+          email: string | null
           id: string
           message: string
           name: string
           status: string
           subject: string
           updated_at: string
+          whatsapp_e164: string | null
         }
         Insert: {
           created_at?: string
-          email: string
+          email?: string | null
           id?: string
           message: string
           name: string
           status?: string
           subject: string
           updated_at?: string
+          whatsapp_e164?: string | null
         }
         Update: {
           created_at?: string
-          email?: string
+          email?: string | null
           id?: string
           message?: string
           name?: string
           status?: string
           subject?: string
           updated_at?: string
+          whatsapp_e164?: string | null
         }
         Relationships: []
       }

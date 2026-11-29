@@ -31,7 +31,7 @@ type Audit = {
   reason: string; created_at: string;
 };
 type Message = {
-  id: string; name: string; email: string; subject: string;
+  id: string; name: string; email: string | null; subject: string;
   message: string; status: string; created_at: string;
 };
 type Snapshot = {
@@ -308,7 +308,7 @@ export function AdminContactsDashboard({ adminId }: { adminId: string }) {
         {showMessages && <ul className="mt-3 grid gap-3">
           {snapshot?.messages.map(message=><li key={message.id} className="rounded-lg border p-3">
             <strong className="text-sm">{message.name} · {message.subject}</strong>
-            <p className="text-sm text-muted-foreground">{message.email} · {message.status}</p>
+            <p className="text-sm text-muted-foreground">{message.email || "E-mail não informado"} · {message.status}</p>
             <p className="mt-2 whitespace-pre-line break-words text-sm">{message.message}</p>
             <button type="button" className="mt-3 min-h-10 rounded-lg border px-3 text-sm"
               onClick={()=>choose("mark_message",null,null,message)}>Atualizar situação</button>
