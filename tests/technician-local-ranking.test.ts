@@ -36,6 +36,14 @@ describe("Declared-area relevance is not a GPS distance or a quality score", () 
     expect(localMatchLabel(candidate, area)).toBeNull();
   });
 
+  test("labels cross-state coverage accurately even when the base city is a homonym", () => {
+    const candidate = { ...person("coverage", "SC", "São José dos Pinhais", "Afonso Pena", true),
+      covers_entire_state: true,
+      coverage_cities: [{ id: 4125506, name: "São José dos Pinhais", uf: "PR" }] };
+    expect(localMatchLevel(candidate, area)).toBe(2);
+    expect(localMatchLabel(candidate, area)).toBe("Cidade atendida declarada");
+  });
+
   test("never treats a repeated neighborhood name in another city as nearby", () => {
     const candidate = person("wrong-city","PR","Curitiba","Afonso Pena",true);
     expect(localMatchLevel(candidate, area)).toBe(1);
