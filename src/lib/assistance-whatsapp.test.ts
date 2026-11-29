@@ -42,6 +42,17 @@ describe("happen-after-save WhatsApp handoff", () => {
 });
 
 
+describe("Handoff com e-mail opcional", () => {
+  it("contém o protocolo e WhatsApp sem incluir e-mail vazio, nulo ou fictício", () => {
+    const onlyPhone = { ...lead!, email:null, whatsapp_e164:"+5541999991234", id:"00000000-0000-4000-8000-000000000001" };
+    const message = new URL(buildSavedLeadWhatsAppUrl(onlyPhone)).searchParams.get("text") || "";
+    expect(message).toContain("Protocolo: " + onlyPhone.id);
+    expect(message).toContain("WhatsApp para retorno: +5541999991234");
+    expect(message).not.toContain("E-mail para retorno:");
+    expect(() => buildSavedLeadWhatsAppUrl({...onlyPhone,whatsapp_e164:null})).toThrow();
+  });
+});
+
 it("não transmite atribuição CRM nova ao WhatsApp", () => {
   const record = buildAssistanceLead({mode:"managed",name:"Cliente sintético",email:"teste@example.test",service:"CFTV",when:"Amanhã",problem:"Problema de câmera com gravação",city:"Curitiba",uf:"PR",neighborhood:"",attribution:{sourcePath:"/tecnicos",placement:"directory-results",utmSource:"google",utmCampaign:"eut-campanha"},categorySlug:"cftv",searchModality:"remote"});
   expect(record?.message).toContain("utm_campaign=eut-campanha");

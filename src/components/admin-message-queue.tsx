@@ -6,7 +6,7 @@ import { validateAdminContactAction } from "@/lib/admin-contact-controls";
 import type { Tables } from "@/integrations/supabase/types";
 import { cleanAdminQuery, clearAdminFocusedRecordQuery } from "@/lib/admin-search";
 import { assistanceProtocol } from "@/lib/assistance-attribution";
-import { assistanceLeadWhatsApp } from "@/lib/assistance-intent";
+import { isValidAssistanceEmail, savedAssistanceWhatsApp } from "@/lib/assistance-intent";
 
 const db = supabase as unknown as SupabaseClient;
 type Message = Tables<"contact_messages">;
@@ -155,7 +155,7 @@ export function AdminMessageQueue() {
       total === null ? "Total indisponível" : `${total.toLocaleString("pt-BR")} mensagem(ns) · página ${page + 1} de ${pages}`}</p>
     {!loading && !error && rows.length === 0 && <p className="rounded-lg border border-border p-4 text-sm">Nenhuma mensagem para este filtro.</p>}
     <ul className="grid gap-3" aria-busy={loading}>
-      {!loading && rows.map((row) => { const phone = assistanceLeadWhatsApp(row.message); return <li key={row.id} id={`admin-registro-${row.id}`}
+      {!loading && rows.map((row) => { const phone = savedAssistanceWhatsApp(row.message, row.whatsapp_e164); return <li key={row.id} id={`admin-registro-${row.id}`}
         className={"min-w-0 rounded-xl border bg-background p-4 " +
           (focusedId === row.id ? "border-primary ring-2 ring-primary/30" : "border-border")}>
         <div className="flex flex-wrap items-start justify-between gap-2"><strong className="break-words">{row.subject}</strong>
@@ -165,8 +165,8 @@ export function AdminMessageQueue() {
         <p className="mt-3 whitespace-pre-line break-words text-sm">{row.message}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {phone && <a href={"https://wa.me/" + phone.slice(1)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white">Responder por WhatsApp</a>}
-          <a href={`mailto:${row.email}?subject=${encodeURIComponent(`Re: ${row.subject}`)}`}
-            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Responder por e-mail</a>
+          {row.email && isValidAssistanceEmail(row.email) && <a href={`mailto:${encodeURIComponent(row.email).replace(/%40/g, "@")}?subject=${encodeURIComponent(`Re: ${row.subject}`)}`}
+            className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Responder por e-mail</a>}
           {row.status !== "respondida" && <button type="button" disabled={Boolean(busyId) || refreshRequired} onClick={() => chooseStatus(row.id, "respondida")}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input px-3 text-sm disabled:opacity-40"><Check className="h-4 w-4" /> Marcar respondida</button>}
           {row.status !== "arquivada" ? <button type="button" disabled={Boolean(busyId) || refreshRequired} onClick={() => chooseStatus(row.id, "arquivada")}
