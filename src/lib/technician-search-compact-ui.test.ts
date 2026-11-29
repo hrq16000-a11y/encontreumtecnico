@@ -75,6 +75,15 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
     expect(page).toContain('title="Nenhum técnico encontrado com estes filtros"');
   });
 
+  it("amplia a área sem remover especialidade ou serviço, somente por ação explícita", () => {
+    expect(page).toContain('onClick={broadenToState}');
+    const start = page.indexOf("const broadenToState =");
+    const action = page.slice(start, page.indexOf("const clearAllFilters", start));
+    expect(action).toContain("clearDirectoryPendingFilters()");
+    expect(action).toContain('update({ cidade: "", bairro: "", regiao: "", prioridade: "" })');
+    expect(action).not.toMatch(/especialidade:|servico:|uf:/);
+  });
+
   it("preserva foto real e apenas sinais factuais, sem telefone ou avaliações inventadas", () => {
     expect(card).toContain('avatarPath={t.avatar_path}');
     expect(card).toContain('params={{ tecnicoId: t.public_slug }}');

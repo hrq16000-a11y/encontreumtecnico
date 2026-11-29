@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 
-export function analyticsAllowed(raw: string | null): boolean {
-  try { return raw !== null && JSON.parse(raw).analytics === true; } catch { return false; }
-}
+import { discoveryAnalyticsAllowed } from "./discovery-analytics";
+export { analyticsAllowed } from "./discovery-analytics";
 
 export const searchEventSchema = z.object({
   especialidade: z.string().trim().max(80),
@@ -22,10 +21,32 @@ export function toSearchEvent(input: z.infer<typeof searchEventSchema>) {
   return { category: data.especialidade || "Todas", city: data.cidade, region: data.regiao, filters, result_count: data.resultCount };
 }
 
+const officialRegions = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"] as const;
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** The older table accepts arbitrary text. Only trusted catalog labels may be
+ * persisted now; omit unconfirmed places rather than send a free-text query. */
+export function prepareSearchAnalytics(
+  search: { especialidade: string; cidade: string; uf: string; regiao: string; pagina: number },
+  categories: readonly { slug: string }[],
+  municipalities: readonly { name: string; uf: string }[],
+  resultCount: number,
+): z.infer<typeof searchEventSchema> | null {
+  if (search.pagina !== 1) return null;
+  const category = search.especialidade === "Todas" || !search.especialidade
+    ? "Todas" : categories.find(item => item.slug === search.especialidade)?.slug;
+  if (!category) return null;
+  const city = municipalities.find(item => item.uf === search.uf && normalize(item.name) === normalize(search.cidade))?.name ?? "";
+  const region = officialRegions.find(item => normalize(item) === normalize(search.regiao)) ?? "";
+  return { especialidade: category, cidade: city, regiao: region, resultCount };
+}
+
 export async function recordSearch(input: z.infer<typeof searchEventSchema>) {
-  if (!analyticsAllowed(localStorage.getItem("eut-cookie-consent"))) return;
-  const { error } = await supabase.from("search_events").insert(toSearchEvent(input));
-  if (error) console.error("Não foi possível registrar a busca", error.code);
+  if (!discoveryAnalyticsAllowed()) return;
+  try {
+    const { error } = await supabase.from("search_events").insert(toSearchEvent(input));
+    if (error) console.error("Não foi possível registrar a busca", error.code);
+  } catch { /* Analytics is best effort; do not interrupt the search. */ }
 }
 
 export const metricsSchema = z.object({

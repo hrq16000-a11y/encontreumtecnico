@@ -21,7 +21,7 @@ import { useActiveServices } from "@/hooks/use-active-services";
 import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { ManualSearchGps } from "@/components/manual-search-gps";
 import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
-import { analyticsAllowed } from "@/lib/search-analytics";
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import {
   CategoryGrid,
   HowItWorksRich,
@@ -188,7 +188,7 @@ function HomePage() {
                     if (!selection) { setSearchError("Selecione um serviço ou especialidade da lista."); return; }
                     if (!city.trim() || !locationUf) { setLocationOpen(true); setSearchError("Informe sua cidade e estado para encontrar técnicos próximos."); return; }
                     setSearchError("");
-                    if (analyticsAllowed(localStorage.getItem("eut-cookie-consent"))) window.__lovableEvents?.track?.("project.technician_search", {
+                    trackDiscoveryEvent("search_started", {
                       has_specialty: selection.especialidade !== "Todas",
                       has_city: Boolean(city.trim()),
                     });
@@ -199,7 +199,7 @@ function HomePage() {
                   <div className="flex flex-col gap-2 rounded-2xl bg-card p-2 shadow-soft sm:flex-row sm:items-start">
                     <div className="min-w-0 flex-1">
                       <SearchableChoice id="busca-especialidade" value={specialty} options={choices}
-                        onChange={(value) => { setSearchError(""); saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource }); setSpecialty(value); }}
+                        onChange={(value) => { if (value) trackDiscoveryEvent("specialty_confirmed"); setSearchError(""); saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource }); setSpecialty(value); }}
                         placeholder="Ex.: câmeras, notebook, Wi-Fi"
                         className="h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                     </div>
@@ -227,7 +227,7 @@ function HomePage() {
                         className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                     </div>
                     <SearchMunicipalityChoice id="busca-cidade" uf={locationUf} city={city}
-                      onChange={(cidade, uf) => { cityEditedByUser.current = true; setLocationSource("manual"); setCity(cidade); setLocationUf(uf); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:cidade, uf, neighborhood:"", source:"manual"}); }} />
+                      onChange={(cidade, uf) => { if (cidade && uf) trackDiscoveryEvent("location_selected"); cityEditedByUser.current = true; setLocationSource("manual"); setCity(cidade); setLocationUf(uf); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:cidade, uf, neighborhood:"", source:"manual"}); }} />
                     <ManualSearchGps onLocated={area => { cityEditedByUser.current = true; setLocationSource("gps"); setCity(area.city); setLocationUf(area.uf); setLocationNeighborhood(""); }} />
                     <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="text-sm font-semibold text-primary underline">Consultar o diretório nacional</Link>
                   </div>}

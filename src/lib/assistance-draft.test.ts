@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { guideDraftScope, portalHelpContext } from "./free-search-help";
-import { clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "./assistance-draft";
+import { assistanceDraftOrigin, matchingAssistanceDraft, clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "./assistance-draft";
 
 beforeEach(() => window.sessionStorage.clear());
 
@@ -57,5 +57,22 @@ describe("unsent assistance wizard survives navigation and mobile reload", () =>
     const raw = sessionStorage.getItem("eut-assistance-unsent-v1:general") ?? "";
     expect(raw).not.toMatch(/password|token|card_number|consent/i);
     expect(readAssistanceDraft(undefined, sessionStorage, 100000 + 46 * 60 * 1000)).toBeNull();
+  });
+});
+
+describe("contextual draft isolation", () => {
+  it("rejects a legacy generic draft when a new problem or municipality is supplied", () => {
+    expect(matchingAssistanceDraft(draft, { initialProblem: "Impressora não imprime" })).toBeNull();
+    expect(matchingAssistanceDraft(draft, { city: "Londrina", uf: "PR" })).toBeNull();
+    expect(matchingAssistanceDraft(draft, {})).toEqual(draft);
+  });
+  it("preserves visitor edits when reopening the same intent, but not a different intent", () => {
+    const context = { initialProblem: "Wi-Fi lento", city: "Curitiba", uf: "PR" };
+    const edited = { ...draft, origin: assistanceDraftOrigin(context) };
+    saveAssistanceDraft(undefined, edited, sessionStorage);
+    const restored = readAssistanceDraft(undefined, sessionStorage);
+    expect(matchingAssistanceDraft(restored, context)?.problem).toBe(draft.problem);
+    expect(matchingAssistanceDraft(restored, { ...context, city: "Londrina" })).toBeNull();
+    expect(matchingAssistanceDraft(restored, { ...context, initialProblem: "Outro problema" })).toBeNull();
   });
 });

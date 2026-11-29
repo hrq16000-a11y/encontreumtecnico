@@ -1,3 +1,4 @@
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Headset, MapPin, ShieldCheck } from "lucide-react";
@@ -14,7 +15,7 @@ import type { ChoiceOption } from "@/lib/searchable-options";
 import { MunicipalityPicker } from "@/components/municipality-picker";
 import { placeKey } from "@/lib/location-labels";
 import type { FreeHelpContext } from "@/lib/free-search-help";
-import { clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "@/lib/assistance-draft";
+import { assistanceDraftOrigin, matchingAssistanceDraft, clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "@/lib/assistance-draft";
 
 const input = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const services = ["Computadores e notebooks", "Redes e Wi-Fi", "CFTV e segurança", "Impressoras", "Sistemas e software", "Climatização", "Automação", "Comunicações e telefonia", "Outro serviço"];
@@ -30,7 +31,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const { area: suggested } = useRegionalSuggestion();
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
-  const [restored] = useState(() => readAssistanceDraft(draftScope));
+  const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
+  const [origin] = useState(() => assistanceDraftOrigin(context));
   const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? null);
   const [step, setStep] = useState(restored?.step ?? (context.mode ? 1 : 0));
   const [name, setName] = useState(restored?.name ?? "");
@@ -68,9 +70,16 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [sent, setSent] = useState(false);
   const [savedWhatsAppLead, setSavedWhatsAppLead] = useState<SavedAssistanceLead | null>(null);
   const [error, setError] = useState("");
+  const recordedSteps = useRef(new Set<number>());
+  const whatsappRecorded = useRef(false);
+  function trackStep(stepNumber: number) {
+    if (recordedSteps.current.has(stepNumber)) return;
+    recordedSteps.current.add(stepNumber);
+    trackDiscoveryEvent("contact_funnel_step_completed", { step: stepNumber });
+  }
   const cityEdited = useRef(Boolean(restored || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ mode, step, name, email, service, when, problem, city, uf, neighborhood });
-  latestDraft.current = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+  const latestDraft = useRef<AssistanceDraft>({ origin, mode, step, name, email, service, when, problem, city, uf, neighborhood });
+  latestDraft.current = { origin, mode, step, name, email, service, when, problem, city, uf, neighborhood };
   function preserve(patch: Partial<AssistanceDraft>) {
     latestDraft.current = { ...latestDraft.current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -81,10 +90,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+    const draft = { origin, mode, step, name, email, service, when, problem, city, uf, neighborhood };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, mode, step, name, email, service, when, problem, city, uf, neighborhood, sent]);
+  }, [context.draftScope, context.technicianId, origin, mode, step, name, email, service, when, problem, city, uf, neighborhood, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim()) return;
@@ -113,6 +122,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       // Existing admin-only inbox. This does NOT create payment rights.
       const { error: requestError } = await supabase.from("contact_messages").insert(lead);
       if (requestError) throw requestError;
+      trackStep(3);
+      trackDiscoveryEvent("contact_funnel_completed");
+      trackDiscoveryEvent("request_created", { record_kind: "contact_message" });
       setSavedWhatsAppLead(lead);
       if (context.draftScope) clearAssistanceDraft(context.draftScope);
       else clearAssistanceDraft(context.technicianId);
@@ -156,6 +168,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             não significa que ela foi enviada ou recebida.
           </p>
           <a href={buildSavedLeadWhatsAppUrl(savedWhatsAppLead)}
+            onClick={() => {
+              if (whatsappRecorded.current) return;
+              whatsappRecorded.current = true;
+              trackDiscoveryEvent("whatsapp_clicked", { record_kind: "contact_message" });
+            }}
             target="_blank" rel="noopener noreferrer"
             className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 text-sm font-extrabold text-white hover:bg-emerald-800">
             Abrir WhatsApp com mensagem pronta →
@@ -180,14 +197,14 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
         <div className="mt-5 space-y-3">
           <h3 className="text-xl font-extrabold text-foreground">Como você prefere encontrar seu técnico?</h3>
           <p className="text-sm text-muted-foreground">Escolha a modalidade. Você poderá revisar tudo antes de enviar.</p>
-          <button type="button" onClick={() => { preserve({mode:"direct",step:1}); setMode("direct"); setStep(1); }}
+          <button type="button" onClick={() => { trackStep(1); preserve({mode:"direct",step:1}); setMode("direct"); setStep(1); }}
             className="flex min-h-24 w-full items-start gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-colors hover:bg-primary/10">
             <CreditCard className="mt-1 h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
             <span><strong className="block text-base text-foreground">Quero o contato do técnico</strong>
               <span className="mt-1 block text-sm leading-5 text-muted-foreground">Solicite orientação para acessar o contato de um profissional. Cobrança e liberação automática estão pausadas; ninguém paga nesta etapa.</span>
             </span>
           </button>
-          <button type="button" onClick={() => { preserve({mode:"managed",step:1}); setMode("managed"); setStep(1); }}
+          <button type="button" onClick={() => { trackStep(1); preserve({mode:"managed",step:1}); setMode("managed"); setStep(1); }}
             className="flex min-h-24 w-full items-start gap-3 rounded-2xl border border-primary/30 bg-card p-4 text-left transition-colors hover:bg-accent">
             <Headset className="mt-1 h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
             <span><strong className="block text-base text-foreground">Quero ajuda da equipe</strong>
@@ -224,7 +241,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
           <div className="flex gap-3">
             <button type="button" onClick={() => {preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim() || problem.trim().length < 10}
-              onClick={() => {preserve({step:2});setStep(2)}} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
+              onClick={() => {trackStep(2);preserve({step:2});setStep(2)}} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
               Continuar <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>

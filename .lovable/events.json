@@ -135,6 +135,245 @@
           }
         }
       }
+    },
+    "project.search_started": {
+      "event_schema_version": 1,
+      "description": "An explicit directory search or filter change started.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "has_specialty": {
+            "type": "boolean"
+          },
+          "has_city": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "project.search_completed": {
+      "event_schema_version": 1,
+      "description": "First page of a consented logical directory search loaded.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "local_only": {
+            "type": "boolean"
+          },
+          "has_alternatives": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "project.search_no_results": {
+      "event_schema_version": 1,
+      "description": "No local or filtered results on the recorded first page; alternatives may exist.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "local_only": {
+            "type": "boolean"
+          },
+          "has_alternatives": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "project.triage_started": {
+      "event_schema_version": 1,
+      "description": "A visitor explicitly requested initial triage.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.triage_completed": {
+      "event_schema_version": 1,
+      "description": "Initial triage returned successfully.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.specialty_suggested": {
+      "event_schema_version": 1,
+      "description": "Triage provided an initial specialty suggestion.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.specialty_confirmed": {
+      "event_schema_version": 1,
+      "description": "A visitor explicitly chose a specialty or service.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.location_selected": {
+      "event_schema_version": 1,
+      "description": "A visitor explicitly selected a municipality or UF.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.technician_profile_viewed": {
+      "event_schema_version": 1,
+      "description": "A public technician profile rendered.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.contact_funnel_opened": {
+      "event_schema_version": 1,
+      "description": "The existing contact dialog opened.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.contact_funnel_step_completed": {
+      "event_schema_version": 1,
+      "description": "An explicit forward transition in the contact funnel.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          }
+        }
+      }
+    },
+    "project.contact_funnel_completed": {
+      "event_schema_version": 1,
+      "description": "The existing public intake returned confirmed persistence.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {}
+      }
+    },
+    "project.request_created": {
+      "event_schema_version": 1,
+      "description": "Confirmed contact message or authenticated service request; distinguished by record_kind.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "record_kind": {
+            "type": "string",
+            "enum": [
+              "contact_message",
+              "service_request"
+            ]
+          }
+        }
+      }
+    },
+    "project.whatsapp_clicked": {
+      "event_schema_version": 1,
+      "description": "WhatsApp link clicked after confirmed registration; not message sent.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "record_kind": {
+            "type": "string",
+            "enum": [
+              "contact_message",
+              "service_request"
+            ]
+          }
+        }
+      }
     }
   }
 }

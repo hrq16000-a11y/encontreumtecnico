@@ -1,3 +1,4 @@
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { useEffect, useState } from "react";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { useNavigate } from "@tanstack/react-router";
@@ -50,12 +51,17 @@ export function ProblemAssistant() {
       setResult({ ok: false, error: "Descreva o problema com pelo menos 10 caracteres." });
       return;
     }
+    if (loading) return;
+    trackDiscoveryEvent("triage_started");
     setLoading(true);
     setResult(null);
     try {
       const r = await triage({ data: { description } });
       setResult(r);
-      if (r.ok) window.__lovableEvents?.track?.("project.problem_triaged", { category: r.category });
+      if (r.ok) {
+        trackDiscoveryEvent("triage_completed");
+        trackDiscoveryEvent("specialty_suggested");
+      }
     } catch {
       setResult({ ok: false, error: "Não foi possível analisar o problema agora. Tente novamente." });
     } finally {
@@ -65,6 +71,8 @@ export function ProblemAssistant() {
 
   function applyFilters() {
     if (!result?.ok) return;
+    trackDiscoveryEvent("specialty_confirmed");
+    trackDiscoveryEvent("search_started");
     saveTriageDraft({ description, category: result.category, city: result.city, region: result.region });
     navigate({
       to: "/tecnicos",

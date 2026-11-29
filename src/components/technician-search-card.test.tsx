@@ -86,6 +86,18 @@ describe("Cartão do técnico publicado", () => {
     expect(screen.getByRole("link").className).toContain("border-primary/20");
   });
 
+  it("identifica cidade-base e raio declarado mesmo sem municípios adicionais", () => {
+    render(<TechnicianSearchCard technician={person} categories={categories} services={services} />);
+    expect(screen.getByText(/Cidade-base:.*Tubarão/)).toBeTruthy();
+    expect(screen.getByText(/Raio de deslocamento informado: 15 km/)).toBeTruthy();
+    expect(screen.getByText(/não é a distância até você/)).toBeTruthy();
+  });
+
+  it("mostra cobertura estadual somente quando declarada", () => {
+    render(<TechnicianSearchCard technician={{ ...person, covers_entire_state: true }} categories={categories} services={services} />);
+    expect(screen.getByText("Atendimento declarado em todo o estado de SC.")).toBeTruthy();
+  });
+
   it("não destaca arquivo de foto com caminho inválido", () => {
     render(<TechnicianSearchCard technician={{ ...person, avatar_path: "avatars/outro.jpg", bio: "Atendimento em informática." }} categories={categories} services={services} />);
     expect(screen.queryByText("Com foto")).toBeNull();

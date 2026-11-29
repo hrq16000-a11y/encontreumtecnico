@@ -9,13 +9,21 @@ export function SearchMetrics() {
   const [metrics, setMetrics] = useState<z.infer<typeof metricsSchema> | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [emptyPages, setEmptyPages] = useState<number | null>(null);
   async function load() {
-    setBusy(true); setError(false);
+    setBusy(true); setError(false); setEmptyPages(null);
     try {
       const response = await supabase.rpc("admin_search_metrics");
       if (response.error) throw response.error;
       setMetrics(metricsSchema.parse(response.data));
-    } catch { setError(true); } finally { setBusy(false); }
+      // Existing admin-only search_events RLS; do not infer coverage from historical page counts.
+      try {
+        const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const empty = await supabase.from("search_events").select("id", { count: "exact", head: true })
+          .gte("created_at", since).eq("result_count", 0);
+        setEmptyPages(!empty.error && typeof empty.count === "number" ? empty.count : null);
+      } catch { setEmptyPages(null); }
+    } catch { setError(true); setEmptyPages(null); } finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, []);
   const groups = metrics ? [
@@ -28,6 +36,11 @@ export function SearchMetrics() {
       <div><h2 className="text-lg font-semibold">Buscas nos últimos 30 dias</h2><p className="text-sm text-muted-foreground">{metrics ? `${metrics.total} buscas registradas com consentimento` : "Carregando…"}</p></div>
       <Button variant="outline" size="icon" title="Atualizar gráficos" aria-label="Atualizar gráficos" disabled={busy} onClick={() => void load()}><RefreshCw className={busy ? "animate-spin" : ""} /></Button>
     </div>
+    {metrics && <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4">
+      <p className="text-sm font-semibold">Páginas de busca sem resultados</p>
+      <p className="mt-1 text-2xl font-bold tabular-nums">{emptyPages === null ? "—" : emptyPages}</p>
+      <p className="mt-1 text-xs text-muted-foreground">Registros consentidos com zero perfis na página, não municípios sem cobertura nem total de solicitações.</p>
+    </div>}
     {error && <p role="alert" className="mt-4 text-destructive">Não foi possível carregar os gráficos. Tente atualizar.</p>}
     <div className="mt-6 grid gap-8 md:grid-cols-3">{groups.map(group => <div key={group.title}>
       <h3 className="font-semibold">{group.title}</h3>
