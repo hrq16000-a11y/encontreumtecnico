@@ -204,3 +204,11 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - O `supabase start` concluiu o replay das **90 migrations locais** sem erro, incluindo os quatro baselines recuperados.
 - A execução parou somente na asserção SQL adicionada ao workflow: a delimitação dollar-quoted foi gravada como `DO $`/`END $` e gerou erro de sintaxe antes do bootstrap OTP.
 - Corrigido o delimitador para `$eut_check$`. Nenhuma migration ou SQL produtivo foi alterado; o teste OTP ainda precisa ser executado após esta correção.
+
+
+### Atualização paralela Admin V3.1 — PR #598 (29/11/2026)
+
+- A main avançou para `d9014a8d62af08af32a6305bf4223ed11dc26d05` com a correção V3.1 do diretório administrativo: fichas sem categoria ou serviço passam a ser filtradas antes da paginação, sem inferir especialidades, desabilitar cadastros ou alterar contatos.
+- Evidência read-only registrada pela PR: 505/505 fichas da projeção pública retornavam categorias/serviços vazios; 7/7 perfis elegíveis da tabela própria tinham ambos preenchidos. PR #598 foi integrada; CI/admin gate e Chromium local 390/768/1440 passaram. Homologação autenticada ainda está pendente e a correção não foi publicada.
+- Último Production READY registrado após #596: commit `56848e3632cb308b5095b95bea1ef40e31b6b614`, deployment `dpl_Fm8oREJajd42tcHNwpS2EMC4PEGC`. Não promover a main divergente nem declarar V3.1 em produção.
+- A PR #595 incorpora essa atualização sem sobrescrever os arquivos de diretório, testes ou ficha pública. Os bootstraps OTP/P0 foram ajustados para validar o esquema reconstruído e não recriar schemas/tabelas/RPCs já fornecidos pelas migrations. O P0 mantém apenas seed sintético idempotente de taxonomia.
