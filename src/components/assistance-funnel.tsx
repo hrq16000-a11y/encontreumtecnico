@@ -34,8 +34,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const { area: suggested, loading: regionalLoading } = useRegionalSuggestion();
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
-  // LP4 pilot: a protocol in flight must remain protected even if the sheet
-  // closes or the page reloads before the INSERT acknowledgement.
+  // The LP4 pilot keeps its own review presentation and initial focus.
+  // Protocol protection is shared by every entry point to this funnel.
   const lp4Intake = context.draftScope === "portal-lp4-geral" || context.draftScope === "portal-lp4-sintoma";
   const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
   const [attribution] = useState(() => normalizeAssistanceAttribution(restored?.attribution ?? context.attribution ?? {sourcePath: context.sourcePath, placement: context.placement}));
@@ -98,7 +98,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const submitLock = useRef(false);
   const mountedIntake = useRef(true);
   useEffect(() => { mountedIntake.current = true; return () => { mountedIntake.current = false; }; }, []);
-  const ownsDraft = () => !lp4Intake || mountedIntake.current ||
+  const ownsDraft = () => mountedIntake.current ||
     readAssistanceDraft(draftScope)?.requestId === requestId;
   const [uncertain, setUncertain] = useState(restored?.submissionUncertain === true);
   const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
@@ -116,11 +116,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     trackDiscoveryEvent("contact_funnel_step_completed", { step: stepNumber });
   }
   const cityEdited = useRef(Boolean(restored?.locationEdited || restored?.city || restored?.uf || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
-  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
+  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
   function preserve(patch: Partial<AssistanceDraft>) {
     if (!ownsDraft()) return;
-    const current = lp4Intake && !mountedIntake.current ? readAssistanceDraft(draftScope) : latestDraft.current;
+    const current = !mountedIntake.current ? readAssistanceDraft(draftScope) : latestDraft.current;
     if (!current) return;
     latestDraft.current = { ...current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -131,10 +131,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent, lp4Intake]);
+  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim() || uf.trim()) return;
@@ -190,7 +190,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
     const lead = { id: requestId, ...payload };
     submitLock.current = true;
-    if (lp4Intake) preserve({ submissionUncertain: true });
+    preserve({ submissionUncertain: true });
     setSending(true);
     try {
       // Existing admin-only inbox. This does NOT create payment rights.
@@ -212,7 +212,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
         setUncertain(true);
         setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
       } else if (/^23[0-9A-Z]{3}$/.test(code) || code === "42501") {
-        if (lp4Intake) preserve({ submissionUncertain: false });
+        preserve({ submissionUncertain: false });
         setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
       } else {
         preserve({submissionUncertain:true});
