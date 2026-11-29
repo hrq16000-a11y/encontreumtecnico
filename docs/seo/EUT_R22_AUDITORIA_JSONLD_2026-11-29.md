@@ -3,7 +3,7 @@
 Após R22.1 (FAQ editorial) e R22.2 (breadcrumb de perfil), reaproveitar o smoke SSR existente. O novo validador percorre todos os blocos `application/ld+json` e os nós aninhados, inclusive `@graph`, sem executar scripts. Valida JSON, contexto, presença e unicidade dos tipos aplicáveis, Article (título, descrição, datas, imagem, publicação e vínculo canônico), FAQPage (pergunta/resposta, paridade com o HTML), BreadcrumbList (posições, nomes e URL final), CollectionPage e os campos básicos de WebSite/Organization. Reprova campos de contato/endereço não autorizados. Mensagens não reproduzem os dados do payload.
 
 ## Gate de regressão
-Os testes em `src/routes/public-seo-jsonld.test.tsx` entram no Vitest já executado pelo CI geral. Exercitam o head real das oito especialidades editoriais, cidade, categoria e perfil com fixtures sintéticas; renderizam o componente FAQ real; verificam ausência de schema em registros inexistentes e várias falhas intencionais. Não são prova de SSR HTTP de produção. Sem novas dependências.
+Os testes em `src/routes/-public-seo-jsonld.test.tsx` entram no Vitest já executado pelo CI geral. Exercitam o head real das oito especialidades editoriais, cidade, categoria e perfil com fixtures sintéticas; renderizam o componente FAQ real; verificam ausência de schema em registros inexistentes e várias falhas intencionais. Não são prova de SSR HTTP de produção. Sem novas dependências.
 
 ## Gate HTTP
 Com dependências instaladas, executar o smoke existente:
