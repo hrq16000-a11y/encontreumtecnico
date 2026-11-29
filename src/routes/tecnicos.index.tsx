@@ -167,8 +167,10 @@ function TechniciansPage() {
 
   const searchArea = [search.bairro, search.cidade, search.uf].filter(Boolean).join(" · ");
   const bairroCatalog = neighborhoodCatalogFor({ city: search.cidade, uf: search.uf });
+  // The shared opener snapshots validated category/service slugs and modality from
+  // the directory URL. Never pass an unresolved slug as a human-readable service.
   const helpContext = { city: search.cidade, uf: search.uf, neighborhood: search.bairro,
-    service: services.find((s) => s.slug === search.servico)?.label || search.servico || (search.especialidade !== "Todas" ? categoryLabel(search.especialidade, categories) : ""), placement: "directory-results" };
+    placement: "directory-results" };
 
   useEffect(() => {
     if (technicians.length > 0 || !searchArea || search.pagina > 1) return;

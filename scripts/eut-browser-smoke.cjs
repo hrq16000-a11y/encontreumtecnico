@@ -119,6 +119,76 @@ async function preserveAssistance(page) {
   // Intentionally never send the request or check consent: no production writes.
 }
 
+// H5: exact contract viewports, keyboard UX and voluntary IBGE correction.
+async function pilar1AssistanceViewport(page, width) {
+  await visit(page, "/contato");
+  const trigger = page.getByRole("button", { name: "Pedir ajuda ao portal", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Solicitar atendimento" });
+  const close = dialog.getByRole("button", { name: "Fechar atendimento" });
+  const problem = dialog.getByRole("textbox", { name: /Qual problema está acontecendo/ });
+  await problem.waitFor({ state: "visible" });
+  const geometry = await dialog.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return { viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth,
+      height: innerHeight, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      scrollBehavior: getComputedStyle(document.documentElement).scrollBehavior };
+  });
+  console.log("PILAR1_VIEWPORT", JSON.stringify({ width, ...geometry }));
+  assert.equal(geometry.viewport, width, "Unexpected CSS viewport");
+  assert(geometry.content <= width + 4, "Horizontal overflow");
+  assert(geometry.left >= -1 && geometry.right <= width + 1 && geometry.top >= -1 &&
+    geometry.bottom <= geometry.height + 1, "Dialog outside viewport");
+  if (width === 390) assert(Math.abs(geometry.bottom - geometry.height) <= 2, "Mobile sheet not bottom-aligned");
+  else assert(Math.abs((geometry.top + geometry.bottom) / 2 - geometry.height / 2) <= 4, "Desktop/modal not centered");
+  assert(geometry.reducedMotion && geometry.scrollBehavior === "auto", "Reduced-motion preference not respected");
+  assert.equal(await close.evaluate(el => document.activeElement === el), true, "Initial focus outside dialog");
+  await close.press("Shift+Tab");
+  assert(await dialog.evaluate(el => el.contains(document.activeElement)), "Reverse Tab escaped modal");
+  const description = "O notebook não conecta à rede Wi-Fi há dois dias";
+  await problem.fill(description);
+  const service = dialog.getByRole("combobox", { name: "Tipo de serviço" });
+  await service.fill("redes");
+  await dialog.getByRole("option", { name: "Redes e Wi-Fi", exact: true }).waitFor();
+  await service.press("ArrowDown");
+  assert(await service.getAttribute("aria-activedescendant"), "Keyboard selection lacks active option");
+  await service.press("Enter");
+  assert.equal(await service.getAttribute("data-choice-value"), "Redes e Wi-Fi");
+  await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
+  const toggle = dialog.getByRole("button", { name: /Corrigir região|Informar cidade|Ocultar edição/ });
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert(await toggle.evaluate(el => document.activeElement === el), "Location disclosure lost focus");
+  const state = dialog.getByRole("combobox", { name: "Estado (UF)" });
+  await state.fill("Paraná");
+  await dialog.getByRole("option", {name: "Paraná (PR)", exact: true}).click();
+  const city = dialog.getByRole("combobox", { name: "Município" });
+  await city.fill("Curitiba");
+  await dialog.getByRole("option", { name: "Curitiba/PR", exact: true }).waitFor();
+  await city.press("ArrowDown");
+  await city.press("Enter");
+  assert.equal(await city.getAttribute("data-choice-value"), "4106902", "Municipality not selected by IBGE ID");
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert(await toggle.evaluate(el => document.activeElement === el), "Collapsed location lost focus");
+  assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
+  assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "Consent must not be preselected");
+  assert(await dialog.getByRole("button", { name: /Solicitar gestão/ }).isDisabled(), "Submit without consent/contact enabled");
+  await toggle.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert(await trigger.evaluate(el => document.activeElement === el), "Closing did not return focus");
+  await trigger.click();
+  await dialog.getByText("Curitiba/PR", {exact: true}).waitFor();
+  assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
+  await dialog.getByRole("button", { name: "Voltar ao problema" }).click();
+  assert.equal(await problem.inputValue(), description, "Draft description lost");
+  assert.equal(await service.getAttribute("data-choice-value"), "Redes e Wi-Fi", "Draft service lost");
+  assert.equal(page.url(), route("/contato"), "Contextual flow navigated away");
+  await close.click();
+  // No contact, consent or submit; the synthetic draft stays in a disposable context.
+}
+
 async function anonymousPrivatePanels(page) {
   // Real Chromium against production, without an auth token. Read only.
   // Never click buttons that could create, approve, block, pay or edit anything.
@@ -238,6 +308,15 @@ async function main() {
     try { await publicMobileNeighborhoods(page); console.log("PASS mobile Chromium: neighborhood, widths and filters"); }
     catch (error) { failures.push("mobile Chromium public geography: " + error.message); console.error("FAIL mobile geography: " + error.message); }
     finally { await mobile.close(); }
+    for (const width of [390, 768, 1440]) {
+      const context = await browser.newContext({ locale: "pt-BR", viewport: {width, height: 900},
+        reducedMotion: "reduce", ...(width === 390 ? {isMobile: true, hasTouch: true} : {}) });
+      const page = await context.newPage();
+      page.setDefaultTimeout(20000);
+      try { await pilar1AssistanceViewport(page, width); console.log("PASS H5 assistance " + width + "px"); }
+      catch (error) { failures.push("H5 assistance " + width + "px: " + error.message); console.error("FAIL H5 " + width + "px: " + error.message); }
+      finally { await context.close(); }
+    }
   } finally { await browser.close(); }
   if (failures.length) {
     console.error("\nBrowser checks not homologated:\n" + failures.map(f => " - " + f).join("\n"));
