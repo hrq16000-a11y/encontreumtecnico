@@ -235,3 +235,10 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - A PR #595 adiciona o baseline `20261110050000`, depois do baseline IBGE e antes das migrations de catálogo público. O replay passa a ter **91 arquivos**: 86 migrations remotas e cinco etapas SQL manuais/intermediárias.
 - O P0 agora valida a função, trigger, índice e coluna de slug; nenhum perfil ou slug produtivo foi consultado ou alterado.
 - O OTP recebeu instrumentação local sem expor tokens: a próxima execução registrará apenas timestamps/booleans da janela de envio e da sessão GoTrue para identificar por que o JWT magiclink válido recebe HTTP 403. A regra de segurança não foi relaxada.
+
+
+### Correção dos dois gates funcionais — 29/11/2026
+
+- Diagnóstico OTP do último run: challenge presente, envio dentro da janela, sessão GoTrue existente e criada junto do AMR, token recente. A única condição falsa era `amr_after_sent`: o timestamp AMR em segundos foi arredondado para `20:46:08.000`, enquanto `recovery_sent_at` era `20:46:08.862`. O guard do SQL de proposta agora admite tolerância de 2 segundos antes do envio, mantendo o limite superior de duas horas e a janela de frescor de 15 min/+2 min. É ajuste da proposta/QA local, não aplicado em produção.
+- Diagnóstico P0: a primeira publicação e a releitura em nova sessão passaram; a segunda publicação falhou porque o fixture atualizado ainda enviava categoria antiga `informatica`. Corrigido para `software` e mantidos os serviços `formatacao`/`configuracao-wifi`. A mensagem de falha do teste agora inclui o corpo HTTP para diagnóstico.
+- Ambos aguardam nova execução; nenhum dado ou função produtiva foi alterado.
