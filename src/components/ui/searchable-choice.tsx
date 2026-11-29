@@ -14,11 +14,13 @@ interface SearchableChoiceProps {
   customLabel?: string;
   /** Optional fields keep the confirmed value while browsing; commit changes only explicitly. */
   clearOnEdit?: boolean;
+  /** Optional domain-specific suggestions; the default remains literal ranking. */
+  rankOptions?: (options: readonly ChoiceOption[], query: string) => ChoiceOption[];
 }
 
 // Keep a text query separate from the explicit, canonical selection. Never
 // silently replace a choice with an approximate match or keep a stale ID.
-export function SearchableChoice({ id, value, options, onChange, placeholder = "Digite para pesquisar", className, onCustom, customLabel = "Usar outra opção", clearOnEdit = true }: SearchableChoiceProps) {
+export function SearchableChoice({ id, value, options, onChange, placeholder = "Digite para pesquisar", className, onCustom, customLabel = "Usar outra opção", clearOnEdit = true, rankOptions = rankChoices }: SearchableChoiceProps) {
   const selected = options.find(option => option.value === value);
   const label = selected?.displayLabel ?? selected?.label ?? "";
   const [query, setQuery] = useState(label);
@@ -27,7 +29,7 @@ export function SearchableChoice({ id, value, options, onChange, placeholder = "
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const results = rankChoices(options, editing ? query : "");
+  const results = rankOptions(options, editing ? query : "");
   const custom = Boolean(onCustom && editing && query.trim() && !results.some(option => normalizeChoice(option.label) === normalizeChoice(query)));
   const count = results.length + Number(custom);
   const listId = id + "-choices";
