@@ -50,3 +50,14 @@ O Pilar 1 está homologado tecnicamente 17/17 e publicado em release própria. O
 4. Registrar resultados verificados, não intenções, no GitHub. Executar publicação quando houver alteração funcional necessária e gates aprovados.
 
 **Esta rodada é documental.** Sem mudança de runtime, banco, SEO publicado, integração de dados, cobrança ou Lovable.
+
+
+## 5. Projetos próprios relacionados do ecossistema — 29/11/2026
+
+Estes domínios são iniciativas relacionadas do ecossistema do proprietário, não benchmarks externos. Devem manter identidade, regras comerciais, cadastros, autenticação, bancos e consentimentos próprios. A referência cruzada é institucional; não implica compartilhamento automático de dados ou garantia de serviço.
+
+- **Encontre um Profissional** — https://encontreumprofissional.com.br/ — busca por categorias de serviços gerais e profissionais de diferentes especialidades.
+- **Preciso de um Profissional** — https://precisodeumprofissional.com.br/ — guia editorial de serviços profissionais no Brasil, com conteúdo e referências de preços; os CTAs de busca/cadastro direcionam à plataforma própria.
+- **Preciso de um** — https://precisodeum.com.br/ — plataforma de busca e cadastro de prestadores, com fluxo e condições próprios.
+
+Manter a distinção entre o guia editorial `Preciso de um Profissional` e a plataforma `Preciso de um`. Não consolidar domínios, marcas ou dados por semelhança nominal.
