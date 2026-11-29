@@ -71,6 +71,6 @@
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
 
 
-## Regra comercial obrigatória — atendimento presencial
+## Regra comercial obrigatória — modalidades e endereço do técnico
 
-Por decisão do proprietário em 28/11/2026, o portal oferece exclusivamente atendimento presencial no endereço do cliente. O técnico se desloca até o cliente; não recebe clientes em seu endereço. Não oferecer remoto, bancada, retirada/entrega ou híbrido como modalidades do portal. A cidade base do técnico serve à cobertura operacional, não à visita do público. Esta regra prevalece sobre propostas anteriores de modalidades em contratos e documentação; preservar dados administrativos e não expor endereço privado. Aplicar à triagem, busca, perfis, funis, SEO e comunicações públicas.
+O portal permite atendimento presencial no endereço do cliente, suporte remoto e coleta/entrega de equipamentos para reparo em bancada. Exemplo: notebook que não liga pode exigir coleta, reparo e entrega. Não oferecer como padrão visita do cliente ou entrega direta de equipamento no endereço do técnico. A cidade base do técnico serve à cobertura operacional; preservar endereço cadastral privado. Recomendações de modalidade são orientativas, sujeitas à confirmação de cobertura, disponibilidade e avaliação do profissional. Aplicar à triagem, busca, perfis, funis, SEO e comunicações públicas. Esta regra substitui a interpretação anterior de atendimento exclusivamente presencial.
