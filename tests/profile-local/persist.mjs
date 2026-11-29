@@ -34,7 +34,7 @@ async function http(path, { method = 'GET', body, token } = {}) {
 }
 
 function ok(result, label) {
-  assert(result.ok, `${label} falhou: HTTP ${result.status}`);
+  assert(result.ok, `${label} falhou: HTTP ${result.status}, ${JSON.stringify(result.data).slice(0, 500)}`);
   return result.data;
 }
 function claimSubject(token) {
@@ -89,7 +89,7 @@ const initial = {
   _neighborhood: 'Centro',
   _region: 'Curitiba',
   _bio: 'Formatação e suporte em informática.',
-  _specialties: ['informatica'],
+  _specialties: ['software'],
   _service_slugs: ['formatacao'],
 };
 const result = ok(await http('/rest/v1/rpc/eut_publish_my_technician', {
@@ -114,8 +114,8 @@ const updated = {
   ...initial,
   _display_name: 'Técnico Sintético Atualizado',
   _bio: 'Formatação, redes e manutenção autorizada.',
-  _specialties: ['informatica', 'redes'],
-  _service_slugs: ['formatacao', 'wifi'],
+  _specialties: ['software', 'redes'],
+  _service_slugs: ['formatacao', 'configuracao-wifi'],
 };
 const changed = ok(await http('/rest/v1/rpc/eut_publish_my_technician', {
   method: 'POST', token: token2, body: updated,
