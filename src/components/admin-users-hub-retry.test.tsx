@@ -1,0 +1,405 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { rangeMock, orderMock, profilesMock, rpcMock } = vi.hoisted(() => ({
+  rangeMock: vi.fn(),
+  orderMock: vi.fn(),
+  profilesMock: vi.fn(),
+  rpcMock: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, params }: { children: ReactNode; params?: { secao?: string } }) => (
+    <a href={"/admin/" + (params?.secao ?? "usuarios")}>{children}</a>
+  ),
+}));
+vi.mock("@/components/admin-accounts-manager", () => ({
+  AdminAccountsManager: ({ exactAccountId }: { exactAccountId?: string }) => <div data-testid="account-manager-stub">{exactAccountId}</div>,
+}));
+vi.mock("@/components/admin-technician-manager", () => ({
+  AdminTechnicianManager: ({ selectedTechnicianId }: { selectedTechnicianId?: string }) =>
+    <div data-testid="portal-editor-stub">{selectedTechnicianId}</div>,
+}));
+vi.mock("@/components/legacy-review-queue", () => ({
+  LegacyReviewQueue: ({ exactRecord }: { exactRecord: { kind: string; id: number } }) =>
+    <div data-testid="legacy-editor-stub">{exactRecord.kind}:{exactRecord.id}</div>,
+}));
+vi.mock("@/components/admin-technician-record-editor", () => ({
+  AdminTechnicianRecordEditor: ({ existing, sourceId, available, onSaved, onCancel }: {
+    existing?: { technician_id: string }; sourceId: string; available: boolean;
+    onSaved: (message: string) => void; onCancel: () => void;
+  }) => <div data-testid={existing ? "editor-exato" : "novo-tecnico-stub"}>
+    <span>{existing?.technician_id ?? sourceId}</span>
+    <button disabled={!available} onClick={() => onSaved("Ficha salva e conferida")}>Salvar ficha sintética</button>
+    <button onClick={onCancel}>Cancelar ficha sintética</button>
+  </div>,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    from(table: string) {
+      if (table === "user_roles") {
+        const query = { order: orderMock, range: rangeMock };
+        orderMock.mockReturnValue(query);
+        return { select: () => ({ eq: () => query }) };
+      }
+      if (table === "profiles") {
+        return { select: () => ({ in: profilesMock }) };
+      }
+      throw new Error("Unexpected synthetic Supabase table: " + table);
+    },
+    rpc: rpcMock,
+  },
+}));
+
+import { AdminUsersHub } from "./admin-users-hub";
+
+type Role = { user_id: string; created_at: string };
+type RoleResult = { data: Role[] | null; count: number | null; error: { message: string } | null };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const roles: Role[] = [
+  { user_id: "11111111-1111-4111-8111-111111111111", created_at: "2026-11-01" },
+  { user_id: "22222222-2222-4222-8222-222222222222", created_at: "2026-11-02" },
+];
+
+beforeEach(() => {
+  rangeMock.mockReset();
+  orderMock.mockReset();
+  profilesMock.mockReset();
+  rpcMock.mockReset();
+  window.history.replaceState(null, "", "/admin/usuarios");
+});
+afterEach(cleanup);
+
+describe("Painel 360° — recuperação funcional de Administradores", () => {
+  it("tenta novamente sem trocar de aba, bloqueia durante loading e mantém a consulta unificada", async () => {
+    const pendingRetry = deferred<RoleResult>();
+    rangeMock
+      .mockResolvedValueOnce({ data: null, count: null, error: { message: "falha sintética" } })
+      .mockReturnValueOnce(pendingRetry.promise);
+    profilesMock.mockResolvedValue({
+      data: [
+        { id: roles[0]!.user_id, full_name: "Administradora Sintética A", phone: "SENTINELA_PRIVADA" },
+        { id: roles[1]!.user_id, full_name: "Administrador Sintético B", phone: "SENTINELA_PRIVADA" },
+      ],
+      error: null,
+    });
+    rpcMock.mockResolvedValue({
+      data: { total: 0, items: [], has_more: false, next_cursor: null },
+      error: null,
+    });
+
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Admins" }));
+
+    const retry = await screen.findByRole("button", { name: "Tentar novamente" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível consultar");
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(rangeMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Atualizar lista" })).toBeDisabled();
+    expect(screen.getByRole("tab", { name: "Admins" })).toHaveAttribute("aria-selected", "true");
+
+    await act(async () => {
+      pendingRetry.resolve({ data: roles, count: 2, error: null });
+    });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Consultar conta" })).toHaveLength(2));
+    expect(screen.getByText("Administradora Sintética A")).toBeInTheDocument();
+    expect(screen.getByText("Administrador Sintético B")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Atualizar lista" })).toBeEnabled();
+    expect(screen.queryByText("SENTINELA_PRIVADA")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Clientes" }));
+    await waitFor(() => expect(rpcMock).toHaveBeenCalledWith(
+      "eut_admin_users_unified_360",
+      expect.objectContaining({ _role: "cliente", _limit: 30 }),
+    ));
+    expect(screen.getByRole("tab", { name: "Clientes" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("Painel 360° — edição direta de registros administrativos", () => {
+  const a = "33333333-3333-4333-8333-333333333333";
+  const b = "44444444-4444-4444-8444-444444444444";
+  const c = "55555555-5555-4555-8555-555555555555";
+  const sameName = "Técnico Sintético Homônimo";
+  const row = (id: string, extra = {}) => ({
+    user_key: "registry:" + id, record_key: "registry:" + id,
+    auth_user_id: null, name: sameName, roles: ["tecnico"], status: "ATIVO",
+    linked_imports: [], ...extra,
+  });
+  const result = (items: unknown[]) => ({
+    data: { total: items.length, items, has_more: false, next_cursor: null }, error: null,
+  });
+  const exactRow = (id: string) => ({
+    technician_id: id, display_name: sameName, origin: "manual",
+    source_id: "sintetico:" + id, updated_at: "2026-11-28T01:00:00Z", total_count: 2,
+  });
+
+  it("abre a ficha manual sem Auth nem vínculo importado, confirma UUID e atualiza a mesma consulta após salvar", async () => {
+    const items = [
+      row(a), row(b, { linked_imports: [{ record_key: "imported:" + c }] }),
+      row(c, { record_key: "imported:" + c, user_key: "imported:" + c }),
+    ];
+    rpcMock.mockImplementation((name: string) => {
+      if (name === "eut_admin_users_unified_360") return Promise.resolve(result(items));
+      if (name === "eut_admin_technician_registry_list") return Promise.resolve({
+        data: [exactRow(b), exactRow(a)], error: null,
+      });
+      throw new Error("RPC inesperada: " + name);
+    });
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    const buttons = await screen.findAllByRole("button", { name: "Editar ficha" });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    const editor = await screen.findByTestId("editor-exato");
+    expect(editor).toHaveTextContent(a);
+    expect(editor).not.toHaveTextContent(b);
+    fireEvent.click(within(editor).getByRole("button", { name: "Salvar ficha sintética" }));
+    expect(await screen.findByText("Ficha salva e conferida")).toBeInTheDocument();
+    await waitFor(() => expect(rpcMock.mock.calls.filter(([name]) =>
+      name === "eut_admin_users_unified_360")).toHaveLength(2));
+    expect(screen.queryByTestId("editor-exato")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Todos" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("não oferece edição direta de importado órfão, identidade divergente, cliente ou chave inválida", async () => {
+    rpcMock.mockResolvedValue(result([
+      row(a, { record_key: "imported:" + a, user_key: "imported:" + a }),
+      row(b, { user_key: "account:" + b }),
+      row(c, { roles: ["cliente"] }),
+      row("invalido"),
+    ]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    expect(await screen.findByText(/4 usuário\(s\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar ficha" })).not.toBeInTheDocument();
+    expect(screen.getByText(/consulta é somente leitura/)).toBeInTheDocument();
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancela a edição ao mudar o filtro e não reabre automaticamente a ficha", async () => {
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_users_unified_360"
+      ? result([row(a)]) : { data: [exactRow(a)], error: null }));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Editar ficha" }));
+    await screen.findByTestId("editor-exato");
+    fireEvent.change(screen.getByRole("combobox", { name: "Situação" }), { target: { value: "ativo" } });
+    expect(await screen.findByRole("button", { name: "Editar ficha" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("editor-exato")).not.toBeInTheDocument();
+  });
+});
+
+describe("Painel 360° — gestão de identidade selecionada", () => {
+  const accountId = "66666666-6666-4666-8666-666666666666";
+  const portalId = "77777777-7777-4777-8777-777777777777";
+  const customer = { user_key: "account:" + accountId, record_key: "account:" + accountId,
+    auth_user_id: accountId, name: "Cliente sintético", roles: ["cliente"], status: "ATIVO" };
+  const portal = { ...customer, record_key: "portal:" + portalId, name: "Técnico sintético", roles: ["tecnico"] };
+  const legacy = { user_key: "wp:employer:321", record_key: "wp:employer:321", auth_user_id: null,
+    name: "Contratante sintético", roles: ["cliente"], status: "ATIVO" };
+  const page = (items: unknown[]) => ({ data: { total: items.length, items, next_cursor: null, has_more: false }, error: null });
+
+  it("abre conta por UUID sem trocar a aba nem perder busca e situação; relê ao fechar", async () => {
+    rpcMock.mockResolvedValue(page([customer]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Clientes" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: "Cliente" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Situação" }), { target: { value: "ativo" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar conta" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("account-manager-stub")).toHaveTextContent(accountId);
+    expect(window.location.search).toBe("?perfil=clientes");
+    const before = rpcMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Voltar ao diretório de usuários" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("tab", { name: "Clientes" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("textbox", { name: /Buscar usuário/ })).toHaveValue("Cliente");
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveValue("ativo");
+    await waitFor(() => expect(rpcMock.mock.calls.length).toBeGreaterThan(before));
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360",
+      expect.objectContaining({ _role: "cliente", _search: "Cliente", _state: "ativo" }));
+  });
+
+  it("abre perfil operacional e contratante WordPress com IDs distintos, sem encaminhar pelo nome", async () => {
+    rpcMock.mockResolvedValue(page([portal, legacy]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar ficha técnica" }));
+    expect(await screen.findByTestId("portal-editor-stub")).toHaveTextContent(portalId);
+    fireEvent.click(await screen.findByRole("button", { name: "Voltar ao diretório de usuários" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Gerenciar ficha histórica" }));
+    expect(await screen.findByTestId("legacy-editor-stub")).toHaveTextContent("employer:321");
+    expect(window.location.pathname).toBe("/admin/usuarios");
+  });
+
+  it("não libera gestão com identificador de conta divergente ou perfil histórico inválido", async () => {
+    rpcMock.mockResolvedValue(page([{...customer, user_key: "account:" + portalId},
+      {...legacy, user_key: "wp:employer:invalid", record_key: "wp:employer:invalid"}]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByText("Cliente sintético");
+    expect(screen.queryByRole("button", { name: "Gerenciar conta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gerenciar ficha histórica" })).toBeNull();
+  });
+});
+
+describe("Painel 360° — cadastro direto e convite de cliente", () => {
+  const emptyPage = { data: { total: 0, items: [], has_more: false, next_cursor: null }, error: null };
+  it("abre o editor manual apenas após consulta autorizada, conserva chave e atualiza a aba após salvar", async () => {
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_technician_registry_list"
+      ? { data: [], error: null } : emptyPage));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Técnicos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar técnico" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo técnico" });
+    const editor = await within(dialog).findByTestId("novo-tecnico-stub");
+    const key = editor.querySelector("span")?.textContent;
+    expect(key).toMatch(/^manual:[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/i);
+    expect(rpcMock).toHaveBeenCalledWith("eut_admin_technician_registry_list", { _search: "", _limit: 1, _offset: 0 });
+    const before = rpcMock.mock.calls.filter(([name]) => name === "eut_admin_users_unified_360").length;
+    fireEvent.click(within(editor).getByRole("button", { name: "Salvar ficha sintética" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("Ficha salva e conferida")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Técnicos" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(rpcMock.mock.calls.filter(([name]) => name === "eut_admin_users_unified_360").length).toBeGreaterThan(before));
+    expect(rpcMock).not.toHaveBeenCalledWith("eut_admin_technician_record_save", expect.anything());
+  });
+  it("falha fechada quando a consulta de cadastro não é autorizada e permite tentar leitura novamente", async () => {
+    let calls = 0;
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_technician_registry_list"
+      ? ++calls === 1 ? { data: null, error: { code: "42501" } } : { data: [], error: null } : emptyPage));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar técnico" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo técnico" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nenhuma gravação foi liberada");
+    expect(within(dialog).queryByTestId("novo-tecnico-stub")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tentar novamente" }));
+    expect(await within(dialog).findByTestId("novo-tecnico-stub")).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+  it("oferece apenas convite na aba de clientes e não oferece cadastro de administradores", async () => {
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_member_invites_snapshot"
+      ? { data: { invites: [] }, error: null } : emptyPage));
+    rangeMock.mockResolvedValue({ data: [], count: 0, error: null });
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Clientes" }));
+    expect(screen.queryByRole("button", { name: "Adicionar técnico" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Convidar cliente" }));
+    const dialog = await screen.findByRole("dialog", { name: "Convidar cliente" });
+    expect(await within(dialog).findByRole("combobox", { name: "Tipo de conta" })).toHaveValue("cliente");
+    expect(within(dialog).getByRole("combobox", { name: "Tipo de conta" })).toBeDisabled();
+    expect(within(dialog).getByText(/só é criada e vinculada após confirmação/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Voltar ao diretório de usuários" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("tab", { name: "Admins" }));
+    expect(screen.queryByRole("button", { name: "Convidar cliente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar técnico" })).not.toBeInTheDocument();
+    expect(rpcMock.mock.calls.some(([name]) => name === "eut_admin_member_invite_action")).toBe(false);
+  });
+});
+
+describe("Painel 360° — pesquisa, ordenação e paginação reais", () => {
+  const rows = Array.from({ length: 20 }, (_, index) => ({
+    user_key: "registry:" + index, record_key: "registry:" + index,
+    auth_user_id: null, name: "Pessoa " + String(index).padStart(2, "0"),
+    roles: ["tecnico"], status: "ATIVO", city: "Curitiba", uf: "PR",
+  }));
+  const cursor = { after_name: "pessoa 19", after_key: "registry:19" };
+  const last = { ...rows[0], user_key: "registry:20", record_key: "registry:20", name: "Pessoa final", city: null, region: "Região Metropolitana" };
+  const result = (items: unknown[], total = items.length, next: typeof cursor | null = null) => ({
+    data: { items, total, has_more: Boolean(next), next_cursor: next }, error: null,
+  });
+  it("consulta por cursor no servidor, mantém filtros e tamanho e volta à primeira página", async () => {
+    rpcMock.mockImplementation((_name: string, args: { _limit: number; _after_key: string | null }) =>
+      Promise.resolve(args._limit === 20 && !args._after_key ? result(rows, 21, cursor)
+        : args._after_key ? result([last], 21) : result(rows)));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByText(/20 usuário\(s\)/);
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: " Curitiba " } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Situação" }), { target: { value: "ativo" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "20" } });
+    expect(await screen.findByText(/21 usuário\(s\) · página 1 de 2 · 20 exibido/)).toBeInTheDocument();
+    expect(screen.getByText("Ordenação: nome A–Z (lista completa)")).toBeInTheDocument();
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", {
+      _search: "Curitiba", _state: "ativo", _role: "todos", _limit: 20, _after_name: null, _after_key: null,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    expect(await screen.findByText("Pessoa final")).toBeInTheDocument();
+    expect(screen.getByText("Região de referência: Região Metropolitana")).toBeInTheDocument();
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({
+      _search: "Curitiba", _state: "ativo", _limit: 20, _after_name: cursor.after_name, _after_key: cursor.after_key,
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
+    await screen.findByText("Pessoa 00");
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({ _after_key: null }));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await screen.findByText("Pessoa final");
+    fireEvent.click(screen.getByRole("button", { name: "Primeira" }));
+    await screen.findByText("Pessoa 00");
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await waitFor(() => expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", {
+      _search: "", _state: "todos", _role: "todos", _limit: 20, _after_name: null, _after_key: null,
+    }));
+    expect(screen.getByRole("textbox", { name: /Buscar usuário/ })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Por página" })).toHaveValue("20");
+  });
+  it("descarta resposta antiga e não mostra ações ou registros de outra pesquisa", async () => {
+    const delayed = deferred<ReturnType<typeof result>>();
+    rpcMock.mockImplementationOnce(() => delayed.promise).mockResolvedValue(result([last]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: "final" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await screen.findByText("Pessoa final");
+    await act(async () => { delayed.resolve(result(rows)); });
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    expect(screen.getByText("Pessoa final")).toBeInTheDocument();
+  });
+  it("rejeita cursor inconsistente e permite reconsulta autorizada sem ações obsoletas", async () => {
+    rpcMock.mockResolvedValueOnce({ data: { total: 31, items: rows, has_more: true, next_cursor: null }, error: null })
+      .mockResolvedValueOnce(result([last]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByText("Pessoa final")).toBeInTheDocument();
+  });
+  it("após resultado vazio em cursor avançado retorna à primeira página sem perder filtros", async () => {
+    rpcMock.mockImplementation((_name: string, args: { _limit: number; _after_key: string | null }) =>
+      Promise.resolve(args._after_key ? result([], 20) : args._limit === 20 ? result(rows, 21, cursor) : result(rows)));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "20" } });
+    await screen.findByText(/21 usuário\(s\) · página 1/);
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(rpcMock.mock.calls.some(([, args]) => args._after_key === cursor.after_key)).toBe(true));
+    await screen.findByText("Pessoa 00");
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({ _after_key: null, _limit: 20 }));
+    expect(screen.getByRole("button", { name: "Primeira" })).toBeDisabled();
+  });
+  it("ordena administradores pela criação no servidor com desempate por ID e ajusta o limite", async () => {
+    rpcMock.mockResolvedValue(result([]));
+    rangeMock.mockResolvedValue({ data: roles, count: 105, error: null });
+    profilesMock.mockResolvedValue({ data: [], error: null });
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Admins" }));
+    await screen.findByText(/105 administrador\(es\) · página 1/);
+    expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(orderMock).toHaveBeenCalledWith("user_id", { ascending: true });
+    fireEvent.change(screen.getByRole("combobox", { name: "Ordenação" }), { target: { value: "antigos" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "50" } });
+    await screen.findByText(/105 administrador\(es\) · página 1 de 3/);
+    expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: true });
+    expect(rangeMock).toHaveBeenLastCalledWith(0, 49);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+    await screen.findByText(/105 administrador\(es\) · página 2 de 3/);
+    expect(rangeMock).toHaveBeenLastCalledWith(50, 99);
+  });
+});
