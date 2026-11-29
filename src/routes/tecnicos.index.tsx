@@ -265,7 +265,7 @@ function TechniciansPage() {
           <div className="mt-3">
             <label htmlFor="filtro-modalidade" className="text-xs font-semibold text-muted-foreground">Modalidade de atendimento (opcional)</label>
             <select id="filtro-modalidade" value={search.modalidade}
-              onChange={event => { const value = event.target.value; if (value !== search.modalidade) { void update({ modalidade: value }); if (isServiceModality(value)) trackDiscoveryEvent("service_modality_selected", { modality: value }); } }}
+              onChange={event => { const value = event.target.value; if ((value === "" || isServiceModality(value)) && value !== search.modalidade) { void update({ modalidade: value }); if (isServiceModality(value)) trackDiscoveryEvent("service_modality_selected", { modality: value }); } }}
               className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               <option value="">Todas as modalidades</option>
               {SERVICE_MODALITIES.map(({code,label}) => <option key={code} value={code}>{code === "bench" ? "Reparo em bancada (logística a combinar)" : label}</option>)}
