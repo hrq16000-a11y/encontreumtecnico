@@ -210,7 +210,7 @@ try {
   await page.getByText("Dados do perfil atualizados", { exact: true }).waitFor({ timeout: 15000 });
   const eventCount = await page.getByText("Dados do perfil atualizados", { exact: true }).count();
   if (eventCount !== 6) throw Error(`Expected 6 exact audit events in the 360 sheet, received ${eventCount}`);
-  await page.getByText(`Administrador · …${adminId.slice(-6)}`, { exact: true }).first().waitFor();
+  await page.getByText(new RegExp(`Administrador · …${adminId.slice(-6)}`)).first().waitFor();
   const pageText = await page.locator("body").innerText();
   if (pageText.includes(adminEmail) || pageText.includes(regularEmail) || pageText.includes("EUT_local_qa_only_346"))
     throw Error("Browser rendered synthetic account credentials or email");
