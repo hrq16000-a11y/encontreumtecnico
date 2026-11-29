@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   candidates: [] as Array<Record<string, unknown>>,
   blockedIds: new Set<string>(),
+  adminProfiles: [] as Array<Record<string, unknown>>,
+  municipalities: [{ id: 4106902, name: "Curitiba", uf: "PR" }],
   baseReads: 0,
   coverageReads: 0,
   municipalityReads: 0,
@@ -24,11 +26,11 @@ vi.mock("@supabase/supabase-js", () => ({
       const query = {
         select: () => query,
         eq: (field: string, value: string) => {
-          if (field === "state_uf") requestedUf = value;
+          if (field === "state_uf" || field === "uf") requestedUf = value;
           return query;
         },
         ilike: (field: string, value: string) => {
-          if (field === "city") requestedCity = value.replace(/%/g, "").toLowerCase();
+          if (field === "city" || field === "name") requestedCity = value.replace(/%/g, "").toLowerCase();
           return query;
         },
         overlaps: (_field: string, ids: number[]) => {
@@ -39,11 +41,12 @@ vi.mock("@supabase/supabase-js", () => ({
         order: () => query,
         limit: async () => {
           if (table === "eut_ibge_municipalities") state.municipalityReads++;
-          return { data: table === "eut_ibge_municipalities" ? [{ id: 4106902 }] : [], error: null };
+          return { data: table === "eut_ibge_municipalities"
+            ? state.municipalities.filter(m => (!requestedUf || m.uf === requestedUf) &&
+              (!requestedCity || m.name.toLowerCase().includes(requestedCity))) : [], error: null };
         },
         in: async (_field: string, ids: number[]) => ({
-          data: table === "eut_ibge_municipalities" && ids.includes(4106902)
-            ? [{ id: 4106902, name: "Curitiba", uf: "PR" }] : [],
+          data: table === "eut_ibge_municipalities" ? state.municipalities.filter(m => ids.includes(m.id)) : [],
           error: null,
         }),
         range: async (from: number, to: number) => {
@@ -61,11 +64,12 @@ vi.mock("@supabase/supabase-js", () => ({
       };
       return query;
     },
-    rpc: async (name: string, args?: { _ids?: string[] }) => ({
+    rpc: async (name: string, args?: { _ids?: string[]; _offset?: number; _limit?: number }) => ({
       data: name === "eut_public_eligible_technician_ids"
         ? (args?._ids ?? []).filter(id => !state.blockedIds.has(id))
           .map(technician_id => ({ technician_id }))
-        : [],
+        : name === "eut_public_admin_technicians"
+          ? state.adminProfiles.slice(args?._offset ?? 0, (args?._offset ?? 0) + (args?._limit ?? 200)) : [],
       error: null,
     }),
   }),
@@ -80,6 +84,11 @@ const make = (n: number, city: string, uf: string, covered: number[] = []) => ({
   service_radius_km: null, coverage_city_ids: covered, specialties: [], service_slugs: [],
 });
 
+const admin = (n: number, city: string, uf: string, covered: number[] = [], statewide = false) => {
+  const row = make(n, city, uf, covered);
+  return { ...row, public_slug: `tecnico-${row.id.replace(/-/g, "")}`, covers_entire_state: statewide };
+};
+
 const search = (page = 1) => ({ data: {
   especialidade: "Todas", cidade: "Curitiba", uf: "PR", regiao: "",
   servico: "", bairro: "", prioridade: "", pagina: page,
@@ -92,6 +101,8 @@ beforeEach(() => {
     make(3, "Florianópolis", "SC"),
   ];
   state.blockedIds.clear();
+  state.adminProfiles = [];
+  state.municipalities = [{ id: 4106902, name: "Curitiba", uf: "PR" }];
   state.baseReads = 0;
   state.coverageReads = 0;
   state.municipalityReads = 0;
@@ -105,6 +116,35 @@ describe("busca municipal por cidade-base e cobertura declarada", () => {
     expect(state.coverageReads).toBeGreaterThan(0);
     expect(state.municipalityReads).toBe(1);
     expect(result.every(row => !("phone" in row) && !("email" in row))).toBe(true);
+  });
+
+  it("valida a UF e o município em conjunto nas duas fontes e conserva cobertura estadual real", async () => {
+    // Simulate the public RPC's separate UF/city predicates returning a false
+    // positive (base homonym in another UF, coverage in PR but another city).
+    state.municipalities.push({ id: 4113700, name: "Londrina", uf: "PR" },
+      { id: 4200010, name: "Curitiba", uf: "SC" }, { id: 4100001, name: "Curitiba Nova", uf: "PR" });
+    state.candidates.push(make(7, "Curitiba Nova", "PR", [4100001]));
+    state.adminProfiles = [
+      admin(4, "Curitiba", "SC", [4113700]),
+      admin(5, "Campinas", "SP", [4106902]),
+      admin(6, "Londrina", "PR", [], true),
+      admin(8, "Curitiba Nova", "PR", [4100001]),
+      admin(9, "Curitiba", "PR", [4106902]),
+      admin(10, "Curitiba", "PR", [4106902]),
+    ];
+    state.candidates.push(make(10, "Curitiba", "PR", [4106902]));
+    const result = await listApprovedTechnicians(search());
+    expect(new Set(result.map(row => row.id))).toEqual(new Set([1, 2, 5, 6, 9, 10].map(n => make(n, "", "").id)));
+    expect(result).toHaveLength(6);
+    expect(result.find(row => row.id === make(10, "", "").id)?.public_slug).toBe("profissional-10");
+  });
+
+  it("não inventa cobertura estadual para cidade que não consta no IBGE", async () => {
+    state.municipalities = [];
+    state.candidates = [];
+    state.adminProfiles = [admin(11, "Londrina", "PR", [], true)];
+    const result = await listApprovedTechnicians({ data: { ...search().data, cidade: "Cidade inexistente" } });
+    expect(result).toEqual([]);
   });
 
   it("aplica elegibilidade e pagina depois de consolidar as duas consultas", async () => {

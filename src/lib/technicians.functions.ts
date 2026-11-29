@@ -228,7 +228,6 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // "Priorizar minha região" is not a strict geography filter. It ranks
     // among approved matching professionals so other regions remain options.
     const regionalPriority = data.prioridade === "regiao" && Boolean(data.uf || data.cidade.trim());
-    const offset = (data.pagina - 1) * 100;
     const category = data.especialidade && data.especialidade !== "Todas"
       ? (LEGACY_CATEGORY_ALIASES[data.especialidade] ?? data.especialidade) : undefined;
     if (data.especialidade && data.especialidade !== "Todas") {
@@ -275,17 +274,31 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // Advanced neighborhood/region filters retain their existing semantics.
     const cityCoverageSearch = !regionalPriority && Boolean(city) && !bairro && !region;
     const coverageCityIds: number[] = [];
+    const verifiedCityStates = new Set<string>();
+    const normalizeCity = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+    const normalizedCity = normalizeCity(city);
     if (cityCoverageSearch) {
       let municipalities = publicClient().from("eut_ibge_municipalities")
-        .select("id").ilike("name", `%${city}%`);
+        .select("id,name,uf").ilike("name", `%${city}%`);
       if (uf) municipalities = municipalities.eq("uf", uf);
       const { data: locations, error: municipalityError } = await municipalities.limit(100);
       if (municipalityError) throw new Error("Não foi possível consultar os municípios atendidos.");
-      for (const location of locations ?? []) {
+      const exact = (locations ?? []).filter(location => normalizeCity(location.name) === normalizedCity);
+      for (const location of exact) verifiedCityStates.add(location.uf);
+      // An exact catalogue selection must not also match similarly named cities.
+      // Keep partial-text discovery only when no exact IBGE match exists.
+      for (const location of exact.length ? exact : (locations ?? [])) {
         if (Number.isInteger(location.id)) coverageCityIds.push(location.id);
       }
     }
-    const globalRanking = rankingArea !== null || cityCoverageSearch;
+    const matchesCityCoverage = (row: Pick<PublicTechnician, "city" | "state_uf" | "coverage_city_ids" | "covers_entire_state">) => {
+      const state = row.state_uf ?? "";
+      const baseMatches = verifiedCityStates.size
+        ? verifiedCityStates.has(state) && normalizeCity(row.city) === normalizedCity
+        : (!uf || state === uf) && normalizeCity(row.city).includes(normalizedCity);
+      return baseMatches || (row.coverage_city_ids ?? []).some(id => coverageCityIds.includes(id)) ||
+        (row.covers_entire_state === true && verifiedCityStates.has(state));
+    };
     const loadApprovedPage = async (pageOffset: number, limit: number) => {
       let q = publicClient().from("technicians").select(COLUMNS)
         .eq("status", "aprovado")
@@ -319,43 +332,46 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
       if (error) throw new Error("Não foi possível consultar a cobertura municipal.");
       return rows ?? [];
     };
-    // With a regional hint or explicit city search, a pre-paginated slice
-    // can hide matching technicians. Combine eligible sources before paging.
+    // Both sources must be consolidated, moderated and ranked BEFORE the
+    // display page is selected, even without a regional hint. A national
+    // pre-paginated slice can hide a priority profile or yield a false empty page.
     const adminFilters = {
       ...(category ? { category } : {}),
       ...(data.servico ? { service: data.servico } : {}),
-      ...(!regionalPriority && uf ? { uf } : {}),
+      ...(!regionalPriority && (uf || (cityCoverageSearch && verifiedCityStates.size === 1))
+        ? { uf: uf || [...verifiedCityStates][0] } : {}),
       ...(!regionalPriority && city ? { city } : {}),
       ...(!regionalPriority && region ? { region } : {}),
       ...(!regionalPriority && bairro ? { neighborhood: bairro } : {}),
     };
     const [rows, adminPublished, coveredRows] = await Promise.all([
-      globalRanking
-        ? collectPublicDirectoryPages(loadApprovedPage, PUBLIC_BATCH, DIRECTORY_CEILING)
-        : loadApprovedPage(offset, 100),
-      globalRanking
-        ? collectPublicDirectoryPages(
-          (pageOffset, limit) => listAdminPublished({ ...adminFilters, offset: pageOffset, limit, hydrateCoverage: false }),
-          ADMIN_BATCH, DIRECTORY_CEILING,
-        )
-        : listAdminPublished({ ...adminFilters, offset, limit: 100, hydrateCoverage: false }),
+      collectPublicDirectoryPages(loadApprovedPage, PUBLIC_BATCH, DIRECTORY_CEILING),
+      collectPublicDirectoryPages(
+        (pageOffset, limit) => listAdminPublished({ ...adminFilters, offset: pageOffset, limit, hydrateCoverage: false }),
+        ADMIN_BATCH, DIRECTORY_CEILING,
+      ),
       cityCoverageSearch && coverageCityIds.length
         ? collectPublicDirectoryPages(loadCoveragePage, PUBLIC_BATCH, DIRECTORY_CEILING)
         : Promise.resolve([]),
     ]);
-    const eligible = await readPublicEligibleRows(publicClient() as unknown as PublicEligibilityRpc, [...rows, ...coveredRows]);
+    const candidates = [...new Map([...rows, ...coveredRows].map(row => [row.id, row] as const)).values()];
+    const eligible = await readPublicEligibleRows(publicClient() as unknown as PublicEligibilityRpc,
+      cityCoverageSearch ? candidates.filter(matchesCityCoverage) : candidates);
     const published = await withReferralHighlights(await withPioneerBadges(await withOnlineStatus(eligible.map(sanitizePublicTechnician))));
-    const unified = await withCoverageCities([...published, ...adminPublished]);
-    if (cityCoverageSearch) {
-      // A base-city match can also declare that same city as coverage.
-      // Never return or rank the same public UUID twice.
-      const distinct = [...new Map(unified.map(row => [row.id, row] as const)).values()];
-      return publicDirectoryPage(rankTechniciansByDeclaredArea(
-        distinct, { uf, cidade: city, bairro: "" },
-      ), data.pagina);
-    }
-    if (rankingArea) return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
-    return unified.sort((a,b) => Number(b.online_now)-Number(a.online_now) || Number(Boolean(b.referral_highlight))-Number(Boolean(a.referral_highlight)) || Number(Boolean(b.pioneer_bronze))-Number(Boolean(a.pioneer_bronze)));
+    // The administrative RPC applies separate UF/city predicates. Recheck the
+    // actual IBGE pair and declared coverage to exclude cross-state homonyms.
+    const administrative = cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished;
+    const seen = new Set<string>();
+    const unified = await withCoverageCities([...published, ...administrative].filter(row => {
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    }));
+    if (cityCoverageSearch) rankingArea = { uf, cidade: city, bairro: "" };
+    // Empty area keeps the existing national presence/referral/pioneer priorities
+    // without inventing geographic relevance. Every mode now uses one page size.
+    rankingArea ??= { uf: "", cidade: "", bairro: "" };
+    return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
   });
 
 export const getApprovedTechnician = createServerFn({ method: "GET" })
