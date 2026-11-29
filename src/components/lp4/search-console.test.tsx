@@ -2,6 +2,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes } from "react";
 import { saveUiTextDraft, readUiTextDraft } from "@/lib/unsent-ui-draft";
+import { useActiveCategories } from "@/hooks/use-active-categories";
+import { useActiveServices } from "@/hooks/use-active-services";
+import type { Lp4Intent } from "./discovery";
 import { Lp4SearchConsole } from "./search-console";
 
 const fixture = vi.hoisted(() => ({ navigate: vi.fn(), help: vi.fn(), retry: vi.fn(), cityError: false, catalogError: false }));
@@ -10,7 +13,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({to, search: _search, ...props}: AnchorHTMLAttributes<HTMLAnchorElement> & {to: string; search?: unknown}) => <a href={to} {...props} />,
 }));
 vi.mock("@/hooks/use-active-categories", () => ({ useActiveCategories: () => ({
-  categories: fixture.catalogError ? [] : [{slug:"computadores", label:"Computadores e notebooks", description:"informática"}], loading:false, error: fixture.catalogError,
+  categories: fixture.catalogError ? [] : [{slug:"computadores", label:"Computadores e notebooks", description:"informática"},{slug:"redes",label:"Redes e conectividade",description:"conexão"}], loading:false, error: fixture.catalogError,
 }) }));
 vi.mock("@/hooks/use-active-services", () => ({ useActiveServices: () => ({
   services: [{slug:"reparo-notebook", category_slug:"computadores", label:"Reparo de notebook"}], loading:false, error:false,
@@ -26,6 +29,9 @@ vi.mock("@/hooks/use-municipalities", () => ({ useMunicipalities: (uf: string) =
 vi.mock("@/lib/free-search-help", () => ({ openFreeHelp: fixture.help }));
 
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); fixture.cityError = false; fixture.catalogError = false; });
+function Console({intent}: {intent?: Lp4Intent | null} = {}) {
+  return <Lp4SearchConsole catalog={useActiveCategories()} serviceCatalog={useActiveServices()} intent={intent ?? null} />;
+}
 function select(label: string, text: string) {
   const input = screen.getByRole("combobox", {name:label});
   fireEvent.change(input, {target:{value:text}});
@@ -38,7 +44,7 @@ function submit() { fireEvent.click(screen.getByRole("button",{name:"Encontrar a
 
 describe("LP4 real discovery console", () => {
   it("confirms active service and IBGE municipality by keyboard and passes only canonical filters", () => {
-    render(<Lp4SearchConsole />);
+    render(<Console />);
     select("Serviço ou especialidade", "reparo de notebook");
     local();
     expect(screen.getByText("São José dos Pinhais/PR",{exact:true})).toBeInTheDocument();
@@ -48,7 +54,7 @@ describe("LP4 real discovery console", () => {
     }});
   });
   it("never substitutes arbitrary text or starts a nationwide search implicitly", () => {
-    render(<Lp4SearchConsole />);
+    render(<Console />);
     local();
     fireEvent.change(screen.getByRole("combobox",{name:"Serviço ou especialidade"}), {target:{value:"notebook desconhecido"}});
     submit();
@@ -61,7 +67,7 @@ describe("LP4 real discovery console", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Confirme o estado");
   });
   it("invalidates the old municipality when UF changes", () => {
-    render(<Lp4SearchConsole />);
+    render(<Console />);
     select("Serviço ou especialidade","Todas as especialidades"); local();
     select("Estado (UF)","Sao Paulo");
     submit();
@@ -71,7 +77,7 @@ describe("LP4 real discovery console", () => {
   });
   it("has a deliberate national fallback and retry after catalogue failure", () => {
     fixture.cityError = true; fixture.catalogError = true;
-    render(<Lp4SearchConsole />); select("Estado (UF)","PR");
+    render(<Console />); select("Estado (UF)","PR");
     expect(screen.getByText(/Parte do catálogo está indisponível/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:"Tentar novamente"}));
     expect(fixture.retry).toHaveBeenCalledOnce();
@@ -79,7 +85,7 @@ describe("LP4 real discovery console", () => {
     submit(); expect(fixture.navigate).not.toHaveBeenCalled();
   });
   it("passes symptom and confirmed locality to the existing contextual modal, without navigating or storing text in search draft", () => {
-    render(<Lp4SearchConsole />);
+    render(<Console />);
     local();
     const quick = screen.getByRole("tab",{name:"Busca rápida"});
     quick.focus(); fireEvent.keyDown(quick,{key:"ArrowRight"});
@@ -97,12 +103,58 @@ describe("LP4 real discovery console", () => {
   it("restores only its own canonical search and revalidates it against the active catalogue", () => {
     saveUiTextDraft("home",{specialty:"home-other",uf:"SP"});
     saveUiTextDraft("lp4-search",{specialty:"service:reparo-notebook",uf:"PR",municipality:"4125506"});
-    const {unmount} = render(<Lp4SearchConsole />);
+    const {unmount} = render(<Console />);
     expect(screen.getByRole("combobox",{name:"Serviço ou especialidade"})).toHaveValue("Reparo de notebook");
     expect(screen.getByRole("combobox",{name:"Município"})).toHaveValue("São José dos Pinhais");
     unmount();
-    fixture.catalogError = true; render(<Lp4SearchConsole />); submit();
+    fixture.catalogError = true; render(<Console />); submit();
     expect(fixture.navigate).not.toHaveBeenCalled();
     expect(readUiTextDraft("home")).toEqual({specialty:"home-other",uf:"SP"});
   });
+  it("applies explicit specialty and modality cards, preserving the municipality and canonical filter", () => {
+    const {rerender} = render(<Console />);
+    local();
+    fireEvent.change(screen.getByRole("combobox",{name:"Serviço ou especialidade"}),{target:{value:"rascunho"}});
+    rerender(<Console intent={{kind:"category",category:"computadores"}} />);
+    expect(screen.getByRole("combobox",{name:"Serviço ou especialidade"})).toHaveValue("Computadores e notebooks");
+    expect(screen.getByRole("tab",{name:"Busca rápida"})).toHaveFocus();
+    rerender(<Console intent={{kind:"modality",modality:"pickup_delivery"}} />);
+    expect(screen.getByLabelText("Modalidade de atendimento (opcional)")).toHaveValue("pickup_delivery");
+    expect(screen.getByRole("combobox",{name:"Município"})).toHaveValue("São José dos Pinhais");
+    submit();
+    expect(fixture.navigate).toHaveBeenLastCalledWith({to:"/tecnicos",search:expect.objectContaining({especialidade:"computadores",cidade:"São José dos Pinhais",uf:"PR",modalidade:"pickup_delivery"})});
+    fireEvent.change(screen.getByLabelText("Modalidade de atendimento (opcional)"),{target:{value:""}});
+    submit();
+    expect(fixture.navigate.mock.lastCall?.[0].search).not.toHaveProperty("modalidade");
+  });
+  it("prefills only editorial examples, replaces unedited examples and protects user-authored descriptions", () => {
+    const {rerender} = render(<Console />); local();
+    rerender(<Console intent={{kind:"symptom",category:"computadores",problem:"Meu notebook não liga."}} />);
+    const problem = screen.getByRole("textbox",{name:"O que está acontecendo?"});
+    expect(problem).toHaveValue("Meu notebook não liga.");
+    expect(screen.getByRole("tab",{name:"Descrever sintoma"})).toHaveFocus();
+    expect(fixture.help).not.toHaveBeenCalled();
+    rerender(<Console intent={{kind:"symptom",category:"redes",problem:"Meu Wi-Fi caiu."}} />);
+    expect(problem).toHaveValue("Meu Wi-Fi caiu.");
+    fireEvent.click(screen.getByRole("button",{name:"Continuar com atendimento"}));
+    expect(fixture.help).toHaveBeenLastCalledWith(expect.objectContaining({service:"Redes e conectividade",city:"São José dos Pinhais",initialProblem:"Meu Wi-Fi caiu."}));
+    fireEvent.change(problem,{target:{value:"Minha descrição própria"}});
+    rerender(<Console intent={{kind:"symptom",category:"computadores",problem:"Meu notebook não liga."}} />);
+    expect(problem).toHaveValue("Minha descrição própria");
+    fireEvent.click(screen.getByRole("button",{name:"Continuar com atendimento"}));
+    expect(fixture.help.mock.lastCall?.[0]).not.toHaveProperty("service");
+    expect(fixture.help.mock.lastCall?.[0]).toMatchObject({city:"São José dos Pinhais",initialProblem:"Minha descrição própria"});
+    expect(fixture.navigate).not.toHaveBeenCalled();
+  });
+  it("restores only a recognized modality in its isolated draft", () => {
+    saveUiTextDraft("lp4-search",{specialty:"computadores",uf:"PR",municipality:"4125506",modality:"remote"});
+    const {unmount} = render(<Console />);
+    expect(screen.getByLabelText("Modalidade de atendimento (opcional)")).toHaveValue("remote");
+    unmount();
+    saveUiTextDraft("lp4-search",{specialty:"computadores",uf:"PR",municipality:"4125506",modality:"invalid"});
+    render(<Console />);
+    expect(screen.getByLabelText("Modalidade de atendimento (opcional)")).toHaveValue("");
+    submit(); expect(fixture.navigate.mock.lastCall?.[0].search).not.toHaveProperty("modalidade");
+  });
+
 });
