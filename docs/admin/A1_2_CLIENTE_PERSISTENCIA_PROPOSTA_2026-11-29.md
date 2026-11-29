@@ -1,0 +1,23 @@
+# A1.2 — Persistência administrativa de cliente sem Auth (proposta)
+29/11/2026 | continuidade do [roteiro 360°](ROTEIRO_EVOLUCAO_360_2026-11-29.md).
+
+## Entrega e fronteira
+- `docs/sql/eut-admin-client-records-proposal-20261129.sql`: contrato SQL transacional **proposto**, fora de `supabase/migrations`. Não instalado no Supabase.
+- Tabela privada de fichas manuais, UUID próprio, revisão monotônica, cadastro habilitado por padrão, município IBGE e contatos opcionais, arquivo/restauro reversíveis. Não representa Auth, consentimento, perfil de técnico, solicitação ou contato comercial.
+- Ledger privado de idempotência por UUID/ator/fingerprint (sem payload bruto); repetição exata retorna o resultado original, divergente é recusada. O resultado não contém dados de contato. A leitura exata autorizada por UUID contém dados administrativos privados e precisa ser reconsultada após comando.
+- RPCs propostas: `eut_admin_client_record_command(uuid,text,uuid,bigint,jsonb,text)` (create/update/suspend/reactivate/archive/restore) e `eut_admin_client_record_get(uuid)`. Papéis reais em `user_roles`, e-mail confirmado, conta operacional, sem bloqueio/banimento/exclusão. RLS habilitado e sem grant direto de tabela a anon/authenticated; execução de RPC revogada de PUBLIC/anon.
+- ID, revisão, campos e ações de contato validados no servidor. Justificativa obrigatória, sem e-mail/telefone/URLs; não inserir nomes nem outros dados privados em texto livre (preferir motivos predefinidos na UI). Antes/depois da auditoria central guardam revisões, estados e flags de alteração, nunca nome, telefone ou e-mail.
+- Sem alteração das três categorias de auditoria vigentes: ampliar a constraint existente unicamente com `client_record`, falhando se a definição inspecionada divergir. O rollback deve preservar logs e fichas, não descartar a categoria após gravar eventos.
+- Contatos coincidentes em fontes conhecidas (Auth, importadas, técnicas, WordPress e manuais) geram conflito, jamais vínculo/sobrescrita automática. Arquivados ainda reservam contatos. Índices únicos protegem concorrência de clientes manuais; escrituras concorrentes de fontes antigas não compartilham os locks novos, portanto reconciliação global ainda é etapa necessária. Busca por telefone legado só compara número brasileiro completo não ambíguo.
+- Bloqueio telefônico atual impede substituir/remover contatos e reativar. Restauro preserva estado anterior se não houver restrição ou conflito; caso contrário, fica suspenso. Não modifica bloqueios de outras entidades.
+- Vinculação comprovada à conta Auth, integração do tipo `client-record:UUID` na RPC unificada antes da paginação, formulário administrativo, histórico e QA de navegador são etapas posteriores da mesma A1. Não criar UI que declare persistência sem RPC ativa. A1 ainda não concluída.
+
+## Homologação isolada
+O workflow `eut-admin-client-record-ephemeral.yml` usa PostgreSQL 16 descartável no localhost do GitHub Actions, sem credencial de Supabase, seguindo um fixture sintético com guardas explícitas. Abrange permissões negativas, campos e cidade, homônimos, conflitos entre fontes, criação/releitura, revisão, replay divergente, suspender/arquivar/restaurar/reativar, bloqueios tardios, atomicidade de falha na auditoria e duas sessões concorrentes. Este fixture reduzido prova o contrato testado, não a compatibilidade integral nem o backend real.
+
+## Pré-condições para implantação futura
+1. Revisar a proposta contra metadados ainda atuais (schema, constraint, colunas, funções, ACL, triggers, RLS, capacidade e dependências) e integrar o tipo de ficha à listagem unificada, mantendo filtros, ordenação e total antes da paginação. Não substituir a RPC toda por uma lista paralela.
+2. Aprovação **explícita** de migration no Supabase dedicado; janela e backup verificado, SHA do SQL, ensaio em staging autorizado e QA autenticado sem escrever em produção para testar.
+3. Implantar apenas a migração auditada aprovada, verificar permissões/advisors e leitura operacional. A UI deve falhar com segurança quando a API estiver indisponível, sem fallback para gravação direta.
+4. Rollback: reverter o runtime ao READY anterior e revogar a execução das duas novas RPCs, preservando registros, ledger e auditoria. Não apagar tabelas nem registros; não estreitar a constraint de auditoria que já contenha `client_record`. Qualquer DDL de rollback também exige autorização.
+5. Publicação única e controlada no final da fase funcional sobre Production READY atualizado, com gates e QA reais; nenhuma alteração de Lovable, SQL de produção, DNS, dados, preços ou regras públicas nesta micro-rodada.
