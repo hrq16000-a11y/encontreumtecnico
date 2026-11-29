@@ -20,3 +20,18 @@ Testes unitários de descrição, localização, IBGE, protocolos, WhatsApp e re
 - UI: WhatsApp em primeiro plano, e-mail recolhido por padrão (alternativa sem WhatsApp ou complemento), ambos validados; sem endereço fictício, consentimento mantido. A linha dedicada na mensagem permanece para compatibilidade com registros antigos e telas anteriores. Protocolo permanece a chave idempotente; abrir WhatsApp não comprova entrega. Administração só oferece ações aplicáveis aos contatos informados; dashboard legado aceita e-mail nulo.
 - Gate isolado real: PostgreSQL descartável, fixture baseada na migration original, testes de histórico, 3 combinações de canal, negação de dados inválidos, duplicata de UUID, status, leitura anônima/cliente, ação admin; não apontar a ambiente produtivo. CI de aplicação e build, sem dados reais.
 - Ordem de implantação: manter produção da R1; após CI, obter autorização expressa para DDL no projeto dedicado e procedimento auditado; confirmar snapshot/backup e contrato novamente; aplicar somente proposta auditada, verificar metadados/contagens/RLS e presença do campo; reconciliar candidato com último READY sem incorporar mudanças paralelas e publicar uma única vez com SHA/árvore e gates. Não testar gravando pedidos fictícios em produção. A aplicação anterior continua a enviar e-mails válidos mesmo com schema expandido; para falha de publicação, manter/recuperar frontend anterior e preservar coluna/dados novos. NÃO restaurar NOT NULL nem remover WhatsApp se houver pedidos sem e-mail; não apagar dados. R3 Google Sheets permanece separada e sem transferência de PII.
+
+
+## Atualização posterior — H4B publicada e triagem confirmada (29/11/2026)
+
+Este adendo atualiza o estado operacional; as seções “Micro-rodada B pendente” e “e-mail obrigatório” acima registram o diagnóstico histórico e foram superadas pela H4B.
+
+- PR #548 integrada à main e release #549 publicada com a migration `20261129062625_eut_contact_messages_whatsapp_optional_email_20261129`. A tabela existente `public.contact_messages` aceita e-mail ou WhatsApp E.164 válido; RLS e as políticas administrativas foram preservadas.
+- O funil público já prioriza WhatsApp e mantém e-mail opcional. O registro confirmado em `contact_messages` precede a abertura do link de WhatsApp; abrir o aplicativo não comprova mensagem enviada ou entregue.
+- A triagem oficial já publicada contém descrição obrigatória, formulário compacto, localidade única corrigível por cidade/CEP e catálogo IBGE, fallback GPS consentido, WhatsApp prioritário e e-mail opcional. Não reconstruir nem criar terceiro funil.
+- Comparação de blobs entre main e Production READY #477 confirmou identidade dos arquivos `src/components/assistance-funnel.tsx`, `src/lib/assistance-intent.ts`, `src/lib/assistance-whatsapp.ts`, `src/components/free-search-help.tsx` e `src/lib/nearby-discovery.ts`. Os cinco componentes/helpers permanecem iguais no Production READY atual #477 (`c20a6145e3c93f9004406be08befc14f6c2e2ab3`).
+- As rotas públicas e privadas consultadas no domínio oficial responderam HTTP 200; isso não substitui QA de sessão autenticada ou comprovação de envio WhatsApp.
+- A solicitação pública é persistida em `contact_messages`; o fluxo autenticado de pedidos usa `service_requests`. Não tratar o primeiro como criação automática do segundo.
+- H4C/Google Sheets permanece separado e desativado. A planilha privada existente não deve ser duplicada; nenhuma transferência de contatos reais ocorreu. A ativação depende de credencial de menor privilégio, autorização/retensão, corte temporal, lease durável e piloto sintético idempotente.
+
+Próximo trabalho: preservar a triagem publicada e concentrar a evolução em H4C e Admin 360°. Não repetir as micro-rodadas A/B já entregues.
