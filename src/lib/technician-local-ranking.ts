@@ -130,7 +130,7 @@ export function rankTechniciansByDeclaredArea<T extends AreaTechnician>(
   return technicians.map((technician, index) => ({
     technician,
     index,
-    geographicPriority: (() => {
+    locationLevel: (() => {
       const coverage = searchCoverage(technician, area);
       if (!coverage) return localMatchLevel(technician, area) * 3;
       switch (coverage.kind) {
@@ -145,7 +145,7 @@ export function rankTechniciansByDeclaredArea<T extends AreaTechnician>(
     })(),
     referenceKm: area.modalidade === "remote" ? undefined : searchCoverage(technician, area)?.referenceKm,
   })).sort((a, b) =>
-    b.geographicPriority - a.geographicPriority ||
+    b.locationLevel - a.locationLevel ||
     (a.referenceKm !== undefined && b.referenceKm !== undefined ? a.referenceKm - b.referenceKm : 0) ||
     Number(b.technician.online_now) - Number(a.technician.online_now) ||
     // Nearby services and online availability always outrank referral rewards.
