@@ -69,3 +69,8 @@
 - Nunca editar main simultaneamente no Lovable e no GitHub. Em divergência, proteger ambos os SHAs, reconciliar a branch de sincronização por merge normal, preservar rascunhos escopados, testar e só então sincronizar a prévia. Sem reset/force push.
 - Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
+
+
+## Regra comercial obrigatória — modalidades e endereço do técnico
+
+O portal permite atendimento presencial no endereço do cliente, suporte remoto e coleta/entrega de equipamentos para reparo em bancada. Exemplo: notebook que não liga pode exigir coleta, reparo e entrega. Não oferecer como padrão visita do cliente ou entrega direta de equipamento no endereço do técnico. A cidade base do técnico serve à cobertura operacional; preservar endereço cadastral privado. Recomendações de modalidade são orientativas, sujeitas à confirmação de cobertura, disponibilidade e avaliação do profissional. Aplicar à triagem, busca, perfis, funis, SEO e comunicações públicas. Esta regra substitui a interpretação anterior de atendimento exclusivamente presencial.
