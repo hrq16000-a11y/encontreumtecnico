@@ -19,7 +19,7 @@ const db = supabase as unknown as SupabaseClient;
 const rpc: ClientRecordRpc = (name, args) => db.rpc(name, args);
 // Deployment opt-in, not an authorization boundary. Backend role checks remain mandatory.
 // Must stay unset until the reviewed A1.2 + A1.3 SQL has been authorized and installed.
-export const ADMIN_CLIENT_RECORDS_ENABLED = import.meta.env.VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED === "true";
+export const ADMIN_CLIENT_RECORDS_ENABLED = import.meta.env["VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED"] === "true";
 const field = "min-h-11 min-w-0 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground disabled:opacity-60";
 const button = "min-h-11 rounded-lg border border-input px-4 py-2 text-sm font-semibold hover:bg-accent disabled:opacity-40";
 type Action = ClientDraft["action"];

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: vi.fn() } }));
 import { AdminClientLinkProof } from "./admin-client-link-proof";
 import { ClientLinkProofAccept } from "./client-link-proof-accept";
+import type { LinkRpc } from "@/lib/client-link-proof-client";
 import type { ClientRecord } from "@/lib/admin-client-record-client";
 
 const id = "11111111-1111-4111-8111-111111111111", account = "22222222-2222-4222-8222-222222222222";
@@ -16,7 +17,7 @@ const raw = { record_id: id, account_id: account, proof_id: proof, record_revisi
 const ok = (data: unknown) => ({ data, error: null });
 const missing = { data: null, error: { code: "P0002" } };
 afterEach(cleanup);
-async function startIssue(rpc: ReturnType<typeof vi.fn>) {
+async function startIssue(rpc: ReturnType<typeof vi.fn<LinkRpc>>) {
   render(<AdminClientLinkProof record={record} rpc={rpc} onLinked={vi.fn()} onExit={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("UUID exato da conta"), { target: { value: account } });
   fireEvent.click(screen.getByRole("button", { name: "Consultar prova" }));
@@ -29,7 +30,7 @@ async function startIssue(rpc: ReturnType<typeof vi.fn>) {
 }
 describe("A1.7 proof interfaces", () => {
   it("displays a confirmed code masked, clears it on query, never sends automatic communication", async () => {
-    const rpc = vi.fn().mockResolvedValueOnce(missing).mockResolvedValueOnce(ok({ proof_id: proof, secret, state: "pending", linked: false, expires_at: raw.expires_at }))
+    const rpc = vi.fn<LinkRpc>().mockResolvedValueOnce(missing).mockResolvedValueOnce(ok({ proof_id: proof, secret, state: "pending", linked: false, expires_at: raw.expires_at }))
       .mockResolvedValueOnce(ok(raw)).mockResolvedValueOnce(ok(raw));
     await startIssue(rpc);
     const code = await screen.findByLabelText("Código de uso único") as HTMLInputElement;
@@ -41,7 +42,7 @@ describe("A1.7 proof interfaces", () => {
       "eut_admin_client_link_proof_issue", "eut_admin_client_link_proof_find", "eut_admin_client_link_proof_find"]);
   });
   it("blocks re-emission after a lost response even when exact lookup is empty", async () => {
-    const rpc = vi.fn().mockResolvedValueOnce(missing).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(missing);
+    const rpc = vi.fn<LinkRpc>().mockResolvedValueOnce(missing).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(missing);
     await startIssue(rpc);
     await screen.findByText(/Resultado incerto/);
     fireEvent.click(screen.getByRole("button", { name: "Consultar prova" }));
@@ -50,7 +51,7 @@ describe("A1.7 proof interfaces", () => {
     expect(rpc).toHaveBeenCalledTimes(3);
   });
   it("client requires consent, clears code at submission and says only acceptance", async () => {
-    const rpc = vi.fn().mockResolvedValueOnce(ok({ accepted: true, linked: false }));
+    const rpc = vi.fn<LinkRpc>().mockResolvedValueOnce(ok({ accepted: true, linked: false }));
     render(<ClientLinkProofAccept rpc={rpc} />);
     fireEvent.click(screen.getByRole("button", { name: /Recebi um código/ }));
     fireEvent.change(screen.getByLabelText("Referência da prova"), { target: { value: proof } });

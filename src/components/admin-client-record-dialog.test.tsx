@@ -86,6 +86,6 @@ describe("A1.4 diálogo administrativo de ficha manual", () => {
     expect(screen.getByText(/Curitiba\/PR · IBGE 4106902/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar cliente" }));
     await screen.findByText("Operação salva e confirmada pela releitura da ficha.");
-    expect(mock.rpc.mock.calls[1][1]._fields.cityId).toBe(4106902);
+    expect(mock.rpc.mock.calls[1]?.[1]?._fields.cityId).toBe(4106902);
   });
 });
