@@ -13,10 +13,9 @@ DO $$ BEGIN
     WHERE n.nspname='public' AND p.proname LIKE 'eut_admin_price_reference_%' AND p.prosecdef) THEN
     RAISE EXCEPTION 'Public RPC must be invoker';
   END IF;
-  IF has_table_privilege('authenticated','eut_knowledge.price_references','SELECT,INSERT,UPDATE,DELETE') OR
-     has_table_privilege('authenticated','eut_knowledge.price_revisions','SELECT,INSERT,UPDATE,DELETE') OR
-     has_table_privilege('service_role','eut_knowledge.price_references','SELECT,INSERT,UPDATE,DELETE') OR
-     has_table_privilege('anon','eut_knowledge.price_revisions','SELECT,INSERT,UPDATE,DELETE') THEN
+  IF EXISTS (SELECT 1 FROM unnest(ARRAY['authenticated','anon','service_role']) AS r(role_name)
+    CROSS JOIN unnest(ARRAY['eut_knowledge.price_references','eut_knowledge.price_revisions']) AS t(table_name)
+    WHERE has_table_privilege(r.role_name,t.table_name,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) THEN
     RAISE EXCEPTION 'Direct table grants detected';
   END IF;
 END $$;

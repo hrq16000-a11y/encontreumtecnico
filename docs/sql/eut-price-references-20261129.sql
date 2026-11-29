@@ -60,7 +60,7 @@ $$;
 
 CREATE FUNCTION eut_knowledge.validate_price_payload(p jsonb, p_kind text) RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE k text; observed date; expires date; c record;
+DECLARE k text; observed date; expires date; component_record record;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' OR octet_length(p::text) > 16384 THEN
     RAISE EXCEPTION 'Referência inválida' USING ERRCODE='22023';
@@ -122,8 +122,8 @@ BEGIN
                 WHERE key NOT IN ('labor','materials','travel')) THEN
     RAISE EXCEPTION 'Composição explícita obrigatória (null = desconhecido)' USING ERRCODE='22023';
   END IF;
-  FOR c IN SELECT key,value FROM jsonb_each(p->'composition') LOOP
-    IF c.value <> 'null'::jsonb THEN PERFORM eut_knowledge.validate_price_amount(c.value); END IF;
+  FOR component_record IN SELECT key,value FROM jsonb_each(p->'composition') LOOP
+    IF component_record.value <> 'null'::jsonb THEN PERFORM eut_knowledge.validate_price_amount(component_record.value); END IF;
   END LOOP;
   -- No credentials, query strings, fragments or free-form private document contents.
   IF (p->>'source_url' IS NULL AND p->>'evidence_ref' IS NULL)
