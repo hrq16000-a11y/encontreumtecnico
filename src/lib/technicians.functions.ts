@@ -369,7 +369,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // actual IBGE pair and declared coverage to exclude cross-state homonyms.
     const administrative = filterDeclaredServiceModalities(cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished, data.modalidade);
     const seen = new Set<string>();
-    const unified = await withCoverageCities([...published, ...administrative].filter(row => {
+    const unified = await withCoverageCities(filterDeclaredServiceModalities([...published, ...administrative], data.modalidade).filter(row => {
       if (seen.has(row.id)) return false;
       seen.add(row.id);
       return true;
@@ -378,7 +378,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // Empty area keeps the existing national presence/referral/pioneer priorities
     // without inventing geographic relevance. Every mode now uses one page size.
     rankingArea ??= { uf: "", cidade: "", bairro: "" };
-    return publicDirectoryPage(rankTechniciansByDeclaredArea(filterDeclaredServiceModalities(unified, data.modalidade), rankingArea), data.pagina);
+    return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
   });
 
 export const getApprovedTechnician = createServerFn({ method: "GET" })
