@@ -9,6 +9,7 @@ function DiscoverLinks({ onNavigate }: { onNavigate?: () => void }) {
     <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "" }} {...events}>Encontrar técnicos</Link>
     <Link to="/servicos" {...events}>Especialidades</Link>
     <Link to="/guias" {...events}>Guias técnicos</Link>
+    <a href="#lp4-custos" {...events}>Custos</a>
     <Link to="/cobertura" {...events}>Cobertura</Link>
   </>;
 }
