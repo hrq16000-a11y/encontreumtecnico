@@ -46,8 +46,10 @@ export function contextualFreeHelp(context: FreeHelpContext, pathname: string, s
     }
   }
   if (!context.service && !context.serviceSlug && !context.categorySlug) {
-    result.categorySlug = slug("especialidade");
-    result.serviceSlug = slug("servico");
+    const categorySlug = slug("especialidade");
+    const serviceSlug = slug("servico");
+    if (categorySlug) result.categorySlug = categorySlug;
+    if (serviceSlug) result.serviceSlug = serviceSlug;
   }
   const modality = query.get("modalidade");
   if (!context.serviceModality && isServiceModality(modality)) result.serviceModality = modality;

@@ -17,7 +17,7 @@ export function matchingAssistanceDraft(draft: AssistanceDraft | null, context: 
   // Legacy drafts have no opening intent. Resume scoped drafts, but do not
   // let an unrelated generic draft override an explicitly supplied context.
   if (context.draftScope || context.technicianId) return draft;
-  const legacy: DraftOrigin = { ...draft, initialProblem: draft.problem };
+  const legacy = { ...draft, initialProblem: draft.problem, categorySlug: undefined, serviceSlug: undefined, serviceModality: undefined };
   if (origin.categorySlug || origin.serviceSlug || origin.serviceModality) return null;
   return originFields.every(field => !origin[field] || !legacy[field] || origin[field] === legacy[field]) ? draft : null;
 }
