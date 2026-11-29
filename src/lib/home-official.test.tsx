@@ -1,0 +1,69 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+import { saveUiTextDraft } from "@/lib/unsent-ui-draft";
+import { Route } from "@/routes/index";
+
+const mocked = vi.hoisted(() => ({navigate:vi.fn(), triage:vi.fn(), help:vi.fn()}));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (route: unknown) => route,
+  useNavigate: () => mocked.navigate,
+  Link: ({to, search: _search, params: _params, ...props}: AnchorHTMLAttributes<HTMLAnchorElement> & {to:string;search?:unknown;params?:unknown}) => <a href={to} {...props} />,
+}));
+vi.mock("@tanstack/react-start", () => ({useServerFn: () => mocked.triage}));
+vi.mock("@/lib/problem-triage.functions", () => ({triageProblem: vi.fn()}));
+vi.mock("@/hooks/use-active-categories", () => ({useActiveCategories: () => ({
+  categories: [{slug:"computadores",label:"Informática",description:"Manutenção"}], loading:false, error:false,
+})}));
+vi.mock("@/hooks/use-active-services", () => ({useActiveServices: () => ({services:[],loading:false,error:false})}));
+vi.mock("@/hooks/use-regional-suggestion", () => ({useRegionalSuggestion: () => ({area:undefined})}));
+vi.mock("@/hooks/use-municipalities", () => ({useMunicipalities: (uf: string) => ({
+  cities: uf === "PR" ? [{id:4106902,name:"Curitiba",uf:"PR"}] : [], loading:false,error:false,retry:vi.fn(),
+})}));
+vi.mock("@/lib/free-search-help", async importActual => ({
+  ...await importActual<typeof import("@/lib/free-search-help")>(), openFreeHelp: mocked.help,
+}));
+vi.mock("@/components/manual-search-gps", () => ({ManualSearchGps: () => <button>Usar GPS</button>}));
+vi.mock("@/components/page-placeholder", () => ({PageShell: ({children}: {children:ReactNode}) => <main>{children}</main>}));
+vi.mock("@/components/sponsored-public-slot", () => ({SponsoredPublicSlot: () => null}));
+vi.mock("@/components/adsense-public-unit", () => ({AdSensePublicUnit: () => null}));
+vi.mock("@/components/home-public-proof", () => ({HomePublicProof: () => null}));
+vi.mock("@/components/home-regional-counts", () => ({HomeRegionalCounts: () => null}));
+
+const Home = Route.options?.component ?? (Route as unknown as {component:React.ComponentType}).component;
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); });
+
+describe("Home oficial — console de busca", () => {
+  it("abre com descrição livre, mantém a busca direta e preserva o relato ao alternar abas", async () => {
+    render(<Home />);
+    expect(screen.getByRole("tab",{name:"Descrever problema"})).toHaveAttribute("aria-selected","true");
+    const input = await screen.findByRole("textbox",{name:"Descrição do problema"});
+    expect(input.tagName).toBe("TEXTAREA");
+    fireEvent.change(input,{target:{value:"Meu notebook não liga desde ontem."}});
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Buscar especialidade"}),{button:0,ctrlKey:false});
+    expect(screen.getByRole("combobox",{name:"Serviço ou especialidade"})).toBeVisible();
+    expect(screen.queryByRole("textbox",{name:"Descrição do problema"})).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"Descrever problema"}),{button:0,ctrlKey:false});
+    expect(screen.getByRole("textbox",{name:"Descrição do problema"})).toHaveValue("Meu notebook não liga desde ontem.");
+    expect(mocked.triage).not.toHaveBeenCalled();
+    expect(mocked.navigate).not.toHaveBeenCalled();
+  });
+
+  it("mantém a localização corrigível e o FAQ contextual sem disparar pedidos", async () => {
+    saveUiTextDraft("home",{city:"Curitiba",uf:"PR",source:"manual"});
+    render(<Home />);
+    await waitFor(() => expect(screen.getByText("Curitiba/PR",{exact:true})).toBeVisible());
+    fireEvent.click(screen.getByRole("button",{name:"Alterar localização"}));
+    expect(screen.getByRole("combobox",{name:"Estado (UF)"})).toBeVisible();
+    expect(screen.getByRole("combobox",{name:"Cidade"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Perguntas frequentes"}));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.getByText("O que é o Encontre um Técnico?")).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("dialog"),{key:"Escape"});
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button",{name:"Pedir orientação"}));
+    expect(mocked.help).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({mode:"managed",draftScope:"portal-home-geral"}));
+    expect(mocked.triage).not.toHaveBeenCalled();
+    expect(mocked.navigate).not.toHaveBeenCalled();
+  });
+});
