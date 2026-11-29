@@ -26,11 +26,12 @@ vi.mock("@/components/legacy-review-queue", () => ({
     <div data-testid="legacy-editor-stub">{exactRecord.kind}:{exactRecord.id}</div>,
 }));
 vi.mock("@/components/admin-technician-record-editor", () => ({
-  AdminTechnicianRecordEditor: ({ existing, onSaved, onCancel }: {
-    existing: { technician_id: string }; onSaved: (message: string) => void; onCancel: () => void;
-  }) => <div data-testid="editor-exato">
-    <span>{existing.technician_id}</span>
-    <button onClick={() => onSaved("Ficha salva e conferida")}>Salvar ficha sintética</button>
+  AdminTechnicianRecordEditor: ({ existing, sourceId, available, onSaved, onCancel }: {
+    existing?: { technician_id: string }; sourceId: string; available: boolean;
+    onSaved: (message: string) => void; onCancel: () => void;
+  }) => <div data-testid={existing ? "editor-exato" : "novo-tecnico-stub"}>
+    <span>{existing?.technician_id ?? sourceId}</span>
+    <button disabled={!available} onClick={() => onSaved("Ficha salva e conferida")}>Salvar ficha sintética</button>
     <button onClick={onCancel}>Cancelar ficha sintética</button>
   </div>,
 }));
@@ -241,5 +242,60 @@ describe("Painel 360° — gestão de identidade selecionada", () => {
     await screen.findByText("Cliente sintético");
     expect(screen.queryByRole("button", { name: "Gerenciar conta" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Gerenciar ficha histórica" })).toBeNull();
+  });
+});
+
+describe("Painel 360° — cadastro direto e convite de cliente", () => {
+  const emptyPage = { data: { total: 0, items: [], has_more: false, next_cursor: null }, error: null };
+  it("abre o editor manual apenas após consulta autorizada, conserva chave e atualiza a aba após salvar", async () => {
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_technician_registry_list"
+      ? { data: [], error: null } : emptyPage));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Técnicos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar técnico" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo técnico" });
+    const editor = await within(dialog).findByTestId("novo-tecnico-stub");
+    const key = editor.querySelector("span")?.textContent;
+    expect(key).toMatch(/^manual:[0-9a-f]{4}(?:-[0-9a-f]{4}){7}$/i);
+    expect(rpcMock).toHaveBeenCalledWith("eut_admin_technician_registry_list", { _search: "", _limit: 1, _offset: 0 });
+    const before = rpcMock.mock.calls.filter(([name]) => name === "eut_admin_users_unified_360").length;
+    fireEvent.click(within(editor).getByRole("button", { name: "Salvar ficha sintética" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("Ficha salva e conferida")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Técnicos" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(rpcMock.mock.calls.filter(([name]) => name === "eut_admin_users_unified_360").length).toBeGreaterThan(before));
+    expect(rpcMock).not.toHaveBeenCalledWith("eut_admin_technician_record_save", expect.anything());
+  });
+  it("falha fechada quando a consulta de cadastro não é autorizada e permite tentar leitura novamente", async () => {
+    let calls = 0;
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_technician_registry_list"
+      ? ++calls === 1 ? { data: null, error: { code: "42501" } } : { data: [], error: null } : emptyPage));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar técnico" }));
+    const dialog = await screen.findByRole("dialog", { name: "Novo técnico" });
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nenhuma gravação foi liberada");
+    expect(within(dialog).queryByTestId("novo-tecnico-stub")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tentar novamente" }));
+    expect(await within(dialog).findByTestId("novo-tecnico-stub")).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+  it("oferece apenas convite na aba de clientes e não oferece cadastro de administradores", async () => {
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_member_invites_snapshot"
+      ? { data: { invites: [] }, error: null } : emptyPage));
+    rangeMock.mockResolvedValue({ data: [], count: 0, error: null });
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Clientes" }));
+    expect(screen.queryByRole("button", { name: "Adicionar técnico" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Convidar cliente" }));
+    const dialog = await screen.findByRole("dialog", { name: "Convidar cliente" });
+    expect(await within(dialog).findByRole("combobox", { name: "Tipo de conta" })).toHaveValue("cliente");
+    expect(within(dialog).getByRole("combobox", { name: "Tipo de conta" })).toBeDisabled();
+    expect(within(dialog).getByText(/só é criada e vinculada após confirmação/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Voltar ao diretório de usuários" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("tab", { name: "Admins" }));
+    expect(screen.queryByRole("button", { name: "Convidar cliente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar técnico" })).not.toBeInTheDocument();
+    expect(rpcMock.mock.calls.some(([name]) => name === "eut_admin_member_invite_action")).toBe(false);
   });
 });

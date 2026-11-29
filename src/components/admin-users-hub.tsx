@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lazy, Suspense, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ShieldCheck, UsersRound } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ShieldCheck, UsersRound, UserPlus, MailPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminAccountsManager } from "@/components/admin-accounts-manager";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +28,7 @@ function validUserTab(value: string | null): UserTab {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type CreationTarget = { type: "technician"; sourceId: string } | { type: "client" };
 type ManagedTarget =
   | { type: "account" | "portal"; id: string }
   | { type: "legacy"; kind: "candidate" | "employer"; id: number };
@@ -373,10 +374,62 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
   </section>;
 }
 
+const ManualTechnicianRecordEditor = lazy(() => import("@/components/admin-technician-record-editor")
+  .then((module) => ({ default: module.AdminTechnicianRecordEditor })));
+const ClientMemberInvites = lazy(() => import("@/components/admin-member-invites")
+  .then((module) => ({ default: module.AdminMemberInvites })));
+
+/** Reuse the registry editor; check its existing read contract before enabling writes. */
+function ManualTechnicianCreation({ sourceId, onSaved, onCancel }: {
+  sourceId: string; onSaved: (message: string) => void; onCancel: () => void;
+}) {
+  const [availability, setAvailability] = useState<"loading" | "available" | "unavailable">("loading");
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setAvailability("loading");
+    void Promise.resolve(adminDb.rpc("eut_admin_technician_registry_list", {
+      _search: "", _limit: 1, _offset: 0,
+    })).then(({ data, error }) => {
+      if (current) setAvailability(!error && Array.isArray(data) ? "available" : "unavailable");
+    }).catch(() => { if (current) setAvailability("unavailable"); });
+    return () => { current = false; };
+  }, [revision]);
+  if (availability === "loading") return <p role="status">Conferindo acesso ao cadastro técnico…</p>;
+  if (availability === "unavailable") return <div className="space-y-3">
+    <p role="alert" className="text-sm text-destructive">Não foi possível confirmar o acesso ao cadastro técnico. Nenhuma gravação foi liberada.</p>
+    <button type="button" onClick={() => setRevision((value) => value + 1)}
+      className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">Tentar novamente</button>
+  </div>;
+  return <ManualTechnicianRecordEditor key={sourceId} sourceId={sourceId} available inDialog
+    onSaved={onSaved} onCancel={onCancel} />;
+}
+
 export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
   const [tab, setTab] = useState<UserTab>("todos");
   const [managedTarget, setManagedTarget] = useState<ManagedTarget | null>(null);
   const [returnRevision, setReturnRevision] = useState(0);
+  const [creationTarget, setCreationTarget] = useState<CreationTarget | null>(null);
+  const [creationNotice, setCreationNotice] = useState<string | null>(null);
+  const creationTrigger = useRef<string | null>(null);
+  function openCreation(type: CreationTarget["type"]) {
+    setCreationNotice(null);
+    creationTrigger.current = type === "technician" ? "eut-add-technician" : "eut-invite-client";
+    if (type === "technician") {
+      // One provenance key per form, stable across validation failures or retries.
+      const groups = window.crypto.randomUUID().replace(/-/g, "").match(/.{1,4}/g) ?? [];
+      setCreationTarget({ type, sourceId: `manual:${groups.join("-")}` });
+    } else setCreationTarget({ type });
+  }
+  function closeCreation() {
+    if (creationTarget?.type === "technician") setReturnRevision((value) => value + 1);
+    setCreationTarget(null);
+  }
+  function finishTechnicianCreation(sourceId: string, message: string) {
+    setCreationNotice(message);
+    setCreationTarget((current) => current?.type === "technician" && current.sourceId === sourceId ? null : current);
+    setReturnRevision((value) => value + 1);
+  }
   function closeManagement() {
     setManagedTarget(null);
     setReturnRevision((value) => value + 1);
@@ -384,6 +437,7 @@ export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
   useEffect(() => {
     const syncTabFromUrl = () => {
       setManagedTarget(null);
+      setCreationTarget(null);
       setTab(validUserTab(new URLSearchParams(window.location.search).get("perfil")));
     };
     syncTabFromUrl();
@@ -392,6 +446,8 @@ export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
   }, []);
   function selectTab(next: UserTab) {
     setManagedTarget(null);
+    setCreationTarget(null);
+    setCreationNotice(null);
     setTab(next);
     const url = new URL(window.location.href);
     if (next === "todos") url.searchParams.delete("perfil");
@@ -429,6 +485,19 @@ export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
         Gerenciar fichas técnicas
       </Link>
     </header>
+    {(tab === "todos" || tab === "tecnicos" || tab === "clientes") && <div role="group" aria-label="Novo cadastro" className="flex flex-wrap gap-2">
+      {(tab === "todos" || tab === "tecnicos") && <button id="eut-add-technician" type="button" aria-haspopup="dialog"
+        onClick={() => openCreation("technician")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
+        <UserPlus className="h-4 w-4" aria-hidden="true" /> Adicionar técnico
+      </button>}
+      {(tab === "todos" || tab === "clientes") && <button id="eut-invite-client" type="button" aria-haspopup="dialog"
+        onClick={() => openCreation("client")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-semibold hover:bg-accent">
+        <MailPlus className="h-4 w-4" aria-hidden="true" /> Convidar cliente
+      </button>}
+    </div>}
+    {creationNotice && <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">{creationNotice}</p>}
     <div role="tablist" aria-label="Perfis dos usuários" className="flex flex-wrap gap-2">
       {USER_TABS.map((item) => <button key={item.key} id={`eut-user-tab-${item.key}`} role="tab" type="button"
         aria-selected={tab === item.key} aria-controls="eut-users-panel"
@@ -445,6 +514,26 @@ export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
       {tab === "clientes" && <UnifiedUsersList key="clientes" role="cliente" openTarget={setManagedTarget} returnRevision={returnRevision} />}
       {tab === "tecnicos" && <UnifiedUsersList key="tecnicos" role="tecnico" openTarget={setManagedTarget} returnRevision={returnRevision} />}
     </div>
+    <Dialog open={creationTarget !== null} onOpenChange={(open) => { if (!open) closeCreation(); }}>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (document.getElementById(creationTrigger.current ?? "") ?? document.getElementById(`eut-user-tab-${tab}`))?.focus();
+        }}>
+        <DialogTitle>{creationTarget?.type === "technician" ? "Novo técnico" : "Convidar cliente"}</DialogTitle>
+        <DialogDescription>{creationTarget?.type === "technician"
+          ? "Cadastro administrativo direto. Não cria conta de login nem publica contatos privados."
+          : "A conta do cliente só é criada e vinculada após confirmação pelo próprio titular. O convite não envia e-mail automaticamente."}</DialogDescription>
+        <Suspense fallback={<p role="status">Abrindo módulo administrativo…</p>}>
+          {creationTarget?.type === "technician" && <ManualTechnicianCreation key={creationTarget.sourceId}
+            sourceId={creationTarget.sourceId}
+            onSaved={(message) => finishTechnicianCreation(creationTarget.sourceId, message)} onCancel={closeCreation} />}
+          {creationTarget?.type === "client" && <ClientMemberInvites initialRole="cliente" lockRole />}
+        </Suspense>
+        <button type="button" onClick={closeCreation}
+          className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">Voltar ao diretório de usuários</button>
+      </DialogContent>
+    </Dialog>
     <Dialog open={managedTarget !== null} onOpenChange={(open) => { if (!open) closeManagement(); }}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-4xl overflow-y-auto p-4 sm:p-6"
         onCloseAutoFocus={(event) => { event.preventDefault(); document.getElementById(`eut-user-tab-${tab}`)?.focus(); }}>
