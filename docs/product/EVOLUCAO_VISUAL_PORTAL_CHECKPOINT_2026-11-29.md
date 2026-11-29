@@ -206,3 +206,12 @@ As **sete rodadas principais permanecem abertas**. R1 segue em andamento até ho
 - Os 19 workflows foram disparados novamente no HEAD corrigido; todos estavam em execução no momento do registro. Codex e CodeRabbit foram solicitados a revisar o novo HEAD.
 - Nenhuma alteração de SQL, Supabase, RLS, Auth, RPC, dados, regras comerciais ou produção.
 - A tentativa de preview anterior continua cancelada pelo `Ignored Build Step`; nenhuma configuração foi forçada ou alterada. A homologação visual autenticada permanece pendente. A PR #616 segue isolada sobre o Production READY #477 e não deve ser promovida antes desse gate.
+
+
+## Resultado dos gates V3 após correções (29/11/2026)
+
+- HEAD avaliado: `2d1f86e43b67d6e92730fe680a297ba8f783b875`.
+- **19/19 workflows SUCCESS**, incluindo CI, auth gate, localização do técnico, localização/IP/privacidade, triagem para pedido do cliente, seleção de serviços, pedidos diretos, presença, privacidade de contato e regressões de navegação.
+- Os dois threads CodeRabbit foram marcados como resolvidos pelo próprio bot, com referência aos commits `f440d32`–`2d1f86e`. A nova solicitação de review foi rate-limited; não foi registrada segunda revisão. Isso não desfaz a resolução dos dois comentários originais.
+- A candidata permanece aberta e isolada sobre o baseline de produção #477. Não houve merge nem deploy.
+- O preview Vercel continua cancelado por `Ignored Build Step`; não forçar build nem alterar configuração. A homologação visual autenticada em 390/768/1440 continua como único gate de experiência pendente para esta candidata. HTTP 200 das rotas não substitui essa validação.
