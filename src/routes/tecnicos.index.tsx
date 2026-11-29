@@ -185,6 +185,12 @@ function TechniciansPage() {
     return navigate({ search: (prev) => ({ ...prev, ...patch, pagina: patch.pagina ?? 1 }), replace: true });
   };
 
+  const broadenToState = () => {
+    clearDirectoryPendingFilters();
+    setFilterResetRevision(value => value + 1);
+    void update({ cidade: "", bairro: "", regiao: "", prioridade: "" });
+  };
+
   const clearAllFilters = () => {
     // Cancel pending same-tab drafts before remounting the debounced fields.
     // Otherwise a stale keystroke may repopulate a cleared search.
@@ -330,7 +336,7 @@ function TechniciansPage() {
               <UserRoundCheck className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="text-lg font-extrabold text-white">{localCount} {localCount === 1 ? "profissional" : "profissionais"} {regionalGroups ? "com atendimento local declarado nesta página" : "nesta página"}</h2>
+              <h2 className="text-lg font-extrabold text-white">{localCount} {localCount === 1 ? "profissional" : "profissionais"} {regionalGroups ? "associados à localidade nesta página" : "nesta página"}</h2>
               <p className="text-xs text-white/80">{searchArea || "Em todo o Brasil"} · {regionalGroups ? `${alternativesCount} ${alternativesCount === 1 ? "alternativa de outra localidade" : "alternativas de outras localidades"} em seções separadas` : "Perfis públicos declarados"}</p>
             </div>
           </div>
@@ -346,7 +352,7 @@ function TechniciansPage() {
                       technician={t}
                       categories={categories}
                       services={services}
-                      localMatch={prioritizeRegion ? localMatchLabel(t, {
+                      localMatch={hasDeclaredLocation ? localMatchLabel(t, {
                         uf: search.uf, cidade: search.cidade, bairro: search.bairro,
                       }) : null}
                     />
@@ -372,6 +378,12 @@ function TechniciansPage() {
                 title="Nenhum técnico encontrado com estes filtros"
                 description="Ainda não encontramos um profissional com perfil ativo para esta pesquisa. Você pode registrar sua necessidade ou, se é profissional, criar seu perfil no portal novo. Cadastros antigos em conferência não são apresentados como técnicos disponíveis."
               />
+              {search.uf && search.cidade.trim() && (
+                <button type="button" onClick={broadenToState}
+                  className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  Ampliar busca para todo o estado ({search.uf})
+                </button>
+              )}
               <div className="rounded-2xl border border-primary/25 bg-gradient-to-r from-brand-navy to-primary p-6 text-white shadow-sm">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -429,16 +441,24 @@ function TechniciansPage() {
               <section aria-label="Atendimento declarado na localidade pesquisada" className="space-y-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-foreground">Atendimento declarado {search.cidade.trim() ? `em ${search.cidade}${search.uf ? `/${search.uf}` : ""}` : `no estado ${search.uf}`}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil informa" : "perfis informam"} atender a esta localidade; isso não garante disponibilidade.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil associado" : "perfis associados"} por cidade-base ou cobertura informada; isso não garante disponibilidade.</p>
                 </div>
                 {regionalGroups.local.length > 0 ? renderCards(regionalGroups.local) : (
                   <div role="status" className="rounded-2xl border border-primary/25 bg-accent/50 p-5 sm:p-6">
                     <h3 className="text-base font-bold text-foreground">Ainda não há técnico com atendimento declarado {search.cidade.trim() ? "nesta cidade" : "neste estado"}</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">Você pode alterar a cidade ou pedir ajuda. Opções de outras localidades ficam separadas e só aparecem ao abrir as alternativas.</p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+              {search.uf && search.cidade.trim() && (
+                <button type="button" onClick={broadenToState}
+                  className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  Ampliar busca para todo o estado ({search.uf})
+                </button>
+              )}
                     <button type="button" onClick={() => openFreeHelp(helpContext)}
-                      className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90">
                       <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Pedir ajuda para minha região
                     </button>
+                    </div>
                   </div>
                 )}
               </section>

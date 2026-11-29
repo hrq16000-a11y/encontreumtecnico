@@ -745,3 +745,7 @@ Escopo objetivo da próxima rodada.
 Não avance automaticamente para as demais rodadas.
 
 O objetivo é consolidar um motor inteligente, universal, contextual e reutilizável de descoberta e triagem, sem comprometer o posicionamento comercial, a privacidade ou a infraestrutura existente do Encontre um Técnico.
+
+## Registro incremental — Rodada 5 (29/11/2026)
+- Alterações propostas nesta micro-PR: `src/components/technician-search-card.tsx` identifica cidade-base, cobertura estadual declarada e raio informado independentemente de municípios adicionais; não interpreta raio como distância até o cliente. `src/lib/technician-local-ranking.ts` valida UF no rótulo de correspondência municipal (inclusive homônimos), sem alterar ranking. `src/routes/tecnicos.index.tsx` apresenta rótulos também em busca geográfica estrita e ação explícita de ampliação para a UF que conserva especialidade/serviço e limpa cidade/bairro/região, resetando a página; alternativas continuam separadas.
+- Sem alteração de dados, LP2, pagamentos ou catálogo. Não há evidência de modalidades técnicas persistidas para todos os perfis; não se oferecem filtros ou promessas de atendimento remoto/coleta sem declaração real. Testes de regressão incluídos; CI, QA responsivo e publicação ainda devem ser confirmados. Copy e hierarquia mantêm marca e foco na escolha, sem motion novo.

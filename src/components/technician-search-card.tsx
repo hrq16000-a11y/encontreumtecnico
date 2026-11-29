@@ -63,7 +63,7 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
             <h2 className="mt-2 break-words text-xl font-extrabold leading-tight tracking-tight text-white sm:text-2xl">{t.display_name}</h2>
             <p className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-white/85 sm:text-sm">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-glow" aria-hidden="true" />
-              <span className="break-words">{location}</span>
+              <span className="break-words">Cidade-base: {location}</span>
             </p>
           </div>
         </div>
@@ -126,14 +126,19 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
           </div>
         )}
 
-        {declaredCities.length > 0 && (
-          <p className="mt-4 break-words text-xs leading-5 text-muted-foreground">
-            <strong className="font-semibold text-foreground">Outros municípios: </strong>
-            {declaredCities.map(city => city.name + "/" + city.uf).join(" · ")}
-            {moreCities > 0 ? " · +" + moreCities : ""}
-            {t.service_radius_km != null ? " · raio informado de " + t.service_radius_km + " km" : ""}
-          </p>
-        )}
+        <div className="mt-4 space-y-1 text-xs leading-5 text-muted-foreground">
+          <p className="font-semibold text-foreground">Cobertura informada</p>
+          {t.covers_entire_state === true && t.state_uf && <p>Atendimento declarado em todo o estado de {t.state_uf}.</p>}
+          {declaredCities.length > 0 && (
+            <p className="break-words">Outros municípios: {declaredCities.map(city => city.name + "/" + city.uf).join(" · ")}
+              {moreCities > 0 ? " · +" + moreCities : ""}
+            </p>
+          )}
+          {t.service_radius_km != null && Number.isFinite(t.service_radius_km) && t.service_radius_km >= 0 &&
+            <p>Raio de deslocamento informado: {t.service_radius_km} km (não é a distância até você).</p>}
+          {declaredCities.length === 0 && !(t.covers_entire_state === true && t.state_uf) && <p>Outros municípios não exibidos neste perfil.</p>}
+          <p>Confirme modalidade e disponibilidade no atendimento.</p>
+        </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 text-sm font-bold text-primary">
           <span className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none">

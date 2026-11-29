@@ -46,9 +46,12 @@ export function localMatchLevel(technician: AreaTechnician, area: DeclaredArea):
 export function localMatchLabel(technician: AreaTechnician, area: DeclaredArea): string | null {
   const level = localMatchLevel(technician, area);
   if (level === 3) return "Mesmo bairro informado";
-  if (level === 2) return normalized(technician.city) === normalized(area.cidade)
-    ? "Mesma cidade-base informada" : technician.covers_entire_state
-      ? "Atende todo o estado" : "Cidade atendida declarada";
+  if (level === 2) {
+    const sameUf = !normalized(area.uf) || normalized(technician.state_uf) === normalized(area.uf);
+    if (sameUf && normalized(technician.city) === normalized(area.cidade)) return "Mesma cidade-base informada";
+    if (sameUf && technician.covers_entire_state === true) return "Atendimento estadual declarado";
+    return "Cidade atendida declarada";
+  }
   if (level === 1) return "Mesmo estado informado";
   return null;
 }
