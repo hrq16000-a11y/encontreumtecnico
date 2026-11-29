@@ -67,7 +67,7 @@
 
 ## Controle exclusivo de edição e busca local (28/11/2026)
 - Nunca editar main simultaneamente no Lovable e no GitHub. Em divergência, proteger ambos os SHAs, reconciliar a branch de sincronização por merge normal, preservar rascunhos escopados, testar e só então sincronizar a prévia. Sem reset/force push.
-- Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
+- Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS como último recurso, automaticamente somente com permissão vigente; nova autorização apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
 
 
@@ -79,7 +79,7 @@ O portal permite atendimento presencial no endereço do cliente, suporte remoto 
 
 ## LP4 — reformulação visual e de navegação (29/11/2026)
 
-- Contrato permanente: [docs/LP4_HOME_EXPERIMENTAL.md](docs/LP4_HOME_EXPERIMENTAL.md). Direção autoral Console Técnico de Precisão, 10 micro-rodadas, inicialmente somente `/lp4`, `src/components/lp4/` e mídia própria. Home `/`, LP2 e LP3 congelada preservadas. LP4 pública para homologação após gates, `noindex, follow`, canonical próprio e fora do sitemap; promoção/indexação dependem de nova autorização. Reusar motores canônicos sem dados fictícios ou contato privado. Publicar somente release isolada, não promover main divergente. Frentes WhatsApp e admin demandas são backlog separado pós-LP4, sem integração automática ou mudanças de banco.
+- Contrato permanente: [docs/LP4_HOME_EXPERIMENTAL.md](docs/LP4_HOME_EXPERIMENTAL.md). Direção autoral Console Técnico de Precisão; checkpoint R8 congelado, R9/R10 canceladas como rodadas exclusivas. Preservar `/lp4`, `src/components/lp4/` e mídia própria. Home `/`, LP2 e LP3 congelada preservadas. LP4 pública para homologação após gates, `noindex, follow`, canonical próprio e fora do sitemap; promoção/indexação dependem de nova autorização. Reusar motores canônicos sem dados fictícios ou contato privado. Publicar somente release isolada, não promover main divergente. Frentes WhatsApp e admin demandas são backlog separado pós-LP4, sem integração automática ou mudanças de banco.
 
 ## Pilar 1 — descoberta, triagem e funil oficial (29/11/2026)
 
@@ -93,3 +93,7 @@ O portal permite atendimento presencial no endereço do cliente, suporte remoto 
 - O painel principal e a central Usuários devem ser integralmente operacionais: CRUD aplicável, ciclo de vida, vínculos, papéis, permissões, dados cadastrais, busca e ordenação globais antes da paginação, ficha 360°, seleção, ações em lote, exportação/importação autorizadas e histórico/auditoria. Campos protegidos, derivados ou imutáveis não são livremente regraváveis. Excluir definitivamente/anonimizar requer política, análise de dependências e confirmação específica; impedir perda do único admin. Não usar SQL Editor para operações rotineiras.
 - Aceite exige operação persistida no backend autorizado, revisão/releitura, resultado individual e em lote verdadeiro, segurança/RLS, concorrência, idempotência, trilha auditável, QA sintética autenticada 390/768/1440 e verificação da release efetiva. Nenhum botão simulado, estatística fictícia ou sucesso sem persistência confirmada. Não remover módulos/rotas antes de paridade comprovada. DDL produtivo continua sujeito à autorização específica, backup recuperável e rollout/rollback aprovados.
 - Liberar micro-rodadas pelo GitHub/Codex; não repetir A1.8 aprovada. A1.9 deve distinguir compatibilidade de metadados, backup, paridade integral, autorização, aplicação sequencial e release. Sem Lovable/Max, fila, alteração incidental de LPs, DNS, pagamentos, credenciais ou dados reais.
+
+## Norma universal de localização automática (29/11/2026)
+- Contrato obrigatório de todos os projetos e funis do ecossistema: [docs/CONTRATO_UNIVERSAL_LOCALIZACAO_AUTOMATICA.md](docs/CONTRATO_UNIVERSAL_LOCALIZACAO_AUTOMATICA.md).
+- Busca local por padrão, IP/geo/rede-operadora quando disponível e confiável, GPS como último recurso com permissão. Localidade única (cidade/UF associadas por IBGE), endereço/bairro detectados e preenchidos automaticamente quando confiáveis; reaproveitar uma única coleta; edição opcional com auto-seleção inequívoca. Nunca presumir endereço/bairro com base em IP, DDD ou operadora, nem contornar permissão. Sem nova integração paga ou mudança de banco não autorizada. LPs históricas congeladas.

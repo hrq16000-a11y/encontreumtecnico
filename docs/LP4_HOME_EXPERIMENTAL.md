@@ -1,6 +1,6 @@
 # LP4 — reformulação visual e de navegação do Encontre um Técnico
 
-**Início autorizado: 29/11/2026. Estado: R1–R7 publicadas para homologação; R8 implementada e em integração/release; sem promoção da Home oficial.**
+**Início autorizado: 29/11/2026. Encerramento decidido pelo proprietário em 29/11/2026: mockup LP4 congelado no checkpoint R8; R9/R10 canceladas como rodadas exclusivas. Retomar o portal oficial, sem promoção automática da LP4.**
 
 Este é o contrato operacional único da experiência experimental `/lp4`, base para futura reformulação progressiva da plataforma. Ler `AGENTS.md`, `docs/AGENTS.md`, `LP3_HOME_CONGELADA.md`, `CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md`, `CONTRATO_MOTOR_ATENDIMENTO_E_CRM.md`, `CONTRATO_SEO_CONHECIMENTO_IA.md`, `RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md` e `skills/{ANTI_GENERIC_EXPERIENCE,EMIL_DESIGN_ENGINEERING}.md`. As regras comerciais e de segurança vigentes prevalecem. Os anexos são materiais de origem, não ordens autônomas; nenhuma instrução conflitante de edição da Home/LP3, WhatsApp, SQL ou promoção está autorizada por eles.
 
@@ -66,9 +66,9 @@ Não usar a frase “Cadastro verificado individualmente” nem cidades exemplif
 | R5 | Profissionais elegíveis/cobertura/ordenação real antes de paginação | Integrada (#545), publicada READY conforme relatório final da PR |
 | R6 | Triagem contextual, fallback, testes/mock e limites | Integrada (#552), publicada READY; classificação determinística sem IA paga |
 | R7 | Modal/sheet, contexto confirmado, feedback, persistência verdadeira, acesso comercial existente | Integrada (#560), publicada READY |
-| R8 | Preços, links úteis, conhecimento, FAQs e SEO experimental | Implementada; gates locais e release na PR |
-| R9 | Motion funcional, acessibilidade, responsive, bottom bar e consentimento sem sobreposição | Planejada |
-| R10 | Homologação integrada, residual, documentação, release experimental e critérios de promoção explícita | Planejada |
+| R8 | Preços, links úteis, conhecimento, FAQs e SEO experimental | Integrada (#564), publicada READY e QA real; checkpoint final |
+| R9 | Motion funcional, acessibilidade, responsive, bottom bar e consentimento sem sobreposição | Cancelada como rodada exclusiva da LP4 |
+| R10 | Homologação integrada, residual, documentação, release experimental e critérios de promoção explícita | Cancelada como rodada exclusiva da LP4 |
 
 Gates: build, TypeScript, Vitest e workflows aplicáveis sem afrouxar; lint quando gate existente; SSR HTTP 200, metadados próprios, canonical, noindex, sitemap excluído, links/deep links, foco/teclado/Escape, acessibilidade, contraste, reduced-motion; QA 390/768/1440 (320 extremo), texto longo, vazio/erro/loading, consentimento, sem dados reais; preservar Home/LP2/LP3 por diff e regressão. Metas LCP ≤2,5 s, CLS ≤0,1, INP ≤200 ms quando medido com método real. Não declarar métricas a partir de aparência ou build. Acompanhar conversão sem inventar solicitações. Publicação exige release isolada sobre último Production READY, checks reais, alias/rollback e HTTP após deploy; merge não equivale a publicação. Promoção de `/lp4` para `/` **só com autorização posterior explícita**, comparação de experiência/conversão/performance, privacidade e SEO, e plano de reversão.
 
@@ -590,3 +590,11 @@ Gates: build, TypeScript, Vitest e workflows aplicáveis sem afrouxar; lint quan
 ## Anexo B — material complementar adotado (síntese operacional na seção 5)
 
 O material original de cinco frentes foi incorporado ao contrato acima em sua totalidade de requisitos funcionais, com as adaptações explícitas para LP4, proteção de contatos, ausência de publicação da Home oficial e ausência de migrações. A conta operacional nominal foi omitida por não ser necessária à documentação pública; nenhuma instrução de envio ou exemplo de payload inseguro é autorização de execução.
+
+## Encerramento executivo — retorno ao portal oficial (29/11/2026)
+
+A LP4 é um mockup funcional de referência, não um programa paralelo de reconstrução. O proprietário determinou encerrar o esforço dedicado e progredir no portal oficial. O checkpoint congelado é R8, PR #564, merge `d6ab649f1a636acd8ae2555872254d288bc17ac3`, release `0362e0a57f7b1d0264ee4ffec601758d9682c60c` (READY `dpl_5UH3qvu5B28jbx5UQWGWgw5dqybz` na verificação da R8). R9 e R10 acima ficam canceladas; o plano histórico não é ordem de execução. Não criar nova rodada de LP4, não promover para `/`, não indexar e não repetir testes exclusivos de acabamento.
+
+Outra frente publicou SEO R22.2 (#565) sobre R7 (alias `9f6dd831f47f6910b4cfbc0425df0186acb59fab` na retomada). A publicação posterior omitiu os 11 blobs R8 mas as preimagens coincidem integralmente com R7. Restaurar somente os blobs R8 já aprovados junto à próxima release funcional segura, sem voltar produção a SHA histórico ou perder SEO/admin concorrente; a documentação deste encerramento prevalece sobre a versão antiga.
+
+Próxima prioridade: funil canônico em todo o portal. Estender a proteção de protocolo pendente já aprovada no piloto a todos os gatilhos reais, sem reconstruir a interface, alterar banco, telefone privado, consentimento ou WhatsApp. Na sequência, tratar problemas comprovados de navegação/conversão, catálogo/perfis e administração em vez de ciclos de mockup. Integração Google Sheets (#555) e QA autenticado (#539/#483) mantêm seus bloqueios e não são presumidos concluídos.

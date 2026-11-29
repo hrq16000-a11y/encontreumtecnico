@@ -24,3 +24,71 @@
 3. Catálogo indisponível não simula resultados: busca manual permanece disponível; estados vazios acionam ajuda contextual.
 4. Nenhum telefone privado, endereço residencial, IP bruto ou coordenada em logs, URL, analytics ou dados de descoberta.
 5. Verificar teclado, seleção única, mobile 390px e desktop 1440px; CI e publicação rastreáveis pelo SHA.
+
+## Reabertura controlada — sincronização pós-Pilar 1 (29/11/2026)
+
+### R1/3 — baseline, merge real simulado e resoluções documentais
+
+- `main` verificada: `0ef26297fcde1461da0a617f5c273c9cc512bad7` (R25.4A). Produção verificada no domínio oficial: `ce86cf462ee5a3bff69336c58235069d5cd91179`, branch `release/eut-h5g-accessibility-20261129`, READY `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`; os quatro aliases .com/.com.br continuam vinculados à mesma release H5G. Ancestral comum `5edef5811c150869765bc0817472a2a65dced77d`. GitHub compare: 241 commits exclusivos da main e 127 exclusivos da produção, divergência real.
+- Recuperados em clone isolado os três snapshots por SHA após falha de objeto em clone antigo. `git merge-tree --write-tree --merge-base=source-ancestor source-main source-production` retornou status 1 (conflitos), árvore temporária `19ecba5ccb226fafa0f90cc197e65f6b1a819506`; **não é uma árvore publicável**. Contagem completa por git diff: 354 arquivos alterados na main desde ancestral, 298 na produção, 229 em comum, 46 com conteúdo divergente nas duas pontas, 423 na união, 240 distintos entre ponta main e ponta release. 36 arquivos exigem resolução manual; não confundir overlap com conflito. Verificação dos caminhos próprios e assets de LP2/LP3/LP4 e diretório `supabase/`: nenhuma diferença entre snapshots; nenhuma migração ou alteração de banco em execução. As evidências não provam compatibilidade de todo o código com o schema hospedado.
+- Branch isolada `reconcile/eut-main-production-lovable-20261129` baseada na main exata. R1 prepara quatro resoluções documentais sem merge de runtime: manter integralmente o contrato Pilar 1 da main (superconjunto de todas as linhas da release e evidências finais 17/17); consolidar AGENTS com as regras de localização automática da produção e governança Admin 360 da main; preservar o encerramento R8/LP4 da produção; manter histórico detalhado da gestão técnica da produção e acrescentar o roteiro executivo mais recente da main. O contrato universal posterior prevalece sobre a regra histórica de GPS somente por clique: acesso automático somente com permissão vigente, caso contrário clique/autorização; CEP/bairro validados e ajuda explícita, não popup por timer. Nenhuma alteração em páginas, LPs, funções, migrations, dependências, gates ou lógica comercial na R1.
+
+### Arquivos com conflito por área (36)
+
+**CI e scripts — 3**
+
+- `.github/workflows/eut-regional-hint.yml`
+- `scripts/eut-browser-smoke.cjs`
+- `scripts/submit-indexnow.test.mjs`
+
+**Documentação — 4**
+
+- `AGENTS.md`
+- `docs/CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md`
+- `docs/LP4_HOME_EXPERIMENTAL.md`
+- `docs/admin/CONTRATO_GESTAO_UNIFICADA_TECNICOS_2026-11-14.md`
+
+**Admin/CRM — 8**
+
+- `src/components/admin-accounts-bulk.test.tsx`
+- `src/components/admin-accounts-manager.tsx`
+- `src/components/admin-member-invites.tsx`
+- `src/components/admin-message-queue.tsx`
+- `src/components/admin-technician-record-editor.tsx`
+- `src/components/admin-users-hub-retry.test.tsx`
+- `src/components/admin-users-hub.tsx`
+- `src/lib/admin-users-hub.test.ts`
+
+**Busca/triagem/Home — 20**
+
+- `src/components/assistance-funnel.test.tsx`
+- `src/components/assistance-funnel.tsx`
+- `src/components/free-search-help.test.tsx`
+- `src/components/free-search-help.tsx`
+- `src/components/manual-search-gps.tsx`
+- `src/components/problem-assistant.tsx`
+- `src/components/search-municipality-choice.tsx`
+- `src/components/ui/searchable-choice.tsx`
+- `src/lib/home-premium-search-r4.test.ts`
+- `src/lib/home-visual-preservation.test.ts`
+- `src/lib/neighborhood-sources.test.ts`
+- `src/lib/problem-triage.functions.ts`
+- `src/lib/technician-city-coverage-search.test.ts`
+- `src/lib/technician-proximity-ranking.test.ts`
+- `src/lib/technician-registration-wizard.test.ts`
+- `src/lib/technician-search-compact-ui.test.ts`
+- `src/lib/technicians.functions.test.ts`
+- `src/lib/technicians.functions.ts`
+- `src/routes/index.tsx`
+- `src/routes/tecnicos.index.tsx`
+
+**Tipos Supabase — 1**
+
+- `src/integrations/supabase/types.ts`
+
+### Próximas rodadas e condições de GO
+
+- **R2/3 — integração isolada:** confirmar novamente os HEADs reais antes de qualquer merge normal. Partir da branch checkpoint, integrar a release por merge de dois pais, resolver 32 conflitos não documentais por contrato (8 Admin/CRM, 20 busca/funil/Home, 3 CI/scripts e 1 tipos Supabase), reaplicar as quatro resoluções documentadas; confrontar ambos os lados e os testes, sem escolher globalmente ours/theirs. Preservar edição admin e regras de segurança de main, comportamento público H5G, localização CEP/bairro, SSR/SEO e LPs por paridade de blob; nenhum bypass em gate. Tipagem não implica SQL aplicado. Rever dependências de backend e flags; alterações que exijam migrations ou ativação produtiva aguardam autorização e procedimento específico, e não devem ser publicadas por esta sincronização. Em caso de novos conflitos concorrentes, proteger ambos os SHAs e atualizar a base sem force push. Não promover a main divergente.
+- **R3/3 — homologação e sincronização:** gates direcionados e CI integral da candidata + build; smoke de 390/768/1440 e privacidade; checar compatibilidade das frentes administrativas com o backend hospedado sem gravar dados; merge somente quando seguro (sem substituir história), verificar relação com a release de produção. Lovable: exclusivamente leitura/preview/sincronização Git, nenhuma fila, geração, Max Mode ou consumo de créditos; na consulta anterior o conector retornou Internal error e o navegador não tinha sessão, portanto paridade Lovable **não confirmada**. Requer conexão funcional e comprovação do commit exato antes de declarar sincronizado. Não fazer redeploy somente para igualar SHAs se runtime já idêntico; se candidata alterar runtime, publicar uma única release somente após gates/compatibilidade e rollback confirmados. Não bloquear o portal atual por essa reconciliação.
+
+**Status:** R1 documental preparada; R2/R3 pendentes. Pilar 1 continua publicado e tecnicamente homologado; nenhuma publicação adicional nesta rodada. O trabalho de Admin 360, CRM, SEO e demais PRs deve continuar protegido; não promover mudanças planejadas como implementadas.
