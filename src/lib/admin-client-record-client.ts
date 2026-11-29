@@ -7,6 +7,7 @@ export type ClientRecordRpc = (name: RpcName, args: Record<string, unknown>) =>
 export type ClientRecord = ClientState & {
   name: string; city: { id: number; name: string; uf: string } | null;
   email: string | null; phone: string | null;
+  authUserId: string | null; accountExists: boolean;
 };
 type Receipt = { id: string; revision: number; active: boolean; archived: boolean };
 export type PendingClientCommand = {
@@ -30,9 +31,20 @@ const code = (error: unknown) => object(error)?.code;
 const textOrNull = (v: unknown, limit: number): v is string | null =>
   v === null || (typeof v === "string" && v.length > 0 && v.length <= limit);
 
+/** A linked ficha is nested under its exact account, never matched by contact or name. */
+export function linkedClientRecord(value: unknown): ClientRecord | null {
+  const row = object(value);
+  if (!row || !validId(row.auth_user_id) || row.user_key !== 'account:' + row.auth_user_id) return null;
+  const nested = object(row.linked_client);
+  if (!nested || !validId(nested.record_id)) return null;
+  const record = parseClientRecord(nested, nested.record_id);
+  return record && record.authUserId === row.auth_user_id && record.accountExists ? record : null;
+}
+
 /** List actions require exact manual identity; names/phones never identify a record. */
 export function manualClientId(value: unknown): string | null {
   const row = object(value);
+  if (row && 'linked_client' in row) return linkedClientRecord(row)?.recordId ?? null;
   if (!row || typeof row.record_key !== "string" || !row.record_key.startsWith("client-record:"))
     return null;
   const id = row.record_key.slice("client-record:".length);
@@ -46,12 +58,18 @@ export function parseClientRecord(value: unknown, expectedId: string): ClientRec
   const row = object(value);
   if (!row || !validId(expectedId) || row.record_id !== expectedId ||
     row.record_key !== "client-record:" + expectedId || row.role !== "cliente" ||
-    row.origin !== "manual" || row.auth_user_id !== null || !validRevision(row.revision) ||
+    row.origin !== "manual" || (row.auth_user_id !== null && !validId(row.auth_user_id)) || !validRevision(row.revision) ||
     typeof row.name !== "string" || row.name.trim().length < 3 || row.name.length > 120 ||
     typeof row.admin_active !== "boolean" || typeof row.archived !== "boolean" ||
     typeof row.contact_restricted !== "boolean" || (row.archived && row.admin_active) ||
     !textOrNull(row.email, 254) || !textOrNull(row.phone, 14) ||
     (row.phone !== null && !/^\+55[1-9]{2}[2-9][0-9]{7,8}$/.test(row.phone))) return null;
+  // A1.2 readback has no account flags; A1.6 requires both when an association exists.
+  if (row.auth_user_id === null) {
+    if ((row.account_exists !== undefined && row.account_exists !== false) ||
+        (row.account_restricted !== undefined && row.account_restricted !== false)) return null;
+  } else if (typeof row.account_exists !== "boolean" || typeof row.account_restricted !== "boolean" ||
+      (row.account_exists === false && row.account_restricted !== true)) return null;
   let city: ClientRecord["city"] = null;
   if (row.city_ibge_id === null) {
     if (row.city !== null || row.uf !== null) return null;
@@ -65,7 +83,9 @@ export function parseClientRecord(value: unknown, expectedId: string): ClientRec
     recordId: expectedId, revision: row.revision, name: row.name, city,
     email: row.email, phone: row.phone, active: row.admin_active, archived: row.archived,
     contactRestricted: row.contact_restricted,
-    accountRestricted: false, // No Auth account exists for a manual record.
+    authUserId: row.auth_user_id as string | null,
+    accountExists: row.account_exists === true,
+    accountRestricted: row.account_restricted === true,
   };
 }
 
@@ -110,6 +130,7 @@ function matchesReadback(record: ClientRecord, receipt: Receipt, pending: Pendin
   if (record.recordId !== receipt.id || record.revision !== receipt.revision ||
     record.active !== receipt.active || record.archived !== receipt.archived) return false;
   const { intent, before } = pending;
+  if (record.authUserId !== (before?.authUserId ?? null)) return false;
   const f = intent.fields;
   if (record.name !== (f ? f.name : before?.name) ||
     (record.city?.id ?? null) !== (f ? f.cityId : before?.city?.id ?? null)) return false;

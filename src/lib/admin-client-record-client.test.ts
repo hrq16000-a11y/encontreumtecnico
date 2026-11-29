@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { prepareAdminClientIntent } from "./admin-client-crud-intent";
 import {
-  canCreateClientRecord, executeClientCommand, manualClientId, parseClientRecord,
+  canCreateClientRecord, executeClientCommand, linkedClientRecord, manualClientId, parseClientRecord,
   readClientRecord, type PendingClientCommand,
 } from "./admin-client-record-client";
 
@@ -119,5 +119,26 @@ describe("A1.4 contrato do editor de clientes", () => {
     if (!restore.ok) throw new Error(restore.issues.join("; "));
     const result = await executeClientCommand(rpc, { intent: restore.value, before: archived });
     expect(result).toEqual({ kind: "confirmed", record: parseClientRecord(restored, id) });
+  });
+});
+
+describe("A1.6 identidade exata após prova", () => {
+  const linked = {...syntheticRecord, revision: 2, auth_user_id: other, account_exists: true, account_restricted: false};
+  const row = {user_key: "account:" + other, record_key: "account:" + other, auth_user_id: other, roles: ["cliente"], linked_client: linked};
+  it("abre uma única ficha vinculada por UUID e recusa associação divergente", () => {
+    expect(manualClientId(row)).toBe(id);
+    expect(linkedClientRecord(row)?.authUserId).toBe(other);
+    expect(linkedClientRecord(row)?.accountExists).toBe(true);
+    expect(manualClientId({...row, user_key: "account:" + id})).toBeNull();
+    expect(manualClientId({...row, linked_client: {...linked, auth_user_id: requestId}})).toBeNull();
+    expect(manualClientId({...row, linked_client: {...linked, account_exists: false}})).toBeNull();
+    expect(parseClientRecord({...linked, account_restricted: undefined}, id)).toBeNull();
+    expect(parseClientRecord({...linked, account_exists: false, account_restricted: true}, id)?.accountRestricted).toBe(true);
+    expect(parseClientRecord({...syntheticRecord, account_exists: true}, id)).toBeNull();
+  });
+  it("não confirma gravação cujo vínculo mudou durante a releitura", async () => {
+    const pending = create();
+    const rpc = vi.fn().mockResolvedValueOnce(ok(receipt)).mockResolvedValueOnce(ok({...linked, revision: 1}));
+    expect((await executeClientCommand(rpc,pending)).kind).toBe("uncertain");
   });
 });
