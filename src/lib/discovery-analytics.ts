@@ -1,3 +1,4 @@
+import { isServiceModality, type ServiceModality } from "./service-modality-contract";
 /** Existing optional analytics bridge. No user-entered strings or identifiers
  * are forwarded. Consent is checked at the moment of each semantic event. */
 export function analyticsAllowed(raw: string | null): boolean {
@@ -12,11 +13,12 @@ export function discoveryAnalyticsAllowed(): boolean {
 export type DiscoveryEvent =
   | "search_started" | "search_completed" | "search_no_results"
   | "triage_started" | "triage_completed" | "specialty_suggested" | "specialty_confirmed"
-  | "location_selected" | "technician_profile_viewed"
+  | "location_selected" | "service_modality_selected" | "technician_profile_viewed"
   | "contact_funnel_opened" | "contact_funnel_step_completed" | "contact_funnel_completed"
   | "request_created" | "whatsapp_clicked";
 
 type DiscoveryProperties = {
+  modality?: ServiceModality;
   step?: number;
   record_kind?: "contact_message" | "service_request";
   local_only?: boolean;
@@ -31,6 +33,7 @@ export function trackDiscoveryEvent(event: DiscoveryEvent, props: DiscoveryPrope
   const safe: Record<string, boolean | number | string> = {};
   if (event === "contact_funnel_step_completed" && typeof props.step === "number" && Number.isInteger(props.step) && props.step >= 1 && props.step <= 3) safe["step"] = props.step;
   if ((event === "request_created" || event === "whatsapp_clicked") && (props.record_kind === "contact_message" || props.record_kind === "service_request")) safe["record_kind"] = props.record_kind;
+  if (event === "service_modality_selected" && isServiceModality(props.modality)) safe["modality"] = props.modality;
   if (event === "search_started") {
     if (typeof props.has_specialty === "boolean") safe["has_specialty"] = props.has_specialty;
     if (typeof props.has_city === "boolean") safe["has_city"] = props.has_city;
