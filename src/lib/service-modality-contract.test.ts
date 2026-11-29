@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { declaredServiceModalities, serviceModalityMatch } from "./service-modality-contract";
+import { declaredServiceModalities, serviceModalityMatch, publicServiceModalitySummary, suggestServiceModality } from "./service-modality-contract";
 
 describe("declarações explícitas de modalidade", () => {
   it("não infere modalidade de transporte ou ferramentas", () => {
@@ -12,5 +12,25 @@ describe("declarações explícitas de modalidade", () => {
   it("não presume que híbrido significa qualquer outra modalidade", () => {
     expect(serviceModalityMatch(["hybrid"], "remote")).toBe("not_declared");
     expect(serviceModalityMatch(["remote"], "remote")).toBe("declared");
+  });
+});
+
+describe("apresentação e orientação inicial", () => {
+  it("explicita ausência de oferta e não revela conteúdo inesperado", () => {
+    expect(publicServiceModalitySummary(undefined)).toMatch(/não informadas/);
+    expect(publicServiceModalitySummary(["telefone privado", "remote", "remote"])).toBe("Modalidades declaradas: Suporte remoto. Confirme disponibilidade.");
+    expect(publicServiceModalitySummary(["bench"])).toContain("logística a combinar");
+    expect(publicServiceModalitySummary(["hybrid"])).not.toContain("Suporte remoto");
+  });
+  it("orienta falhas físicas e indisponibilidade da conexão sem prometer remoto", () => {
+    for (const problem of ["Notebook não liga", "Celular não carrega", "TV sem imagem", "Internet cai constantemente"]) {
+      expect(suggestServiceModality("computadores", problem)).not.toMatch(/remoto/i);
+    }
+    expect(suggestServiceModality("computadores", "Preciso configurar o notebook, que liga normalmente e está com internet")).toMatch(/remoto pode ser uma opção/);
+  });
+  it("não presume oferta a partir da especialidade, de texto vago ou conexão negada", () => {
+    expect(suggestServiceModality("software", "Preciso de ajuda")).toMatch(/não há informação suficiente/);
+    expect(suggestServiceModality("Todas", "Configurar servidor sem internet")).not.toMatch(/remoto/i);
+    expect(suggestServiceModality("cftv", "Preciso instalar câmeras")).toMatch(/presencial/);
   });
 });

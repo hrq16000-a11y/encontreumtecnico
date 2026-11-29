@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, BriefcaseBusiness, MapPin, Sparkles, Wrench } from "lucide-react";
+import { publicServiceModalitySummary } from "@/lib/service-modality-contract";
 import type { PublicTechnician } from "@/lib/technicians.functions";
 import { TechnicianAvatar } from "@/components/technician-avatar";
 import { hasPublicTechnicianPhoto } from "@/lib/public-avatar-path";
@@ -137,7 +138,7 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
           {t.service_radius_km != null && Number.isFinite(t.service_radius_km) && t.service_radius_km >= 0 &&
             <p>Raio de deslocamento informado: {t.service_radius_km} km (não é a distância até você).</p>}
           {declaredCities.length === 0 && !(t.covers_entire_state === true && t.state_uf) && <p>Outros municípios não exibidos neste perfil.</p>}
-          <p>Confirme modalidade e disponibilidade no atendimento.</p>
+          <p>{publicServiceModalitySummary(t.service_modalities)}</p>
         </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 text-sm font-bold text-primary">

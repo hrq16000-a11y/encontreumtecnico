@@ -120,6 +120,12 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
     });
     expect(screen.queryByRole("link", { name: /telefone|WhatsApp/i })).toBeNull();
   });
+  it("diferencia modalidade explícita de oferta desconhecida", () => {
+    const { rerender } = render(<PublicTechnicianProfile technician={profile} />);
+    expect(screen.getByText(/Modalidades não informadas/)).toBeTruthy();
+    rerender(<PublicTechnicianProfile technician={{ ...profile, service_modalities: ["onsite"] }} />);
+    expect(screen.getByText(/Modalidades declaradas: Visita presencial/)).toBeTruthy();
+  });
   it("interliga municípios adicionais ao filtro oficial sem inferir localização precisa", () => {
     render(<PublicTechnicianProfile technician={{ ...profile, coverage_cities: [
       { id: 4207304, name: "Imbituba", uf: "SC" },

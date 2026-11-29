@@ -7,6 +7,7 @@ import {
   ChevronRight, Copy, GraduationCap, Handshake, LockKeyhole, MapPin, Share2,
   MessageSquareText, MonitorCheck, Navigation, Sparkles, Wrench,
 } from "lucide-react";
+import { publicServiceModalitySummary } from "@/lib/service-modality-contract";
 import type { PublicTechnician } from "@/lib/technicians.functions";
 import { parseProfessionalBio } from "@/lib/technician-profile-enrichment";
 import { TechnicianAvatar } from "@/components/technician-avatar";
@@ -320,6 +321,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                 pelo técnico, não georreferenciamento de sua residência nem garantia de deslocamento,
                 tempo de chegada ou disponibilidade.
               </p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">{publicServiceModalitySummary(t.service_modalities)}</p>
               <div className="mt-4 flex flex-wrap gap-3 text-sm">
                 <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: t.city, regiao: "", uf: t.state_uf ?? "" }}
                   className="font-semibold text-primary underline-offset-4 hover:underline">
