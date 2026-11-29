@@ -119,6 +119,11 @@ describe("R22 — auditoria de JSON-LD das rotas públicas (head real, dados sin
     expect(errors).toContain("item final divergente");
     expect(errors).toContain("campo de contato/endereço não autorizado");
     expect(errors).not.toContain("000000");
+    const organization = { "@context": "https://schema.org", "@type": "Organization", name: "Sintético", url: SITE, sameAs: ["https://example.com/", ["https://wa.me/000000", "mailto:fixture@example.invalid"]] };
+    const arrayErrors = auditJsonLdDocument(withNodes([organization]), { canonical }).errors;
+    expect(arrayErrors.filter(error => error.includes("link de contato privado"))).toHaveLength(2);
+    expect(arrayErrors.join(";")).not.toContain("000000");
+    expect(arrayErrors.join(";")).not.toContain("fixture@example.invalid");
   });
 
   it("reprova divergências de FAQ, Article, canonical e o schema de página inexistente", () => {
