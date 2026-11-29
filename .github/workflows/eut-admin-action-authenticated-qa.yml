@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/components/admin-technician-manager.tsx'
+      - 'src/components/admin-technician-360-sheet.tsx'
+      - 'src/lib/admin-technician-audit-history.ts'
       - 'src/lib/admin-technician-action-confirmation.ts'
       - 'src/lib/admin-technician-action-confirmation.test.ts'
       - '.github/qa/eut-admin-346/**'
@@ -12,12 +14,18 @@ permissions:
 jobs:
   authenticated-rpc:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Install project and isolated browser dependencies
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
           version: '2.81.3'
@@ -45,3 +53,10 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"
       - name: Authenticate synthetic owner and verify RPC, RLS, auditing and negatives
         run: node --experimental-strip-types .github/qa/eut-admin-346/authenticated-check.mjs
+      - name: Upload isolated 360 responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eut-admin-360-responsive-qa
+          path: ${{ runner.temp }}/eut-admin-360-*.png
+          if-no-files-found: ignore

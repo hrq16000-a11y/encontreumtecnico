@@ -32,10 +32,14 @@ const ACTION_NAMES: Record<Action, string> = {
 };
 
 /** Read and write only through explicitly admin-guarded RPCs. Never use auth.admin in the browser. */
-export function AdminAccountsManager({ initialFilter = "todos", lockFilter = false }: {
-  initialFilter?: Filter; lockFilter?: boolean;
+export function AdminAccountsManager({ initialFilter = "todos", lockFilter = false, initialLayout = "cards", exactAccountId, onUpdated }: {
+  initialFilter?: Filter; lockFilter?: boolean; initialLayout?: "cards" | "table"; exactAccountId?: string; onUpdated?: () => void;
 }) {
+  const exactMode = exactAccountId !== undefined;
+  const exactId = exactAccountId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(exactAccountId)
+    ? exactAccountId.toLowerCase() : null;
   const [filter, setFilter] = useState<Filter>(initialFilter);
+  const [layout, setLayout] = useState<"cards" | "table">(initialLayout);
   const [draftSearch, setDraftSearch] = useState(() => typeof window === "undefined" ? "" :
     new URLSearchParams(window.location.search).get("q")?.slice(0, 80) ?? "");
   const [search, setSearch] = useState(draftSearch);
@@ -55,8 +59,14 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   const [bulkAction, setBulkAction] = useState<"block_account" | "unblock_account" | null>(null);
   const [bulkReason, setBulkReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (detailId) document.getElementById("eut-admin-account-detail")?.focus();
+  }, [detailId]);
+
+  useEffect(() => {
+    if (exactMode) return;
     const params = new URLSearchParams(window.location.search);
     const recordId = params.get("registro");
     const deepLinkedSearch = recordId && /^[a-f0-9-]{36}$/i.test(recordId) ? recordId : params.get("busca");
@@ -65,27 +75,56 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
     setDraftSearch(cleaned);
     setSearch(cleaned);
     setPage(0);
-  }, []);
+  }, [exactMode]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     // Never leave controls for the previous filter/page actionable during a new read.
     setSnapshot(null);
+    setDetailId(null);
     setSelection(null);
     setSelectedIds(new Set());
     setBulkAction(null);
     void (async () => {
       try {
-        const { data, error: queryError } = await db.rpc("eut_admin_accounts_snapshot", {
-          _search: search, _filter: filter, _page: page,
-        });
+        if (exactMode && !exactId) {
+          setError("Identificador de conta inválido. Nenhuma operação disponível.");
+          return;
+        }
+        const args = exactMode
+          ? { _search: exactId!, _filter: "todos", _page: 0 }
+          : { _search: search, _filter: filter, _page: page };
+        const { data, error: queryError } = await db.rpc("eut_admin_accounts_snapshot", args);
         if (!active) return;
         if (queryError || !data || !Array.isArray(data.accounts)) {
           setSnapshot(null);
           setError("Não foi possível carregar a gestão de contas. Confirme a sessão administrativa e as permissões.");
         } else {
-          setSnapshot(data as Snapshot);
+          const nextSnapshot = data as Snapshot;
+          if (exactMode) {
+            const matches = nextSnapshot.accounts.filter((account) => account.id === exactId);
+            if (matches.length !== 1) {
+              setSnapshot(null);
+              setError("Conta exata não localizada. Nenhuma edição foi liberada.");
+              return;
+            }
+            setSnapshot({ ...nextSnapshot, total: 1, page: 0, page_size: 1,
+              accounts: matches, blocked_phones: [],
+              audit: (nextSnapshot.audit ?? []).filter((event) => event.subject_user_id === exactId) });
+            setError(null);
+            return;
+          }
+          // If the result set shrinks, recover the last valid server-side page.
+          // Never show stale records or apply bulk actions while reloading it.
+          const pageSize = Number.isFinite(nextSnapshot.page_size) && nextSnapshot.page_size > 0
+            ? nextSnapshot.page_size : 20;
+          const lastPage = Math.max(0, Math.ceil(Math.max(0, nextSnapshot.total) / pageSize) - 1);
+          if (page > lastPage) {
+            setPage(lastPage);
+            return;
+          }
+          setSnapshot(nextSnapshot);
           setError(null);
         }
       } catch {
@@ -95,7 +134,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       }
     })();
     return () => { active = false; };
-  }, [filter, page, search, version]);
+  }, [filter, page, search, version, exactMode, exactId]);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -104,7 +143,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   }, [filter, page, search]);
 
   function choose(action: Action, user: Account | null = null, block: PhoneBlock | null = null) {
-    if (bulkBusy) return;
+    if (bulkBusy || loading || (exactMode && (!exactId || user?.id !== exactId || !snapshot?.accounts.some((account) => account.id === exactId)))) return;
     if (user?.is_admin) {
       setError("Contas administrativas não podem ser alteradas por este módulo.");
       return;
@@ -181,7 +220,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
 
   async function apply(event: FormEvent) {
     event.preventDefault();
-    if (busy || bulkBusy || !selection) return;
+    if (busy || bulkBusy || !selection || (exactMode && (!exactId || selection.user?.id !== exactId || loading || !snapshot?.accounts.some((account) => account.id === exactId && !account.is_admin)))) return;
     const justification = reason.trim();
     if (justification.length < 8 || justification.length > 400) {
       setError("Informe um motivo de 8 a 400 caracteres.");
@@ -240,6 +279,17 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
         const { data, error: actionError } = await db.rpc("eut_admin_contact_action", args);
         if (actionError) throw actionError;
         if (!data?.ok || data?.action !== selection.action) throw new Error("O banco não confirmou a alteração.");
+        if (exactMode && (selection.action === "block_account" || selection.action === "unblock_account")) {
+          const { data: verifiedData, error: verifyError } = await db.rpc("eut_admin_accounts_snapshot", {
+            _search: exactId!, _filter: "todos", _page: 0,
+          });
+          const confirmed = (verifiedData as Snapshot | null)?.accounts?.find((row) => row.id === exactId);
+          if (verifyError || !confirmed || confirmed.blocked_account !== (selection.action === "block_account")) {
+            setSelection(null);
+            setError("A operação pode ter sido gravada, mas não foi confirmada pela releitura. Atualize antes de tentar novamente.");
+            return;
+          }
+        }
       }
       const completed = ACTION_NAMES[selection.action];
       setSelection(null);
@@ -248,9 +298,15 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       setVersion((v) => v + 1);
     } catch (e) {
       setError("Não foi possível concluir a ação. " + (e instanceof Error ? e.message.slice(0, 240) : "Consulte o suporte."));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); if (exactMode) onUpdated?.(); }
   }
 
+  const detailAccount = snapshot?.accounts.find((account) => account.id === detailId) ?? null;
+  function closeDetail() {
+    const trigger = detailId ? document.getElementById(`eut-admin-open-detail-${layout}-${detailId}`) : null;
+    setDetailId(null);
+    trigger?.focus();
+  }
   const maxPage = snapshot ? Math.max(1, Math.ceil(snapshot.total / snapshot.page_size)) : 1;
   const eligibleAccounts = (snapshot?.accounts ?? []).filter((account) => !account.is_admin);
   const allSelected = eligibleAccounts.length > 0 && eligibleAccounts.every((account) => selectedIds.has(account.id));
@@ -258,7 +314,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   const actionableCount = selectedAccounts.filter((account) => bulkAction === "block_account"
     ? !account.blocked_account : account.blocked_account).length;
   return <section aria-label="Contas e bloqueios administrativos" className="mt-2 space-y-5">
-    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+    {initialLayout === "cards" && <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
       <div className="flex items-center gap-3">
         <ShieldCheck className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
         <div>
@@ -269,8 +325,20 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
           </p>
         </div>
       </div>
-    </div>
-    <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
+    </div>}
+    {initialLayout === "table" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3">
+      <div>
+        <h3 className="text-base font-bold text-foreground">{exactMode ? "Conta selecionada" : "Contas cadastradas"}</h3>
+        <p className="text-xs text-muted-foreground">Visualização de identidades autorizadas; contatos permanecem mascarados.</p>
+      </div>
+      <div role="group" aria-label="Modo de visualização" className="inline-flex rounded-lg border border-input bg-background p-1">
+        <button type="button" aria-pressed={layout === "table"} onClick={() => setLayout("table")}
+          className={"min-h-10 rounded-md px-3 text-sm font-semibold " + (layout === "table" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>Tabela</button>
+        <button type="button" aria-pressed={layout === "cards"} onClick={() => setLayout("cards")}
+          className={"min-h-10 rounded-md px-3 text-sm font-semibold " + (layout === "cards" ? "bg-primary text-primary-foreground" : "hover:bg-accent")}>Cartões</button>
+      </div>
+    </div>}
+    {!exactMode && <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
       <label className="sr-only" htmlFor="eut-admin-account-search">Pesquisar contas</label>
       <input id="eut-admin-account-search" value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)}
         placeholder="Buscar por nome, e-mail ou identificador" maxLength={80}
@@ -278,8 +346,8 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       <button type="submit" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">
         <Search className="h-4 w-4" aria-hidden="true" /> Buscar
       </button>
-    </form>
-    {!lockFilter && <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Filtro de contas">
+    </form>}
+    {!exactMode && !lockFilter && <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Filtro de contas">
       {FILTERS.map((item) => <button key={item.value} type="button"
         aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPage(0); setSelection(null); setSelectedIds(new Set()); setBulkAction(null); }}
         className={"min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold " +
@@ -322,10 +390,10 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       <p role="status" className="text-sm text-muted-foreground">
         {loading ? "Consultando contas…" : !snapshot ? "Consulta indisponível" : `${snapshot.total} conta(s) · página ${page + 1} de ${maxPage}`}
       </p>
-      <button type="button" onClick={() => setVersion((v) => v + 1)}
+      <button type="button" onClick={() => setVersion((v) => v + 1)} disabled={busy || loading}
         className="min-h-10 rounded-lg border border-input px-4 text-sm text-foreground hover:bg-accent">Atualizar</button>
     </div>
-    {snapshot && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3" aria-label="Organização dos cadastros">
+    {!exactMode && snapshot && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3" aria-label="Organização dos cadastros">
       <span className="text-xs font-semibold text-muted-foreground">Por data de cadastro:</span>
       <button type="button" disabled={loading || bulkBusy} onClick={() => { setPage(0); setSelectedIds(new Set()); setBulkAction(null); }}
         className="min-h-11 rounded-lg border border-input bg-background px-3 text-sm font-semibold">Mais recentes</button>
@@ -333,7 +401,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
         className="min-h-11 rounded-lg border border-input bg-background px-3 text-sm font-semibold">Cadastros mais antigos</button>
       <span className="text-xs text-muted-foreground">20 por página · ordem cronológica do banco</span>
     </div>}
-    {snapshot && <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4" aria-label="Ações em massa de contas">
+    {!exactMode && snapshot && <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4" aria-label="Ações em massa de contas">
       <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
         <input type="checkbox" checked={allSelected} disabled={busy || bulkBusy || !eligibleAccounts.length}
           onChange={() => setSelectedIds(allSelected ? new Set() : new Set(eligibleAccounts.map((account) => account.id)))} />
@@ -365,12 +433,65 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
         Nenhuma conta neste filtro. Usuários WordPress antigos só aparecem aqui após confirmar sua identidade no sistema novo.
       </div>}
-    <ul className="grid gap-3">
+    {layout === "table" && <div className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Lista operacional de contas">
+      <table className="w-full text-left text-sm" aria-label="Contas cadastradas">
+        <thead className="hidden border-b border-border bg-muted/40 text-xs font-semibold text-muted-foreground md:table-header-group">
+          <tr>
+            <th scope="col" className="w-10 px-3 py-3">Lote</th>
+            <th scope="col" className="px-3 py-3">Pessoa</th>
+            <th scope="col" className="hidden px-3 py-3 lg:table-cell">Papel</th>
+            <th scope="col" className="px-3 py-3">Situação</th>
+            <th scope="col" className="hidden px-3 py-3 lg:table-cell">Cadastro</th>
+            <th scope="col" className="px-3 py-3">Ações</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {snapshot?.accounts.map((account) => <tr key={account.id} className="block px-3 py-3 md:table-row md:px-0 md:py-0">
+            <td className="float-left mr-2 py-1 md:float-none md:px-3 md:py-3">
+              {!exactMode && !account.is_admin && <input type="checkbox" disabled={busy || bulkBusy}
+                checked={selectedIds.has(account.id)} onChange={() => toggleAccountSelection(account.id)}
+                aria-label={`Selecionar ${account.full_name}`} />}
+            </td>
+            <td className="block min-w-0 py-1 md:table-cell md:px-3 md:py-3">
+              <p className="break-words font-semibold text-foreground">{account.full_name}</p>
+              <p className="break-all text-xs text-muted-foreground">{account.masked_email ?? "Sem e-mail"}</p>
+              <p className="text-xs text-muted-foreground lg:hidden">{account.roles || "Papel não escolhido"}</p>
+            </td>
+            <td className="hidden px-3 py-3 text-xs text-muted-foreground lg:table-cell">{account.roles || "Papel não escolhido"}</td>
+            <td className="block py-1 text-xs text-muted-foreground md:table-cell md:px-3 md:py-3">
+              <span className={account.blocked_account || account.blocked_phone ? "font-semibold text-destructive" : "text-foreground"}>
+                {account.blocked_account ? "Conta banida" : account.blocked_phone ? "Telefone restrito" : account.is_admin ? "Administrador protegido" : "Sem bloqueio"}
+              </span>
+              {account.technician_status && <p className="mt-1">Técnico: {account.technician_status}</p>}
+            </td>
+            <td className="hidden px-3 py-3 text-xs text-muted-foreground lg:table-cell">{account.created_at ? new Date(account.created_at).toLocaleDateString("pt-BR") : "—"}</td>
+            <td className="block pt-2 md:table-cell md:px-3 md:py-3">
+              <button type="button" id={`eut-admin-open-detail-table-${account.id}`}
+                aria-label={`Ver ficha de ${account.full_name}`} aria-expanded={detailId === account.id}
+                aria-controls="eut-admin-account-detail" onClick={() => setDetailId(account.id)}
+                className="min-h-10 rounded-lg border border-primary/40 px-3 text-xs font-semibold text-primary hover:bg-accent">
+                Ver ficha
+              </button>
+              {!account.is_admin && <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => choose("edit_name", account)} disabled={busy || bulkBusy}
+                  className="min-h-10 rounded-lg border border-input px-3 text-xs font-semibold hover:bg-accent">Editar nome</button>
+                <button type="button" onClick={() => choose(account.blocked_account ? "unblock_account" : "block_account", account)}
+                  disabled={busy || bulkBusy} className="min-h-10 rounded-lg border border-input px-3 text-xs font-semibold hover:bg-accent">
+                  {account.blocked_account ? "Desbanir conta" : "Banir conta"}
+                </button>
+              </div>}
+              {account.is_admin && <span className="text-xs text-muted-foreground">Somente consulta</span>}
+            </td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>}
+    {layout === "cards" && <ul className="grid gap-3">
       {snapshot?.accounts.map((account) => <li key={account.id}
         className="rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            {!account.is_admin && <label className="mb-2 flex min-h-11 items-center gap-2 text-xs font-semibold text-muted-foreground">
+            {!exactMode && !account.is_admin && <label className="mb-2 flex min-h-11 items-center gap-2 text-xs font-semibold text-muted-foreground">
               <input type="checkbox" disabled={busy || bulkBusy} checked={selectedIds.has(account.id)}
                 onChange={() => toggleAccountSelection(account.id)} aria-label={`Selecionar ${account.full_name}`} /> Selecionar para lote
             </label>}
@@ -387,7 +508,13 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
               <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">Sem bloqueio</span>}
           </div>
         </div>
-        {!account.is_admin && <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4"><button type="button" id={`eut-admin-open-detail-cards-${account.id}`}
+                aria-label={`Ver ficha de ${account.full_name}`} aria-expanded={detailId === account.id}
+                aria-controls="eut-admin-account-detail" onClick={() => setDetailId(account.id)}
+                className="min-h-10 rounded-lg border border-primary/40 px-3 text-xs font-semibold text-primary hover:bg-accent">
+                Ver ficha
+              </button></div>
+        {!account.is_admin && <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => choose("edit_name", account)}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-accent">
             <Pencil className="h-4 w-4" aria-hidden="true" /> Editar nome</button>
@@ -400,15 +527,38 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
               <Ban className="h-4 w-4" aria-hidden="true" /> Banir conta</button>}
         </div>}
       </li>)}
-    </ul>
-    <div className="flex justify-between gap-2">
+    </ul>}
+    {detailAccount && <section id="eut-admin-account-detail" role="region" tabIndex={-1}
+      aria-label={`Ficha rápida de ${detailAccount.full_name}`}
+      className="scroll-mt-4 rounded-2xl border border-primary/30 bg-card p-4 outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-lg font-bold text-foreground">Ficha rápida · {detailAccount.full_name}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">Consulta restrita ao painel administrativo, com contatos mascarados.</p>
+        </div>
+        <button type="button" onClick={closeDetail}
+          className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold hover:bg-accent">Fechar ficha</button>
+      </div>
+      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
+        <div><dt className="text-xs text-muted-foreground">Papel</dt><dd className="mt-1 font-semibold">{detailAccount.roles || "Não definido"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">E-mail mascarado</dt><dd className="mt-1 break-all">{detailAccount.masked_email || "Indisponível"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Telefone mascarado</dt><dd className="mt-1">{detailAccount.masked_phone || "Indisponível"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">E-mail confirmado</dt><dd className="mt-1">{detailAccount.email_confirmed ? "Sim" : "Não"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Conta</dt><dd className="mt-1">{detailAccount.blocked_account ? "Banida" : detailAccount.is_admin ? "Administrador protegido" : "Sem banimento"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Telefone</dt><dd className="mt-1">{detailAccount.blocked_phone ? "Restrito" : "Sem restrição"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Perfil técnico</dt><dd className="mt-1">{detailAccount.technician_status || "Status indisponível"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Cadastro</dt><dd className="mt-1">{detailAccount.created_at ? new Date(detailAccount.created_at).toLocaleDateString("pt-BR") : "Indisponível"}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Identificador interno</dt><dd className="mt-1 break-all font-mono text-xs">{detailAccount.id}</dd></div>
+      </dl>
+    </section>}
+    {!exactMode && <div className="flex justify-between gap-2">
       <button type="button" disabled={loading || page===0} onClick={() => setPage((x) => Math.max(0,x-1))}
         className="min-h-11 rounded-lg border border-input px-4 text-sm text-foreground disabled:opacity-40">Anterior</button>
       <button type="button" disabled={loading || !snapshot || (page+1)*snapshot.page_size>=snapshot.total}
         onClick={() => setPage((x) => x + 1)}
         className="min-h-11 rounded-lg border border-input px-4 text-sm text-foreground disabled:opacity-40">Próximo</button>
-    </div>
-    <section className="rounded-2xl border border-border bg-card p-5" aria-label="Telefones restritos">
+    </div>}
+    {!exactMode && <section className="rounded-2xl border border-border bg-card p-5" aria-label="Telefones restritos">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-bold text-foreground"><Smartphone className="h-5 w-5" aria-hidden="true" /> Telefones restritos</h3>
         <div className="flex gap-2">
@@ -428,7 +578,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
             className="min-h-10 rounded-lg border border-input px-3 text-sm text-foreground hover:bg-accent">Desbloquear telefone</button>
         </li>)}
       </ul>}
-    </section>
+    </section>}
     <section className="rounded-2xl border border-border bg-card p-5" aria-label="Auditoria de bloqueios">
       <button type="button" onClick={() => setShowAudit((x) => !x)} aria-expanded={showAudit}
         className="flex min-h-11 w-full items-center justify-between text-left text-sm font-bold text-foreground">

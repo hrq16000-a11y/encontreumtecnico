@@ -29,20 +29,20 @@ describe("Rodada 2: central única de usuários", () => {
     const hub = read("src/components/admin-users-hub.tsx");
     const accounts = read("src/components/admin-accounts-manager.tsx");
     const directory = read("src/components/admin-technician-unified-directory.tsx");
-    expect(hub).toContain('<UnifiedUsersList key="todos" role="todos" openAccount={openManagedAccount} />');
-    expect(hub).toContain('<UnifiedUsersList key="clientes" role="cliente" openAccount={openManagedAccount} />');
-    expect(hub).toContain('<UnifiedUsersList key="tecnicos" role="tecnico" openAccount={openManagedAccount} />');
+    expect(hub).toContain('<UnifiedUsersList key="todos" role="todos" openTarget={setManagedTarget} returnRevision={returnRevision} />');
+    expect(hub).toContain('<UnifiedUsersList key="clientes" role="cliente" openTarget={setManagedTarget} returnRevision={returnRevision} />');
+    expect(hub).toContain('<UnifiedUsersList key="tecnicos" role="tecnico" openTarget={setManagedTarget} returnRevision={returnRevision} />');
     expect(hub).toContain('adminDb.rpc("eut_admin_users_unified_360"');
     expect(hub).toContain('queryError?.code === "PGRST202" || queryError?.code === "42883"');
-    expect(hub).toContain("if (missingRpc) {");
+    expect(hub).toContain('if (missingRpc) {');
     expect(hub).toContain('initialFilter={role === "todos" ? "todos" : role === "tecnico" ? "tecnicos" : "clientes"}');
-    expect(hub).toContain('<AdminAccountsManager key={managedAccountId} initialFilter="todos" lockFilter />');
-    expect(hub).toContain('new URLSearchParams(window.location.search).get("perfil")');
-    expect(hub).toContain('url.searchParams.set("registro", accountId)');
-    expect(hub).not.toContain('initialLayout="table"');
-    expect(accounts).not.toContain("initialLayout");
-    expect(hub).toContain('initialFilter="tecnicos" lockFilter');
-    expect(hub).toContain("<AdminTechnicianUnifiedDirectory adminOwnerId={adminOwnerId} />");
+    expect(hub).toContain('lockFilter initialLayout="table" />');
+    expect(hub).toContain('exactAccountId={managedTarget.id}');
+    expect(hub).toContain('selectedTechnicianId={managedTarget.id}');
+    expect(hub).toContain('exactRecord={managedTarget}');
+    expect(hub).not.toContain("<AdminTechnicianUnifiedDirectory");
+    expect(hub).toContain('params={{ secao: "tecnicos" }}');
+    expect(hub).toContain('aria-label="Administradores cadastrados"');
     expect(hub).toContain('.from("user_roles")');
     expect(hub).toContain('.eq("role", "admin")');
     expect(accounts).toContain('db.rpc("eut_admin_accounts_snapshot"');
@@ -51,6 +51,20 @@ describe("Rodada 2: central única de usuários", () => {
     expect(directory).toContain('eut_admin_technician_registry_list');
     expect(hub).not.toContain('auth.admin');
     expect(hub).not.toContain('service_role');
+  });
+  it("mostra tabelas operacionais compactas sem criar nova fonte de dados", () => {
+    const hub = read("src/components/admin-users-hub.tsx");
+    const accounts = read("src/components/admin-accounts-manager.tsx");
+    expect(hub).toContain('initialLayout="table"');
+    expect(accounts).toContain('aria-label="Contas cadastradas"');
+    expect(accounts).toContain('aria-label="Modo de visualização"');
+    expect(accounts).toContain('md:table-header-group');
+    expect(accounts).toContain('block px-3 py-3 md:table-row');
+    expect(accounts).toContain('initialLayout = "cards"');
+    expect(accounts).toContain('masked_email');
+    expect(accounts).toContain('db.rpc("eut_admin_accounts_snapshot"');
+    expect(accounts).not.toMatch(/\bauth\.admin\.[A-Za-z_$][\w$]*\s*\(/);
+    expect(accounts).not.toContain("service_role");
   });
   it("centraliza o menu sem apagar os caminhos legados ou alterar banco", () => {
     const navigation = read("src/components/admin-navigation.tsx");
@@ -84,5 +98,14 @@ describe("Rodada 2: central única de usuários", () => {
       expect(hub).toContain('section: "' + section + '"');
     expect(hub).toContain('to="/admin/$secao"');
     expect(page).toContain('<AdminContactsDashboard adminId={user.id} />');
+  });
+  it("oferece recuperação da lista de admins sem refazer a navegação ou alterar contas", () => {
+    const hub = read("src/components/admin-users-hub.tsx");
+    expect(hub).toContain("const [refreshRevision, setRefreshRevision] = useState(0)");
+    expect(hub).toContain("}, [page, pageSize, oldestFirst, refreshRevision, returnRevision]);");
+    expect(hub).toContain("onClick={() => setRefreshRevision((revision) => revision + 1)}");
+    expect(hub).toContain('{error ? "Tentar novamente" : "Atualizar lista"}');
+    expect(hub).toContain('disabled={loading}');
+    expect(hub).toContain("if (active) setLoading(false)");
   });
 });
