@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canBulkAct,
+  matchesTechnicianCatalogFilter,
   orderTechnicians,
   technicianState,
   type DirectoryActionRow,
@@ -62,5 +63,29 @@ describe("visualização e operações em lote de técnicos", () => {
     expect(
       technicianState({ ...imported, registry: { archived: true, admin_active: false } }),
     ).toBe("inactive");
+  });
+});
+
+
+describe("completude do catálogo administrativo", () => {
+  it("identifica categoria e serviço ausentes de forma independente, sem inferir por procedência", () => {
+    const none = { categorySlugs: [], serviceSlugs: [] };
+    const hasCategory = { categorySlugs: ["computadores"], serviceSlugs: [] };
+    const hasService = { categorySlugs: [], serviceSlugs: ["manutencao-pc"] };
+    const complete = { categorySlugs: ["computadores"], serviceSlugs: ["manutencao-pc"] };
+    expect(matchesTechnicianCatalogFilter(none, "missing")).toBe(true);
+    expect(matchesTechnicianCatalogFilter(hasCategory, "missing")).toBe(true);
+    expect(matchesTechnicianCatalogFilter(hasService, "missing")).toBe(true);
+    expect(matchesTechnicianCatalogFilter(complete, "missing")).toBe(false);
+    expect(matchesTechnicianCatalogFilter(hasCategory, "missing-category")).toBe(false);
+    expect(matchesTechnicianCatalogFilter(hasService, "missing-service")).toBe(false);
+    expect(matchesTechnicianCatalogFilter(hasService, "missing-category")).toBe(true);
+    expect(matchesTechnicianCatalogFilter(hasCategory, "missing-service")).toBe(true);
+  });
+  it("não trata dados históricos desconhecidos ou demonstrações como fichas incompletas", () => {
+    expect(matchesTechnicianCatalogFilter({}, "missing")).toBe(false);
+    expect(matchesTechnicianCatalogFilter({ categorySlugs: [] }, "missing")).toBe(false);
+    expect(matchesTechnicianCatalogFilter({ categorySlugs: [], serviceSlugs: [], demo: true }, "missing")).toBe(false);
+    expect(matchesTechnicianCatalogFilter({}, "all")).toBe(true);
   });
 });
