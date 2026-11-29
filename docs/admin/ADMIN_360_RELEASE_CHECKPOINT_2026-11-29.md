@@ -106,3 +106,24 @@ Este bloco prevalece sobre os checkpoints de produção anteriores deste documen
 - **#555:** branch reconciliada com a mesma main; HEAD `5f7f4c73ef22a6e5152ef183b4c44e8e901972ce`, 5 commits à frente, zero atrás. CI, friendly error pages e guardian SUCCESS. Continua Draft, sem sincronização real; faltam OAuth/escopos Google, retenção/corte temporal e piloto idempotente.
 - **Conciliação de migrations:** leitura read-only confirmou 86/86 versões registradas no Supabase com arquivo SQL correspondente na branch #595; existem 91 arquivos no total, com exatamente cinco baselines ainda não aplicadas (`20261110000000`, `20261110050000`, `20261111000000`, `20261111000001`, `20261129000000`). Não marcar nem aplicar as cinco até backup restaurável e comparação integral.
 - **PRs antigas encerradas como substituídas:** #568, #570, #513, #499 e #479. Não reintroduzir suas árvores antigas; os respectivos comportamentos foram confirmados nas implementações atuais.
+
+
+## Atualização de produção e V3 — 29/11/2026, 23:00 UTC
+
+- **Main atual:** `5c0ae7c2140291e903c281e7c3afb7d114d1b1cf`.
+- **Production READY atual:** PR #477, SHA `c20a6145e3c93f9004406be08befc14f6c2e2ab3`, deployment `dpl_62ZL2RR1bGAFhMzU5K3yUvT4oUFP`; aliases .com e .com.br confirmados, sem aliasError.
+- **Rollback:** #610, deployment `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`, SHA `16ef61b4a1ed65bc8520243b33bc9645d2dd748f`.
+- **lovable-editor:** sincronizada por fast-forward com o SHA de produção #477. Sem execução de fila Lovable.
+
+### V3 / PR #616 — candidata seletiva, ainda não publicada
+- Oito arquivos sobre a baseline de produção, limitados a correções de contexto do pedido do cliente e UX/acessibilidade do wizard técnico.
+- 19/19 workflows SUCCESS; Codex review sem findings maiores.
+- Preview Vercel foi cancelado pelo `Ignored Build Step`; nenhuma configuração foi alterada ou forçada.
+- PR #616 não está mergeada nem publicada. Falta homologação autenticada/visual do fluxo privado. Nenhum RPC novo, SQL, RLS, Auth ou dado foi alterado.
+
+### Estado atualizado das dependências
+- **#595:** HEAD `e259bce3dc01aab76b2a1d4232721e3c0e73e4a0`, 18 à frente/0 atrás da main, CI + P0 + OTP local SUCCESS. 86/86 migrations remotas têm arquivo correspondente; cinco baselines ainda não aplicadas. Projeto oficial Free, `MIGRATIONS_FAILED`, sem backup externo restaurável/prova de restore. NO-GO para push, repair, reset, DDL ou escrita.
+- **#555:** HEAD `a4cd0a52b0b1c57cf8b838ff8cd7bdd95a581b63`, 8 à frente/0 atrás, CI + friendly error pages SUCCESS. Continua Draft; OAuth/escopos, retenção/corte temporal e piloto sintético idempotente pendentes.
+- **Catálogo E2.1:** 2/26 serviços ativos; 24/26 pendentes conforme último snapshot read-only. Não declarar ativação concluída.
+
+Nenhuma migração, escrita de dados, alteração de RLS, sincronização real com Sheets ou publicação da PR #616 ocorreu nesta atualização.
