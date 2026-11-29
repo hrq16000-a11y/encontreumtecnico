@@ -46,3 +46,7 @@
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
 
 - LP3 (`/lp3`) congelada: preservar `src/components/lp3/`, `src/routes/lp3.tsx` e assets próprios; ver `docs/LP3_HOME_CONGELADA.md`. Somente exceções expressas ou essenciais de segurança/legal.
+
+## LP4 — reformulação visual e de navegação (29/11/2026)
+
+- Contrato permanente: [docs/LP4_HOME_EXPERIMENTAL.md](docs/LP4_HOME_EXPERIMENTAL.md). Direção autoral Console Técnico de Precisão, 10 micro-rodadas, inicialmente somente `/lp4`, `src/components/lp4/` e mídia própria. Home `/`, LP2 e LP3 congelada preservadas. LP4 pública para homologação após gates, `noindex, follow`, canonical próprio e fora do sitemap; promoção/indexação dependem de nova autorização. Reusar motores canônicos sem dados fictícios ou contato privado. Publicar somente release isolada, não promover main divergente. Frentes WhatsApp e admin demandas são backlog separado pós-LP4, sem integração automática ou mudanças de banco.

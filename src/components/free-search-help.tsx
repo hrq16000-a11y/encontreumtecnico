@@ -14,7 +14,7 @@ import { type FreeHelpContext } from "@/lib/free-search-help";
 /** Global guided service intake. Opens on explicit click or regional zero-results.
  * No free phone reveal, payment bypass or external WhatsApp jump.
  */
-export function FreeSearchHelp() {
+export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const hasMobileHelpTab = showMobileQuickTabs(pathname);
   // The technician Wizard has its own sticky mobile navigation at the bottom.
@@ -87,7 +87,7 @@ export function FreeSearchHelp() {
   // Preserve the floating action on pages without tabs and on desktop.
   return (
     <>
-      {!inAdmin && <button type="button" ref={triggerRef} aria-haspopup="dialog"
+      {showTrigger && !inAdmin && <button type="button" ref={triggerRef} aria-haspopup="dialog"
         aria-expanded={open} aria-controls="eut-free-help-dialog"
         onClick={() => { returnFocusRef.current = triggerRef.current; setContext({}); setOpen(true); }}
         className={"fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 min-h-12 items-center gap-2 rounded-full border border-white/30 bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-[0_14px_42px_-14px_rgba(7,28,57,.7)] transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none md:bottom-24 md:right-6 " + (hasMobileHelpTab || hasMobileTechnicianWizard ? "hidden md:inline-flex" : "inline-flex")}>

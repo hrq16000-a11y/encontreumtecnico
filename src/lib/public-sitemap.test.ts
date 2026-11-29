@@ -29,6 +29,7 @@ describe("Sitemap dinâmico com técnicos publicados", () => {
     expect(xml).toContain(SITE + "/cobertura</loc>");
     expect(xml).toContain(SITE + "/ecossistema</loc>");
     expect(xml).toContain(SITE + "/lp3</loc>");
+    expect(xml).not.toContain(SITE + "/lp4</loc>");
     expect(xml).toContain(SITE + "/guias</loc>");
     expect(xml).toContain(SITE + "/servicos/computadores</loc>");
     expect(xml).toContain(SITE + "/servicos/cftv</loc>");
