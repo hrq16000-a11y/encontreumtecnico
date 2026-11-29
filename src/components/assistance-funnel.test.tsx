@@ -457,3 +457,76 @@ it("late LP4 acknowledgement cannot delete a different draft after the original 
   await new Promise(resolve=>setTimeout(resolve,0));
   expect(clearAssistanceDraft).not.toHaveBeenCalled();
 });
+
+const portalIntakes: { label: string; context: import("@/lib/free-search-help").FreeHelpContext }[] = [
+  { label: "home", context: portalHelpContext("home") },
+  { label: "contato", context: portalHelpContext("contato") },
+  { label: "categoria", context: { mode: "managed" as const, draftScope: "service-computadores" as const, service: "Computadores e notebooks" } },
+  { label: "perfil", context: { mode: "managed" as const, technicianId: "11111111-2222-3333-4444-555555555555" } },
+  { label: "busca contextual", context: { mode: "managed" as const, city: "Curitiba", uf: "PR" } },
+];
+
+it.each(portalIntakes)("$label: impede novo envio enquanto o protocolo aguarda confirmação, inclusive ao reabrir", async ({context}) => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft,clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const scope = context.draftScope ?? context.technicianId;
+  const protocol = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  directoryMock.draft = {origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:protocol};
+  let acknowledge!: (value:{error:null})=>void;
+  const insert = vi.fn(() => {
+    expect(saveAssistanceDraft).toHaveBeenLastCalledWith(scope,expect.objectContaining({requestId:protocol,submissionUncertain:true}));
+    directoryMock.draft = vi.mocked(saveAssistanceDraft).mock.calls.at(-1)![1];
+    return new Promise<{error:null}>(resolve=>{acknowledge=resolve;});
+  });
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  const first = render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  expect(insert).toHaveBeenCalledTimes(1);
+  first.unmount();
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  expect(screen.getByRole("alert")).toHaveTextContent(protocol);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+  expect(submit).toBeDisabled();
+  fireEvent.click(submit);
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+  acknowledge({error:null});
+  await waitFor(()=>expect(clearAssistanceDraft).toHaveBeenCalledExactlyOnceWith(scope));
+});
+
+it("portal real: desbloqueia tentativa rejeitada definitivamente, preservando o protocolo", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft,clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const context = portalHelpContext("home");
+  const protocol = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:protocol};
+  const insert = vi.fn().mockResolvedValue({error:{code:"23514"}});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit=screen.getByRole("button",{name:/Solicitar gestão/});
+  fireEvent.click(submit);
+  await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Não conseguimos registrar"));
+  expect(saveAssistanceDraft).toHaveBeenLastCalledWith(context.draftScope,expect.objectContaining({requestId:protocol,submissionUncertain:false}));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+  expect(submit).toBeEnabled();
+});
+
+it("portal real: retorno tardio não remove um novo rascunho no mesmo escopo", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const context=portalHelpContext("contato");
+  let acknowledge!: (value:{error:null})=>void;
+  vi.mocked(supabase.from).mockReturnValue({insert:vi.fn(()=>new Promise<{error:null}>(resolve=>{acknowledge=resolve;}))} as never);
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"};
+  const {unmount}=render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  unmount();
+  directoryMock.draft={...directoryMock.draft,requestId:"11111111-2222-3333-4444-555555555555"};
+  acknowledge({error:null});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+});

@@ -3,7 +3,7 @@ import { Lp4Home } from "@/components/lp4/home";
 
 const SITE = "https://www.encontreumtecnico.com.br";
 const TITLE = "Encontre um Técnico — Console Técnico de Precisão | LP4";
-const DESCRIPTION = "Descubra serviços técnicos, modalidades de atendimento e profissionais compatíveis com a sua necessidade. Negocie diretamente com o profissional.";
+const DESCRIPTION = "Descubra serviços técnicos, modalidades de atendimento e profissionais por região. Consulte guias, entenda os custos e negocie diretamente com o profissional.";
 const IMAGE = `${SITE}/lp4-assets/social-preview.jpg`;
 
 export const Route = createFileRoute("/lp4")({
@@ -17,6 +17,7 @@ export const Route = createFileRoute("/lp4")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE}/lp4` },
       { property: "og:locale", content: "pt_BR" },
+      { property: "og:site_name", content: "Encontre um Técnico" },
       { property: "og:image", content: IMAGE },
       { property: "og:image:secure_url", content: IMAGE },
       { property: "og:image:type", content: "image/jpeg" },
@@ -30,6 +31,21 @@ export const Route = createFileRoute("/lp4")({
       { name: "twitter:image:alt", content: "Encontre um Técnico — Console Técnico de Precisão" },
     ],
     links: [{ rel: "canonical", href: `${SITE}/lp4` }],
+    // Describe only this experimental page. Canonical guide/FAQ entities stay
+    // on their own pages; no offers, ratings, fake breadcrumbs or FAQ schema.
+    scripts: [{
+      type: "application/ld+json",
+      children: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": `${SITE}/lp4#webpage`,
+        url: `${SITE}/lp4`,
+        name: TITLE,
+        description: DESCRIPTION,
+        inLanguage: "pt-BR",
+        isPartOf: { "@type": "WebSite", name: "Encontre um Técnico", url: SITE, inLanguage: "pt-BR" },
+      }),
+    }],
   }),
   component: Lp4Home,
 });
