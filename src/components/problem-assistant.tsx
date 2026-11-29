@@ -5,28 +5,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { triageProblem, type TriageResult } from "../lib/problem-triage.functions";
 import { saveTriageDraft } from "../lib/triage-draft";
 
-// Guidance only: never infer technician availability or a definitive diagnosis.
-function modalityGuidance(category: string): string {
-  switch (category) {
-    case "cftv":
-    case "eletrica":
-    case "climatizacao":
-    case "automacao":
-      return "Presencial, especialmente para instalação ou inspeção física.";
-    case "software":
-    case "design-grafico":
-      return "Remoto, quando o equipamento e a conexão permitirem.";
-    case "computadores":
-    case "impressoras":
-      return "Bancada ou presencial; confirme se há retirada e entrega.";
-    case "redes":
-    case "comunicacoes":
-      return "Remoto ou presencial, conforme a necessidade de intervenção física.";
-    default:
-      return "A confirmar com o profissional após esclarecer o problema.";
-  }
-}
-
 export function ProblemAssistant() {
   const navigate = useNavigate();
   const triage = useServerFn(triageProblem);
@@ -110,8 +88,8 @@ export function ProblemAssistant() {
             Categoria sugerida: <strong>{result.category}</strong>
           </p>
           <p className="mt-1 text-muted-foreground">{result.reason}</p>
-          <p className="mt-2 text-foreground"><strong>Modalidade sugerida:</strong> {modalityGuidance(result.category)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Orientação inicial, não é diagnóstico nem garantia de disponibilidade. Confirme com o técnico.</p>
+          <p className="mt-2 text-foreground"><strong>Modalidade de atendimento:</strong> Presencial no endereço do cliente.</p>
+          <p className="mt-1 text-xs text-muted-foreground">O técnico vai até você. Não há atendimento ao público no endereço do profissional. Confirme a cobertura e a disponibilidade.</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {result.city && <li className="rounded-full bg-muted px-3 py-1 text-xs">Cidade: {result.city}</li>}
             {result.region && <li className="rounded-full bg-muted px-3 py-1 text-xs">Região: {result.region}</li>}
