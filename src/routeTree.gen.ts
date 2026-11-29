@@ -26,6 +26,7 @@ import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as GaleriaRouteImport } from './routes/galeria'
 import { Route as Home2RouteImport } from './routes/home2'
+import { Route as Lp3RouteImport } from './routes/lp3'
 import { Route as ListaDeClientesRouteImport } from './routes/lista-de-clientes'
 import { Route as ListaDeTecnicosRouteImport } from './routes/lista-de-tecnicos'
 import { Route as Lp2RouteRouteImport } from './routes/lp2/route'
@@ -154,6 +155,11 @@ const GaleriaRoute = GaleriaRouteImport.update({
 const Home2Route = Home2RouteImport.update({
   id: '/home2',
   path: '/home2',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Lp3Route = Lp3RouteImport.update({
+  id: '/lp3',
+  path: '/lp3',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListaDeClientesRoute = ListaDeClientesRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/faq': typeof FaqRoute
   '/galeria': typeof GaleriaRoute
   '/home2': typeof Home2Route
+  '/lp3': typeof Lp3Route
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
@@ -460,6 +467,7 @@ export interface FileRoutesByTo {
   '/faq': typeof FaqRoute
   '/galeria': typeof GaleriaRoute
   '/home2': typeof Home2Route
+  '/lp3': typeof Lp3Route
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
@@ -524,6 +532,7 @@ export interface FileRoutesById {
   '/faq': typeof FaqRoute
   '/galeria': typeof GaleriaRoute
   '/home2': typeof Home2Route
+  '/lp3': typeof Lp3Route
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
@@ -589,6 +598,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/galeria'
     | '/home2'
+    | '/lp3'
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/pagamentos-e-reembolsos'
@@ -651,6 +661,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/galeria'
     | '/home2'
+    | '/lp3'
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/pagamentos-e-reembolsos'
@@ -714,6 +725,7 @@ export interface FileRouteTypes {
     | '/faq'
     | '/galeria'
     | '/home2'
+    | '/lp3'
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/pagamentos-e-reembolsos'
@@ -778,6 +790,7 @@ export interface RootRouteChildren {
   FaqRoute: typeof FaqRoute
   GaleriaRoute: typeof GaleriaRoute
   Home2Route: typeof Home2Route
+  Lp3Route: typeof Lp3Route
   ListaDeClientesRoute: typeof ListaDeClientesRoute
   ListaDeTecnicosRoute: typeof ListaDeTecnicosRoute
   PagamentosEReembolsosRoute: typeof PagamentosEReembolsosRoute
@@ -929,6 +942,13 @@ declare module '@tanstack/react-router' {
       path: '/home2'
       fullPath: '/home2'
       preLoaderRoute: typeof Home2RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lp3': {
+      id: '/lp3'
+      path: '/lp3'
+      fullPath: '/lp3'
+      preLoaderRoute: typeof Lp3RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lista-de-clientes': {
@@ -1307,6 +1327,7 @@ const rootRouteChildren: RootRouteChildren = {
   FaqRoute: FaqRoute,
   GaleriaRoute: GaleriaRoute,
   Home2Route: Home2Route,
+  Lp3Route: Lp3Route,
   ListaDeClientesRoute: ListaDeClientesRoute,
   ListaDeTecnicosRoute: ListaDeTecnicosRoute,
   PagamentosEReembolsosRoute: PagamentosEReembolsosRoute,

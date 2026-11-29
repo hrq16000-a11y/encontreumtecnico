@@ -15,6 +15,13 @@ describe("navigation draft for non-sensitive search fields", () => {
     expect(readUiTextDraft("home", sessionStorage, 100000)).toBeNull();
     expect(readUiTextDraft("home2", sessionStorage, 100000 + 46 * 60 * 1000)).toBeNull();
   });
+  it("keeps LP3 home and problem drafts separate", () => {
+    saveUiTextDraft("lp3-home", { city: "Curitiba" }, sessionStorage);
+    saveUiTextDraft("lp3-problem", { description: "Wi-Fi" }, sessionStorage);
+    expect(readUiTextDraft("home", sessionStorage)).toBeNull();
+    expect(readUiTextDraft("problem", sessionStorage)).toBeNull();
+    expect(readUiTextDraft("lp3-home", sessionStorage)?.["city"]).toBe("Curitiba");
+  });
   it("never stores huge data and expires after 45 minutes", () => {
     expect(saveUiTextDraft("problem", { description: "a".repeat(4000) }, sessionStorage)).toBe(false);
     saveUiTextDraft("problem", { description: "Meu notebook não liga" }, sessionStorage, 100000);

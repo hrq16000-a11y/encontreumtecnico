@@ -74,3 +74,5 @@
 ## Regra comercial obrigatória — modalidades e endereço do técnico
 
 O portal permite atendimento presencial no endereço do cliente, suporte remoto e coleta/entrega de equipamentos para reparo em bancada. Exemplo: notebook que não liga pode exigir coleta, reparo e entrega. Não oferecer como padrão visita do cliente ou entrega direta de equipamento no endereço do técnico. A cidade base do técnico serve à cobertura operacional; preservar endereço cadastral privado. Recomendações de modalidade são orientativas, sujeitas à confirmação de cobertura, disponibilidade e avaliação do profissional. Aplicar à triagem, busca, perfis, funis, SEO e comunicações públicas. Esta regra substitui a interpretação anterior de atendimento exclusivamente presencial.
+
+- LP3 (`/lp3`) congelada: preservar `src/components/lp3/`, `src/routes/lp3.tsx` e assets próprios; ver `docs/LP3_HOME_CONGELADA.md`. Somente exceções expressas ou essenciais de segurança/legal.
