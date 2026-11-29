@@ -72,6 +72,14 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
     setModuleQuery("");
   }, [active]);
   useEffect(() => {
+    const closeOnDesktop = () => {
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+    };
+    closeOnDesktop();
+    window.addEventListener("resize", closeOnDesktop);
+    return () => window.removeEventListener("resize", closeOnDesktop);
+  }, []);
+  useEffect(() => {
     try {
       setFavorites(
         sanitizeAdminFavorites(
@@ -175,7 +183,11 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
-      mobileMenuButton.current?.focus();
+      if (window.innerWidth >= 1024) {
+        drawer?.querySelector<HTMLElement>("#eut-admin-navigation")?.focus();
+      } else {
+        mobileMenuButton.current?.focus();
+      }
     };
   }, [mobileOpen]);
 
@@ -280,7 +292,7 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
       <div
         className={
           mobileOpen
-            ? "fixed inset-0 z-[70] lg:static lg:inset-auto lg:z-auto"
+            ? "fixed inset-0 z-[40] lg:static lg:inset-auto lg:z-auto"
             : "hidden lg:block"
         }
       >
@@ -302,7 +314,7 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
           tabIndex={mobileOpen ? -1 : undefined}
           className={
             mobileOpen
-              ? "fixed inset-y-0 left-0 z-[71] flex w-[min(22rem,88vw)] flex-col overflow-y-auto rounded-r-2xl border-r border-border bg-card p-4 shadow-2xl lg:static lg:max-h-[calc(100dvh-7rem)] lg:w-auto lg:rounded-2xl lg:border lg:p-3 lg:shadow-sm"
+              ? "fixed inset-y-0 left-0 z-[41] flex w-[min(22rem,88vw)] flex-col overflow-y-auto rounded-r-2xl border-r border-border bg-card p-4 shadow-2xl lg:static lg:max-h-[calc(100dvh-7rem)] lg:w-auto lg:rounded-2xl lg:border lg:p-3 lg:shadow-sm"
               : "hidden lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-3 lg:shadow-sm"
           }
         >
