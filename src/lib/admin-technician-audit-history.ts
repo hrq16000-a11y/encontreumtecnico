@@ -49,6 +49,7 @@ export function sanitizeTechnicianAuditReason(value: unknown): string {
   const sanitized = value
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[e-mail oculto]")
     .replace(/(?:\+?55\s*)?\(?\d{2}\)?[\s.-]*\d{4,5}[\s.-]*\d{4}/g, "[telefone oculto]")
+    .replace(/\\b\\d{10,13}\\b/g, "[telefone oculto]")
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[link oculto]")
     .replace(/\s+/g, " ")
     .trim()

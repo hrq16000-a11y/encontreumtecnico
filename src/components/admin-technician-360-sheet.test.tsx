@@ -109,7 +109,7 @@ function openTab(name: string) {
 }
 
 describe("ficha administrativa 360°", () => {
-  it("mostra dados existentes e o campo de telefone sem etapa de revelação", () => {
+  it("mostra dados existentes e o campo de telefone sem etapa de revelação", async () => {
     render(<Fixture />);
     expect(screen.getByRole("dialog", { name: /Ficha 360°/ })).toBeTruthy();
     expect(screen.getAllByText("Curitiba/PR").length).toBeGreaterThan(0);
@@ -167,7 +167,14 @@ describe("ficha administrativa 360°", () => {
   it("não consulta auditoria de demonstrações nem de origem sem identidade", () => {
     render(<Fixture demo />);
     openTab("Histórico");
-    expect(screen.getByText(/Demonstração protegida/)).toBeTruthy();
+    expect(screen.getByText(/O histórico desta ficha não foi consultado/)).toBeTruthy();
+    expect(auditFromMock).not.toHaveBeenCalled();
+  });
+
+  it("não consulta auditoria de uma origem ainda sem identidade vinculada", () => {
+    render(<Fixture includeRegistry={false} />);
+    openTab("Histórico");
+    expect(screen.getByText(/Nenhuma correspondência por nome foi tentada/)).toBeTruthy();
     expect(auditFromMock).not.toHaveBeenCalled();
   });
 

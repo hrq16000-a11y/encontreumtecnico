@@ -45,7 +45,7 @@ describe("identidades e eventos do histórico administrativo 360°", () => {
       id: "1", actorId: "admin-123456", action: "technician_update",
       reason: "Ajuste", sourceLabel: "Perfil do portal",
     });
-    expect(auditActionLabel(rows[0].action)).toBe("Dados do perfil atualizados");
+    expect(auditActionLabel(rows[0]?.action ?? "")).toBe("Dados do perfil atualizados");
   });
 
   it("limita justificativa longa e usa rótulo seguro para ação desconhecida", () => {
