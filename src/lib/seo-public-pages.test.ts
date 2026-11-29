@@ -29,7 +29,7 @@ describe("SEO global do Encontre um Técnico", () => {
       const article = buildGuideArticleSchema(guide, canonical, image);
       expect(article).toMatchObject({ "@type": "Article", "@id": canonical + "#orientacoes-da-especialidade", headline: guide.title, description: guide.description, datePublished: guide.publishedAt, dateModified: guide.updatedAt, image, isPartOf: { "@id": canonical } });
       expect(article.headline.trim()).not.toBe("");
-      expect(article.datePublished).toMatch(/^\\d{4}-\\d{2}-\\d{2}$/);
+      expect(article.datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(article.dateModified >= article.datePublished).toBe(true);
       expect(new URL(article.image).origin).toBe(SITE);
       expect(article).not.toHaveProperty("author");
