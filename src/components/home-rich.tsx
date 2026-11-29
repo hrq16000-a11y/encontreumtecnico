@@ -1,3 +1,4 @@
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { Link } from "@tanstack/react-router";
 import {
   AirVent,
@@ -78,7 +79,7 @@ export function CategoryGrid() {
                 to="/tecnicos"
                 search={{ especialidade: category.slug, cidade: "", regiao: "" }}
                 onClick={() =>
-                  window.__lovableEvents?.track?.("project.category_selected", { category: category.slug })
+                  trackDiscoveryEvent("specialty_confirmed")
                 }
                 className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors duration-150 hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
               >

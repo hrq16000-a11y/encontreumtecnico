@@ -1,3 +1,4 @@
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { LifeBuoy, X } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
@@ -26,6 +27,14 @@ export function FreeSearchHelp() {
   const dialogRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const trackedOpen = useRef(false);
+  useEffect(() => {
+    if (!open) { trackedOpen.current = false; return; }
+    if (!trackedOpen.current) {
+      trackedOpen.current = true;
+      trackDiscoveryEvent("contact_funnel_opened");
+    }
+  }, [open]);
   useEffect(() => {
     const onRequest = (event: Event) => {
       returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
