@@ -79,6 +79,15 @@ describe("Localidade do atendimento guiado", () => {
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Acesso remoto a câmeras");
     expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("Grava normalmente mas não funciona no celular.");
   });
+  it("não repõe a descrição inicial quando o usuário apagou o texto do rascunho", () => {
+    directoryMock.draft = {
+      mode: "managed", step: 1, name: "", email: "", service: "Outro serviço",
+      when: "Nos próximos dias", problem: "", city: "", uf: "", neighborhood: "",
+    };
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-geral");
+    expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("");
+  });
   it("abre privacidade com intenção própria em vez do rascunho geral", () => {
     render(<AssistanceFunnel context={portalHelpContext("contato", "privacidade")} onClose={vi.fn()} />);
     expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-privacidade");
