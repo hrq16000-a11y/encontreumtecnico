@@ -84,7 +84,19 @@ describe("Admin management hardening", () => {
     expect(catalogue).toContain('data?.service_slug===item.service_slug');
   });
   it("closes menus on outside tap and Escape while preserving desktop navigation", () => {
-    for (const source of [nav,header]) {
+    expect(nav).toContain('aria-label="Fechar menu administrativo pelo fundo"');
+    expect(nav).toContain('document.addEventListener("keydown"');
+    expect(nav).toContain('event.key === "Escape"');
+    expect(nav).toContain('document.removeEventListener("keydown"');
+    expect(nav).toContain('document.body.style.overflow = "hidden"');
+    expect(nav).toContain('aria-modal={mobileOpen ? true : undefined}');
+    expect(nav).toContain("event.shiftKey");
+    expect(nav).toContain("z-[40]");
+    expect(nav).toContain("z-[1]");
+    expect(nav).toContain("z-[0]");
+    expect(nav).toContain("window.innerWidth >= 1024");
+    expect(nav).toContain('querySelector<HTMLElement>("#eut-admin-navigation")');
+    for (const source of [header]) {
       expect(source).toContain('document.addEventListener("pointerdown"');
       expect(source).toContain('event.key === "Escape"');
       expect(source).toContain('document.removeEventListener("pointerdown"');
