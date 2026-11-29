@@ -98,7 +98,7 @@ BEGIN
  got:=public.eut_admin_users_unified_360(record_key_a,'todos','cliente',10,NULL,NULL);
  IF got->>'total'<>'1' OR got->'items'->0->>'user_key'<>ac_key
    OR got->'items'->0->'linked_client' IS DISTINCT FROM readback
-   OR (got->'items'->0-'linked_client') IS DISTINCT FROM account_before
+   OR ((got->'items'->0)-'linked_client') IS DISTINCT FROM account_before
  THEN RAISE EXCEPTION 'Manual link not precisely nested or account mutated'; END IF;
  IF public.eut_admin_users_unified_360('Ficha A16 sintética','todos','cliente',10,NULL,NULL)->>'total'<>'1'
    OR public.eut_admin_users_unified_360('fixture-a16-manual@example.invalid','todos','cliente',10,NULL,NULL)->>'total'<>'1'
