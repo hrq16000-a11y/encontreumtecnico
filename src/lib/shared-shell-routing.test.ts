@@ -12,7 +12,7 @@ describe("navigation shell route isolation", () => {
     expect(isStandaloneVisualRoute("/administrator")).toBe(false);
   });
   it("does not wrap LP2, LP3, LP4 and Home2 with the original visual shell", () => {
-    for (const route of ["/lp4", "/lp4/", "/lp3", "/lp3/", "/home2", "/lp2", "/lp2/", "/lp2/galeria", "/lp2/entrar"])
+    for (const route of ["/lp4", "/lp4/", "/lp3", "/lp3/", "/home2", "/lp2", "/lp2/", "/lp2/galeria", "/lp2/entrar", "/lp2/admin"])
       expect(isStandaloneVisualRoute(route)).toBe(true);
     expect(isStandaloneVisualRoute("/lp20")).toBe(false);
     expect(isStandaloneVisualRoute("/lp40")).toBe(false);

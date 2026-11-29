@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useContext } from "react";
+import { PageShell, LP2EmbeddedContext } from "../components/page-placeholder";
 import { useAuth } from "@/hooks/use-auth";
 import { SearchMetrics } from "@/components/search-metrics";
 import { AdminVisitorActivity } from "@/components/admin-visitor-activity";
@@ -14,6 +16,7 @@ import { AdminMessageQueue } from "@/components/admin-message-queue";
 import { AdminAdvertisingManager } from "@/components/admin-advertising-manager";
 import { AdminNavigation, AdminShortcutLink } from "@/components/admin-navigation";
 import { AdminShell } from "@/components/admin-shell";
+import { ConnectedGoogleIdentity } from "@/components/connected-google-identity";
 import { AdminPublicExperience } from "@/components/admin-public-experience";
 import { AdminTechnicianUnifiedDirectory } from "@/components/admin-technician-unified-directory";
 import { AdminOwnTechnicianRole } from "@/components/admin-own-technician-role";
@@ -52,16 +55,25 @@ export function AdminPage() {
 }
 
 export function AdminWorkspace({ section }: { section: AdminSection }) {
+  const lp2 = useContext(LP2EmbeddedContext);
   const { user, roles, loading, rolesError, refreshRoles } = useAuth();
   const isAdmin = roles.includes("admin");
 
-  return (
-    <AdminShell section={section} user={user}>
-      <section className="min-w-0">
+  const workspaceContent = (
+    <section className={lp2 ? "mx-auto max-w-7xl px-4 py-10 sm:px-6" : "min-w-0"}>
+      {lp2 && (
+        <div className="mb-7 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 shadow-sm sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Gestão protegida · Encontre um Técnico</p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">{section === "inicio" ? "Painel administrativo" : adminModuleTitle(section)}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Administração organizada por módulo. A navegação não modifica permissões nem publica registros históricos.
+          </p>
+        </div>
+      )}
         {loading ? (
           <p className="mt-4 text-sm text-muted-foreground">Carregando…</p>
         ) : !user ? (
-          <p className="mt-4 text-sm text-muted-foreground"><Link to="/entrar" className="text-primary underline">Entre</Link> com uma conta de administrador.</p>
+          <p className="mt-4 text-sm text-muted-foreground"><Link to={lp2 ? "/lp2/entrar" : "/entrar"} className="text-primary underline">Entre</Link> com uma conta de administrador.</p>
         ) : rolesError ? (
           <div role="alert" className="max-w-2xl rounded-2xl border border-destructive/30 bg-card p-6 shadow-sm">
             <h2 className="text-lg font-bold text-foreground">Não foi possível confirmar suas permissões</h2>
@@ -83,6 +95,7 @@ export function AdminWorkspace({ section }: { section: AdminSection }) {
             <AdminNavigation active={section} />
             <main className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6"
               aria-label={"Módulo administrativo: " + adminModuleTitle(section)}>
+            {lp2 && <ConnectedGoogleIdentity user={user} />}
             <nav aria-label="Atalhos rápidos da administração"
               className="mt-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Acesso rápido</p>
@@ -162,7 +175,12 @@ export function AdminWorkspace({ section }: { section: AdminSection }) {
 </main>
           </div>
         )}
-      </section>
-    </AdminShell>
+    </section>
+  );
+
+  return lp2 ? (
+    <PageShell>{workspaceContent}</PageShell>
+  ) : (
+    <AdminShell section={section} user={user}>{workspaceContent}</AdminShell>
   );
 }
