@@ -337,7 +337,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <>A localização aproximada será usada quando disponível; não é obrigatório informar endereço.</>}
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim()} onClick={nextStep} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
               Continuar <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -409,7 +409,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !normalizeAssistanceContact(email, whatsapp)}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">

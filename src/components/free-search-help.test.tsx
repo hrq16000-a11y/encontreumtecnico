@@ -182,6 +182,7 @@ describe("H3: entrada contextual e preservação das LPs", () => {
     render(<FreeSearchHelp />);
     act(() => openFreeHelp({city:"Curitiba"}));
     expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
+    expect(screen.getByRole("dialog").parentElement?.classList.contains("eut-assistance-viewport")).toBe(false);
     expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
   });
 });
@@ -201,4 +202,14 @@ describe("H5D: contexto da rota no funil compartilhado", () => {
     expect((await screen.findByTestId("guided-funnel")).textContent).toContain("redes");
     expect(screen.getByTestId("guided-funnel").textContent).not.toContain("Curitiba");
   });
+});
+
+
+it("habilita a área útil somente no funil oficial, sem duplicar o wizard", async () => {
+  render(<FreeSearchHelp />);
+  act(() => openFreeHelp({city:"Curitiba",mode:"managed"}));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.parentElement?.classList.contains("eut-assistance-viewport")).toBe(true);
+  expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
