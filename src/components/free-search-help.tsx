@@ -100,28 +100,24 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
           onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section id="eut-free-help-dialog" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
             aria-labelledby="eut-help-title"
-            className={"max-h-[94dvh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-3xl " + (compact ? "overscroll-contain" : "")}>
-            <div className={compact ? "sticky top-0 z-20 bg-brand-navy px-4 py-3 text-white sm:px-6" : "relative bg-gradient-to-r from-brand-navy to-primary p-5 text-white sm:p-6"}>
+            className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-2xl">
+            <div className="relative shrink-0 bg-gradient-to-r from-brand-navy to-primary px-4 py-3 text-white sm:px-5">
               <button type="button" ref={closeRef} onClick={() => setOpen(false)}
-                aria-label="Fechar atendimento" className={"absolute right-4 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white " + (compact ? "top-2" : "top-4")}>
+                aria-label="Fechar atendimento" className="absolute right-3 top-2 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
-              {compact ? <>
-                <h2 id="eut-help-title" className="pr-14 text-lg font-bold text-white">Solicitar atendimento</h2>
-                <p className="pr-14 text-xs text-white/85">Sem cobrança nesta etapa.</p>
-              </> : <>
-                <span className="text-xs font-bold uppercase tracking-widest text-white/85">Atendimento inteligente</span>
-                <h2 id="eut-help-title" className="mt-2 pr-10 text-2xl font-black text-white">Precisou de um técnico? Encontrou o caminho.</h2>
-                <p className="mt-2 text-sm text-white/85">Escolha acesso direto ou suporte da equipe. Sem divulgação de telefones privados.</p>
-              </>}
+              <h2 id="eut-help-title" className="pr-12 text-lg font-extrabold leading-tight text-white">Solicitar atendimento</h2>
+              <p className="mt-1 pr-12 text-xs text-white/90">Descreva o problema; a equipe orientará você.</p>
             </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain" data-assistance-scroll>
             <Suspense fallback={
               <div role="status" aria-live="polite" className="px-5 py-8 text-sm text-muted-foreground">
                 Carregando atendimento seguro…
               </div>
             }>
-              <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} compact={compact} onClose={() => setOpen(false)} />
+              <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} onClose={() => setOpen(false)} />
             </Suspense>
+            </div>
           </section>
         </div>
       )}

@@ -3,7 +3,7 @@
  * Keep the destination out of public profiles, CTAs and SEO markup.
  */
 const BUSINESS_WHATSAPP = "5541997452053";
-export type SavedAssistanceLead = { name: string; email: string; subject: string; message: string };
+export type SavedAssistanceLead = { name: string; email: string; subject: string; message: string; id?: string };
 
 export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
   const name = lead.name.trim().slice(0, 100).replace(/[\r\n<>]/g, " ");
@@ -15,6 +15,7 @@ export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
     "Olá, equipe Encontre um Técnico!",
     "Já registrei este pedido no funil do portal e gostaria de continuar o atendimento.",
     "",
+    ...(lead.id && /^[0-9a-f-]{36}$/i.test(lead.id) ? ["Protocolo: " + lead.id] : []),
     "Cliente: " + name,
     "E-mail para retorno: " + email,
     "Assunto: " + subject,
@@ -25,3 +26,4 @@ export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
   ].join("\n");
   return "https://api.whatsapp.com/send?phone=" + BUSINESS_WHATSAPP + "&text=" + encodeURIComponent(msg);
 }
+
