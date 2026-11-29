@@ -193,7 +193,7 @@ function TechniciansPage() {
       openDirectoryHelp("directory-empty");
     }, 850);
     return () => window.clearTimeout(popup);
-  }, [technicians.length, searchArea, search.cidade, search.uf, search.bairro, search.servico, search.especialidade, search.regiao, search.prioridade, search.modalidade, search.pagina]);
+  }, [technicians.length, searchArea, search.cidade, search.uf, search.bairro, search.especialidade, search.regiao, search.prioridade, search.modalidade, search.servico, search.pagina]);
 
   const specialty = categories.some((c) => c.slug === search.especialidade)
     ? search.especialidade
