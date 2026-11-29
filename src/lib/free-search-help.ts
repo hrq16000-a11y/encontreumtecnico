@@ -10,6 +10,7 @@ export type FreeHelpContext = {
   mode?: "direct" | "managed";
   guideSlug?: string;
   initialProblem?: string;
+  technicalModality?: string;
   /** Stable public CTA intent, never user-entered text or contact data. */
   draftScope?: `portal-${"home" | "contato"}-${"geral" | "privacidade"}` | `service-${ServiceCategory["slug"]}`;
   sourcePath?: string;
