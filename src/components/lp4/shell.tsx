@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CookieNotice } from "@/components/cookie-notice";
 import { FreeSearchHelp } from "@/components/free-search-help";
+import { Lp4AssistanceGate } from "./assistance-entry";
 import { Lp4Navigation } from "./navigation";
 import "./theme.css";
 
@@ -21,7 +22,7 @@ export function Lp4Shell({ children }: { children: ReactNode }) {
         </div>
       </footer>
       <CookieNotice />
-      <FreeSearchHelp showTrigger={false} />
+      <FreeSearchHelp showTrigger={false} wrapIntake={(context, renderFunnel) => <Lp4AssistanceGate key={JSON.stringify(context)} context={context} renderFunnel={renderFunnel} />} />
     </div>
   );
 }
