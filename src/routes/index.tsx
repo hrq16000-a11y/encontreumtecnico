@@ -18,7 +18,7 @@ import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/search-municipality-choice";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
-import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
+import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { ManualSearchGps } from "@/components/manual-search-gps";
 import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
@@ -199,8 +199,9 @@ function HomePage() {
                   <div className="flex flex-col gap-2 rounded-2xl bg-card p-2 shadow-soft sm:flex-row sm:items-start">
                     <div className="min-w-0 flex-1">
                       <SearchableChoice id="busca-especialidade" value={specialty} options={choices}
+                        rankOptions={(options, query) => rankDiscoverySuggestions(options, query, categories, services)}
                         onChange={(value) => { if (value) trackDiscoveryEvent("specialty_confirmed"); setSearchError(""); saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource }); setSpecialty(value); }}
-                        placeholder="Ex.: câmeras, notebook, Wi-Fi"
+                        placeholder="Ex.: meu notebook não liga"
                         className="h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                     </div>
                     <button type="submit" className="group flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
