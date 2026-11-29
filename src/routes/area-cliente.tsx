@@ -79,7 +79,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
   const [form, setForm] = useState({ title: "", description: "", category: "", city: "", region: "" });
   const { area: regionalHint, loading: locating } = useServiceLocality();
   const [locationEditor, setLocationEditor] = useState(false);
-  const localityUf = regionalHint && placeKey(regionalHint.city) === placeKey(form.city) ? regionalHint.uf : "";
+  const [requestLocality, setRequestLocality] = useState<{ city: string; uf: string } | null>(null);
+  const localityUf = requestLocality && placeKey(requestLocality.city) === placeKey(form.city)
+    ? requestLocality.uf
+    : regionalHint && placeKey(regionalHint.city) === placeKey(form.city) ? regionalHint.uf : "";
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<ClientRequestStep>(1);
@@ -618,7 +621,12 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                     const nextForm = source === "automatic" && form.city.trim() ? form :
                       { ...form, city: area.city, region: area.neighborhood };
                     if (nextForm !== form) {
-                      rememberServiceLocality({...area,source:"gps"});
+                      setRequestLocality({ city: nextForm.city, uf: area.uf });
+                      try {
+                        rememberServiceLocality({...area,source:"gps"});
+                      } catch {
+                        // The request-local selection remains authoritative if session storage fails.
+                      }
                       saveLiveDraft(nextForm, step);
                       setForm(nextForm);
                       if (clientRequestCityChanged(form.city, nextForm.city, localityUf, area.uf)) {
@@ -633,7 +641,12 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                       onChange={(city,uf,_id,bairro) => {
                         const municipalityChanged = clientRequestCityChanged(form.city, city, localityUf, uf);
                         const nextForm = {...form, city, region: bairro ?? (municipalityChanged ? "" : form.region)};
-                        rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        setRequestLocality({ city, uf });
+                        try {
+                          rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        } catch {
+                          // The request-local selection remains authoritative if session storage fails.
+                        }
                         if (bairro !== undefined) setLocationEditor(false);
                         saveLiveDraft(nextForm,step); setForm(nextForm);
                         if (municipalityChanged) {
