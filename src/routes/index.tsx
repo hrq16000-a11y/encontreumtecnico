@@ -11,15 +11,16 @@ import { AdSensePublicUnit } from "@/components/adsense-public-unit";
 import { HomePublicProof } from "@/components/home-public-proof";
 import { ProblemAssistant } from "../components/problem-assistant";
 import { safeNeighborhood } from "@/lib/location-labels";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
+import { useMunicipalities, normalizedCityText } from "@/hooks/use-municipalities";
+import { rememberServiceLocality, type ServiceLocality } from "@/lib/service-locality";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/search-municipality-choice";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
-import { ManualSearchGps } from "@/components/manual-search-gps";
-import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
+import { ManualSearchGps, AutomaticSearchGps } from "@/components/manual-search-gps";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -126,6 +127,8 @@ function HomePage() {
   const [specialty, setSpecialty] = useState("");
   const [searchMode, setSearchMode] = useState("symptom");
   const [locationOpen, setLocationOpen] = useState(false);
+  const locationToggleRef = useRef<HTMLButtonElement>(null);
+  function closeLocationEditor() { setLocationOpen(false); requestAnimationFrame(() => locationToggleRef.current?.focus({preventScroll:true})); }
   const [searchError, setSearchError] = useState("");
   const [city, setCity] = useState("");
   const [locationUf, setLocationUf] = useState("");
@@ -142,7 +145,7 @@ function HomePage() {
       setLocationNeighborhood(safeNeighborhood(saved["neighborhood"] ?? "", saved["city"] ?? ""));
       const source = saved["source"];
       setLocationSource(source === "ip" || source === "gps" ? source : saved["city"] || saved["uf"] ? "manual" : "");
-      cityEditedByUser.current = Boolean(saved["city"] || saved["uf"]);
+      cityEditedByUser.current = Boolean(saved["city"] && saved["uf"] && source !== "ip");
     }
     setDraftReady(true);
   }, []);
@@ -150,15 +153,29 @@ function HomePage() {
     if (!draftReady) return;
     saveUiTextDraft("home", { specialty, city, uf: locationUf, neighborhood: locationNeighborhood, source: locationSource });
   }, [draftReady, specialty, city, locationUf, locationNeighborhood, locationSource]);
-  const { area: suggestedRegion } = useRegionalSuggestion();
+  const { area: suggestedRegion, loading: locating } = useServiceLocality();
+  const { cities: detectedMunicipalities, loading: validating, error: validationError } = useMunicipalities(suggestedRegion?.uf ?? "");
   useEffect(() => {
-    // The user may edit while the lookup is pending; never override typed city.
-    if (!draftReady || !suggestedRegion || city.trim() || cityEditedByUser.current) return;
+    if (!draftReady || !suggestedRegion) return;
+    const match = detectedMunicipalities.find(item =>
+      item.uf === suggestedRegion.uf && normalizedCityText(item.name) === normalizedCityText(suggestedRegion.city));
+    if (!match || (suggestedRegion.source === "ip" && cityEditedByUser.current)) return;
     setLocationSource(suggestedRegion.source);
-    setCity(suggestedRegion.city);
-    setLocationUf(suggestedRegion.uf);
-    setLocationNeighborhood(""); // IP cannot establish a neighborhood.
-  }, [draftReady, suggestedRegion?.city, suggestedRegion?.uf, city]);
+    setCity(match.name);
+    setLocationUf(match.uf);
+    setLocationNeighborhood(suggestedRegion.source === "ip" ? "" : safeNeighborhood(suggestedRegion.neighborhood, match.name));
+  }, [draftReady, suggestedRegion, detectedMunicipalities]);
+
+  function applyLocality(area: ServiceLocality) {
+    cityEditedByUser.current = true;
+    rememberServiceLocality(area);
+    setLocationSource(area.source); setCity(area.city); setLocationUf(area.uf);
+    setLocationNeighborhood(safeNeighborhood(area.neighborhood, area.city));
+    setSearchError("");
+    saveUiTextDraft("home", { specialty, city:area.city, uf:area.uf, neighborhood:area.neighborhood, source:area.source });
+  }
+  const awaitingMunicipality = Boolean(suggestedRegion && !detectedMunicipalities.length && !validationError);
+  const locationPending = !draftReady || locating || validating || awaitingMunicipality;
 
 
   return (
@@ -202,7 +219,7 @@ function HomePage() {
                     const typed = (e.currentTarget.elements.namedItem("busca-especialidade") as HTMLInputElement | null)?.value ?? "";
                     const selection = resolveDiscoveryChoice(choices, typed, specialty, categories, services);
                     if (!selection) { setSearchError("Selecione um serviço ou especialidade da lista."); return; }
-                    if (!city.trim() || !locationUf) { setLocationOpen(true); setSearchError("Informe sua cidade e estado para encontrar técnicos próximos."); return; }
+                    if (locationPending && !city) { setSearchError("Identificando automaticamente seus arredores. Aguarde um instante."); return; }
                     setSearchError("");
                     clearDirectoryTriageHandoff();
                     trackDiscoveryEvent("search_started", {
@@ -244,28 +261,24 @@ function HomePage() {
               <div className="mt-3 grid gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-white/90">
                     <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4 text-brand-glow" aria-hidden="true" />
-                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : "Escolha sua cidade"}
+                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : locationPending ? "Identificando sua região…" : "Região ainda não detectada"}
                     </span>
-                    <button type="button" aria-expanded={locationOpen} aria-controls="localidade-busca-home"
+                    <button type="button" ref={locationToggleRef} aria-expanded={locationOpen} aria-controls="localidade-busca-home"
                       onClick={() => setLocationOpen(value => !value)} className="min-h-11 rounded px-2 font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
-                      {locationOpen ? "Fechar localização" : city ? "Alterar localização" : "Informar localização"}
+                      {locationOpen ? "Fechar localização" : city ? "Alterar localização" : "Corrigir localização"}
                     </button>
                   </div>
                   <div id="localidade-busca-home" hidden={!locationOpen}>
-                  {locationOpen && <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
-                    <div className="min-w-0">
-                      <label className="mb-1.5 block text-xs font-bold text-card-foreground" htmlFor="busca-uf">Estado (UF)</label>
-                      <SearchableChoice id="busca-uf" value={locationUf} clearOnEdit={false}
-                        options={BRAZIL_STATES.map(uf => ({value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf}))}
-                        onChange={uf => { if (uf === locationUf) return; cityEditedByUser.current = true; setLocationSource("manual"); setLocationUf(uf); setCity(""); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:"", uf, neighborhood:"", source:"manual"}); }}
-                        className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
-                    </div>
-                    <SearchMunicipalityChoice id="busca-cidade" uf={locationUf} city={city}
-                      onChange={(cidade, uf) => { if (cidade && uf) trackDiscoveryEvent("location_selected"); cityEditedByUser.current = true; setLocationSource("manual"); setCity(cidade); setLocationUf(uf); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:cidade, uf, neighborhood:"", source:"manual"}); }} />
-                    <ManualSearchGps onLocated={area => { cityEditedByUser.current = true; setLocationSource("gps"); setCity(area.city); setLocationUf(area.uf); setLocationNeighborhood(""); }} />
-                  </div>}
+                    {locationOpen && <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
+                      <SearchMunicipalityChoice unified id="busca-cidade" uf={locationUf} city={city}
+                        onChange={(cidade, uf) => { trackDiscoveryEvent("location_selected"); applyLocality({ city:cidade, uf, neighborhood:"", source:"manual" }); closeLocationEditor(); }} />
+                      <ManualSearchGps onLocated={area => { applyLocality({...area, source:"gps"}); closeLocationEditor(); }} />
+                    </div>}
                   </div>
-                <p className="text-xs leading-relaxed text-white/80">Informe cidade e UF se quiser buscar na sua região. Não inclua endereço completo, senhas ou documentos na descrição.</p>
+                  {!city && !locationPending && !locationOpen && <div className="rounded-xl bg-card p-3 text-card-foreground">
+                    <AutomaticSearchGps onLocated={area => applyLocality({...area, source:"gps"})} />
+                  </div>}
+                <p className="text-xs leading-relaxed text-white/80">A busca prioriza sua região automaticamente. Não inclua endereço completo, senhas ou documentos na descrição.</p>
                 <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="w-fit text-sm font-semibold text-brand-glow underline underline-offset-4">Consultar o diretório nacional</Link>
               </div>
             </div>

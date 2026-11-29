@@ -8,7 +8,9 @@ import { PageShell, EmptyState } from "../components/page-placeholder";
 import { SponsoredPublicSlot } from "@/components/sponsored-public-slot";
 import { useActiveCategories, categoryLabel } from "@/hooks/use-active-categories";
 import { useActiveServices, serviceLabel } from "@/hooks/use-active-services";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
+import { rememberServiceLocality } from "@/lib/service-locality";
+import { AutomaticSearchGps, ManualSearchGps } from "@/components/manual-search-gps";
 import { useMunicipalities } from "@/hooks/use-municipalities";
 import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { normalizeChoice } from "@/lib/searchable-options";
@@ -16,8 +18,7 @@ import { DebouncedTextFilter } from "@/components/debounced-text-filter";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/search-municipality-choice";
 import { clearDirectoryPendingFilters } from "@/lib/pending-search-filter";
-import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
-import { technicianSearchAfterUfChange } from "@/lib/technician-search-uf-transition";
+import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 import { directoryServiceChoices } from "@/lib/technician-directory-service-choices";
 import { neighborhoodCatalogFor, neighborhoodOptions } from "@/lib/neighborhood-sources";
 import { groupTechniciansByDeclaredArea, localMatchLabel } from "@/lib/technician-local-ranking";
@@ -115,9 +116,11 @@ function TechniciansPage() {
   const [consentRevision, setConsentRevision] = useState(0);
   const [filterResetRevision, setFilterResetRevision] = useState(0);
   const [locationOpen, setLocationOpen] = useState(false);
+  const locationToggleRef = useRef<HTMLButtonElement>(null);
+  function closeLocationEditor() { setLocationOpen(false); requestAnimationFrame(() => locationToggleRef.current?.focus({preventScroll:true})); }
   const autoLocationApplied = useRef(false);
-  const { area: regionalHint } = useRegionalSuggestion();
-  const { cities: hintMunicipalities } = useMunicipalities(regionalHint?.uf ?? "");
+  const { area: regionalHint, loading: locating } = useServiceLocality();
+  const { cities: hintMunicipalities, loading: validatingHint, error: hintError } = useMunicipalities(regionalHint?.uf ?? "");
   const { cities: analyticsMunicipalities, error: analyticsMunicipalitiesError } = useMunicipalities(search.uf);
   useEffect(() => {
     if (autoLocationApplied.current || search.uf || search.cidade || search.bairro || search.regiao ||
@@ -125,7 +128,7 @@ function TechniciansPage() {
     const city = hintMunicipalities.find(item => normalizeChoice(item.name) === normalizeChoice(regionalHint.city));
     if (!city) return;
     autoLocationApplied.current = true;
-    void navigate({ search: prev => ({ ...prev, cidade: city.name, uf: city.uf, prioridade: "regiao", pagina: 1 }), replace: true });
+    void navigate({ search: prev => ({ ...prev, cidade: city.name, uf: city.uf, bairro: regionalHint.neighborhood, prioridade: "regiao", pagina: 1 }), replace: true });
   }, [regionalHint, hintMunicipalities, search.uf, search.cidade, search.bairro, search.regiao, search.prioridade, search.pagina, navigate]);
   // Keep advanced controls mounted to preserve debounced drafts while collapsed.
   const [showAdvanced, setShowAdvanced] = useState(
@@ -226,7 +229,7 @@ function TechniciansPage() {
     // Otherwise a stale keystroke may repopulate a cleared search.
     clearDirectoryPendingFilters();
     setFilterResetRevision(value => value + 1);
-    update({ especialidade: "Todas", servico: "", uf: "", cidade: "", bairro: "", regiao: "", prioridade: "", modalidade: "" });
+    update({ especialidade: "Todas", servico: "", bairro: "", regiao: "", modalidade: "" });
   };
 
   return (
@@ -263,25 +266,21 @@ function TechniciansPage() {
             {catalogLoading && <p role="status" className="text-xs text-muted-foreground">Carregando especialidades…</p>}
             {catalogError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar as especialidades. Você pode buscar por cidade.</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">{searchArea ? `Buscando em ${searchArea}` : "Localidade não informada"}</span>
-              <button type="button" aria-expanded={locationOpen} aria-controls="localidade-busca-diretorio"
+              <span className="text-sm font-medium text-foreground">{searchArea ? `Buscando em ${searchArea}` : locating ? "Identificando sua região…" : search.prioridade === "nacional" ? "Todo o Brasil (escolhido)" : "Região ainda não detectada"}</span>
+              <button type="button" ref={locationToggleRef} aria-expanded={locationOpen} aria-controls="localidade-busca-diretorio"
                 onClick={() => setLocationOpen(value => !value)} className="min-h-11 px-3 text-sm font-bold text-primary underline underline-offset-4">{locationOpen ? "Fechar localização" : "Alterar localização"}</button>
             </div>
-            <div id="localidade-busca-diretorio" className={locationOpen ? "grid gap-3 sm:grid-cols-2" : "hidden"}>
-          <div>
-            <label htmlFor="filtro-uf" className="text-xs font-medium text-muted-foreground">Estado (UF)</label>
-            <SearchableChoice id="filtro-uf" className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" value={search.uf} clearOnEdit={false}
-              options={[{value: "", label: "Todos os estados"}, ...BRAZIL_STATES.map(uf => ({value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf}))]}
-              onChange={(value) => { if (value !== search.uf) update(technicianSearchAfterUfChange(value, search.prioridade)); trackFilter("uf", value); }} />
-          </div>
-          <SearchMunicipalityChoice
-            key={`filtro-cidade-${search.uf}-${filterResetRevision}`}
-            id="filtro-cidade"
-            uf={search.uf} city={search.cidade}
-            onChange={(cidade, uf) => { update({ cidade, uf, bairro: "", regiao: "", prioridade: cidade && uf ? "regiao" : "" }); trackFilter("cidade", cidade); }}
-          />
-            <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); setLocationOpen(false); }}>Consultar todo o Brasil</button>
+            <div id="localidade-busca-diretorio" hidden={!locationOpen}>
+              {locationOpen && <div className="grid gap-3">
+                <SearchMunicipalityChoice unified key={`filtro-cidade-${search.uf}-${filterResetRevision}`} id="filtro-cidade" uf={search.uf} city={search.cidade}
+                  onChange={(cidade, uf) => { rememberServiceLocality({city:cidade,uf,neighborhood:"",source:"manual"}); void update({ cidade, uf, bairro: "", regiao: "", prioridade: "regiao" }); trackFilter("cidade", cidade); closeLocationEditor(); }} />
+                <ManualSearchGps onLocated={area => { rememberServiceLocality({...area,source:"gps"}); void update({cidade:area.city,uf:area.uf,bairro:area.neighborhood,regiao:"",prioridade:"regiao"}); closeLocationEditor(); }} />
+                <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); closeLocationEditor(); }}>Consultar todo o Brasil</button>
+              </div>}
             </div>
+            {!searchArea && !locating && !validatingHint && (!regionalHint || hintError || (hintMunicipalities.length > 0 && !hintMunicipalities.some(item => normalizeChoice(item.name) === normalizeChoice(regionalHint.city)))) && !locationOpen && search.prioridade !== "nacional" && <AutomaticSearchGps onLocated={area => {
+              rememberServiceLocality({...area,source:"gps"}); void update({cidade:area.city,uf:area.uf,bairro:area.neighborhood,regiao:"",prioridade:"regiao"});
+            }} />}
           </div>
           <div className="mt-3">
             <label htmlFor="filtro-modalidade" className="text-xs font-semibold text-muted-foreground">Modalidade de atendimento (opcional)</label>

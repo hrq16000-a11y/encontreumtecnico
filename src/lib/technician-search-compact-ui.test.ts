@@ -5,16 +5,15 @@ const page = readFileSync("src/routes/tecnicos.index.tsx", "utf8");
 const card = readFileSync("src/components/technician-search-card.tsx", "utf8");
 
 describe("Busca compacta: filtros e perfis com privacidade", () => {
-  it("mostra especialidade, UF e cidade antes das opções avançadas", () => {
+  it("mostra especialidade e localidade única antes das opções avançadas", () => {
     const start = page.indexOf('aria-label="Filtros da busca"');
     const advanced = page.indexOf('id="filtros-avancados"');
     const specialty = page.indexOf('id="filtro-especialidade"', start);
-    const state = page.indexOf('id="filtro-uf"', start);
+    expect(page).not.toContain('id="filtro-uf"');
     const city = page.indexOf('id="filtro-cidade"', start);
     expect(start).toBeGreaterThan(0);
     expect(specialty).toBeGreaterThan(start);
-    expect(state).toBeGreaterThan(specialty);
-    expect(city).toBeGreaterThan(state);
+    expect(city).toBeGreaterThan(specialty);
     expect(advanced).toBeGreaterThan(city);
     for (const id of ['filtro-servico', 'filtro-bairro', 'filtro-regiao']) {
       expect(page.indexOf('id="' + id + '"')).toBeGreaterThan(advanced);
@@ -22,7 +21,7 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
     expect(page).toContain('aria-expanded={showAdvanced}');
     expect(page).toContain('aria-controls="filtros-avancados"');
     expect(page).toContain('aria-controls="localidade-busca-diretorio"');
-    expect(page).toContain('className={locationOpen ? "grid gap-3 sm:grid-cols-2" : "hidden"}');
+    expect(page).toContain('id="localidade-busca-diretorio" hidden={!locationOpen}');
     expect(page).toContain('<details aria-label="Sugestões nacionais de outras localidades"');
     expect(page).toContain('onClick={() => setShowAdvanced(value => !value)}');
     expect(page).toContain('className={showAdvanced ? "mt-3 grid');
@@ -30,12 +29,12 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
   });
 
   it("mantém filtros montados e reinicia apenas rascunhos dependentes quando a cidade muda", () => {
-    expect(page).toContain('technicianSearchAfterUfChange(value, search.prioridade)');
+    expect(page).toContain('rememberServiceLocality({city:cidade,uf,neighborhood:"",source:"manual"})');
     expect(page).toContain('key={`filtro-cidade-${search.uf}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-bairro-${search.uf}-${search.cidade}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-regiao-${search.uf}-${search.cidade}-${filterResetRevision}`}');
     expect(page).toContain('trackFilter("especialidade", selection.especialidade)');
-    expect(page).toContain('trackFilter("uf", value)');
+    expect(page).toContain('trackFilter("cidade", cidade)');
     expect(page).toContain('prioridade: event.target.checked ? "regiao" : ""');
     expect(page).toContain('localMatchLabel(t,');
     expect(page).toContain('listApprovedTechnicians({ data: deps })');
@@ -44,7 +43,7 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
     const clearStart = page.indexOf('const clearAllFilters =');
     const clearAction = page.slice(clearStart, page.indexOf('return (', clearStart));
     expect(clearAction).toContain('clearDirectoryPendingFilters();');
-    expect(clearAction).toContain('update({ especialidade: "Todas", servico: "", uf: "", cidade: "", bairro: "", regiao: "", prioridade: "", modalidade: "" });');
+    expect(clearAction).toContain('update({ especialidade: "Todas", servico: "", bairro: "", regiao: "", modalidade: "" });');
     expect(clearAction).toContain('setFilterResetRevision(value => value + 1)');
     expect(page).toContain('setShowAdvanced(true)');
   });

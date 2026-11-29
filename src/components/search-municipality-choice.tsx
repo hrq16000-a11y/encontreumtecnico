@@ -2,10 +2,18 @@ import { useMunicipalities } from "@/hooks/use-municipalities";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { DebouncedTextFilter } from "@/components/debounced-text-filter";
 import { Button } from "@/components/ui/button";
+import { UnifiedMunicipalityChoice } from "./unified-municipality-choice";
 
 /** Discovery remains usable without the official catalogue. Manual text is
  * never presented as a verified municipality or used to persist an IBGE ID. */
-export function SearchMunicipalityChoice({ id, uf, city, onChange }: {
+export function SearchMunicipalityChoice(props: {
+  id: string; uf: string; city: string; unified?: boolean;
+  onChange: (city: string, uf: string) => void;
+}) {
+  return props.unified ? <UnifiedMunicipalityChoice {...props} /> : <LegacyMunicipalityChoice {...props} />;
+}
+
+function LegacyMunicipalityChoice({ id, uf, city, onChange }: {
   id: string; uf: string; city: string;
   onChange: (city: string, uf: string) => void;
 }) {
