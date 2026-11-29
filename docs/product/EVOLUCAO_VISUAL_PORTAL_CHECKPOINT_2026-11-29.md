@@ -59,3 +59,46 @@ A cada rodada registrar SHA/PR, testes, READY/aliases, rollback e sincronismo do
 - **Separação Main/Production:** a release #602 promoveu apenas a árvore E2.1 homologada sobre a base READY. A divergência em relação à Main é intencional; não promover a Main inteira nem transportar funcionalidades não homologadas.
 
 **Próxima ação:** homologação autenticada do painel com conta autorizada e 2FA, confirmar o snapshot atual do catálogo e cobertura real; somente então decidir a ativação explícita das famílias/serviços. Nenhuma escrita em produção nesta etapa.
+
+
+## Conciliação transversal e plano das sete rodadas — 29/11/2026
+
+Este adendo atualiza o checkpoint visual com a publicação posterior e a conciliação dos chats paralelos. O documento administrativo complementar é `docs/admin/ADMIN_360_RELEASE_CHECKPOINT_2026-11-29.md` (PR #612).
+
+### Estado atual verificado
+
+- **Main:** `79d2e8cab2e987570bb3c1ea484dae34065b8622` (inclui PR #612, documentação Admin 360).
+- **Production READY:** `16ef61b4a1ed65bc8520243b33bc9645d2dd748f`, deployment `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`, branch `release/eut-prod-baseline-lp2-20261129`.
+- **Rollback READY anterior:** `9e7e89afa4e4c4f820bf11f7c06713cb5b54442f`, deployment `dpl_2QQcxAZwmfa4fZ4Xomqui91tzVWq`.
+- **Aliases do deployment vigente:** `www.encontreumtecnico.com.br`, `encontreumtecnico.com.br`, `www.encontreumtecnico.com` e `encontreumtecnico.com`; Vercel reportou `aliasError: null`.
+- **lovable-editor:** exatamente no SHA de produção `16ef61b4a1ed65bc8520243b33bc9645d2dd748f`. Nenhuma fila Lovable executada.
+- **Release #610:** transportou seletivamente o drawer mobile da #609 sobre o READY #608; drawer, shell administrativo independente e compatibilidade LP2 estão publicados. A verificação de runtime pós-deploy não encontrou falhas fatais na janela consultada; inspeção visual autenticada manual permanece não concluída por SSO.
+- **Main/Production:** continuam deliberadamente divergentes. Não promover a main inteira nem substituir a árvore de produção. Fazer transporte seletivo por arquivo/commit sobre o READY atual, com rollback preservado.
+
+### Conciliação das frentes paralelas
+
+- **#570 / H5C:** branch baseada em versão anterior. O helper de handoff e o rascunho contextual estão presentes na main; a main também contém evolução posterior de triagem local e validação de município. A branch antiga omite essas evoluções e reverte partes da Home/diretório. Não fazer merge integral. Encerrar ou substituir somente após revisão integral do diff e confirmação de que nenhum teste/contrato exclusivo ficou de fora.
+- **#574 / H5D:** branch baseada em uma linha H5C antiga. Os componentes e helpers de contagem regional consultados já existem na main; a rota antiga diverge e reverte melhorias posteriores de localização/identidade. Não fazer merge integral. Conferir os testes e contratos exclusivos antes de encerrar.
+- **#578 / #582 / #584:** branches empilhadas cujos HEADs funcionais consultados já são ancestrais da main; não repetir seus commits. Conferir metadados e fechar PRs redundantes sem alterar arquivos.
+- **#586 / H5G:** branch contém a cadeia H5G, incluindo #589 (E1) e #591 (P1), mas não é equivalente integralmente à main. Alguns helpers/componentes coincidem; documentos, integração administrativa do catálogo e trechos de perfil/missões ainda exigem comparação seletiva. Não fazer merge da branch empilhada inteira.
+- **#589 / E1:** merge feito na cadeia H5G, não declarar a entrega inteira reconciliada à main. A main contém parte da lógica de expansão/readiness; diferenças de catálogo/admin e documentação precisam de transporte seletivo e homologação.
+- **#591 / P1:** merge feito na cadeia H5G, não declarar o programa de indicação ativo. Componentes compartilhados estão parcialmente presentes, mas a regra 3/7/1 ainda depende da infraestrutura P2 e do ledger.
+- **#595 / banco:** Draft; branch ainda baseada em `9ccaa66ea4b649a8a978e070fde532f3deab74e4`, anterior à main vigente. O projeto EUT tem 86 migrations observadas; a branch Supabase `main` reportou `MIGRATIONS_FAILED`. Não executar `db push`, `migration repair`, DDL ou escrita produtiva. O projeto está no plano Free e não foi localizado backup completo/restaurável; a RPC manual `eut_public_referral_highlights(uuid[])` não consta no histórico recuperado. Exigir backup lógico off-site restaurável e paridade de objetos antes do cutover.
+- **#555 / Google Sheets R3:** Draft, integração não ativada. Sem token, flags ou credenciais criados; manter Supabase como fonte primária e concluir retenção, corte temporal, Apps Script e teste sintético idempotente antes de ativar.
+- **#612:** checkpoint administrativo integrado à main; consultar `docs/admin/ADMIN_360_RELEASE_CHECKPOINT_2026-11-29.md` para A1.8 e CRM.
+
+### Plano executivo — sete rodadas principais restantes
+
+1. **R1 — V3, consolidação e homologação:** reconciliar H5C/H5D sem regressão; concluir QA autenticado de cliente/prestador; persistência, permissões e responsividade 390/768/1440; resolver perfis incompletos somente por identidade/vínculo exato. Shell/drawer já publicados não precisam ser refeitos.
+2. **R2 — P2, infraestrutura de indicações:** implementar ledger e regra 3 indicações legítimas → 7 dias regionais ao indicador e 1 dia ao indicado; atribuição, expiração, idempotência, auditoria e antifraude. Depende do gate de backup e conciliação segura de #595.
+3. **R3 — P3, dashboard:** exibir somente cliques/cadastros atribuídos, metas, benefícios, histórico e períodos reais; links individuais e incentivos contextuais sem métricas fictícias.
+4. **R4 — E2, ativação do catálogo:** ativar as cinco famílias e 26 serviços, resolver duplicidades, confirmar leitura posterior e cobertura real; integrar busca, triagem, cadastro e administração.
+5. **R5 — E3, expansão multissetorial:** ampliar eletrônicos, eletrodomésticos, climatização/refrigeração e especialidades pertinentes sem criar oferta fictícia.
+6. **R6 — E4, SEO regional:** páginas completas somente para serviços ativos, com sitemap, canonical, JSON-LD, FAQs, links internos e busca contextual.
+7. **R7 — P4, avaliações reais:** feedback verificável de atendimentos, prevenção de duplicidade/fraude, moderação, privacidade e valorização por mérito.
+
+A integração Google Sheets/CRM da #555 é complementar e fica fora das sete rodadas principais. A1.8 também permanece bloqueada para produção até backup, reconciliação de migrations, DDL revisado, flag e QA autenticado.
+
+### Regra de conclusão
+
+Uma rodada só conta como concluída quando houver: implementação reconciliada, CI e testes direcionados aprovados, integração à main quando aplicável, publicação seletiva quando aplicável, confirmação de runtime/fluxo real e checkpoint atualizado. Não confundir PR aberta, merge, deployment READY, ativação de banco e operação autenticada.
