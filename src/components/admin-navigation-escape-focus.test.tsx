@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", async () => {
@@ -44,10 +44,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("menu administrativo móvel: retorno de foco", () => {
-  it("fecha com Escape e devolve foco ao acionador quando o filtro estava focado", () => {
+  it("fecha com Escape e devolve foco ao acionador quando o filtro estava focado", async () => {
     render(<AdminNavigation active="tecnicos" />);
     const toggle = screen.getByRole("button", { name: /Menu administrativo/ });
     fireEvent.click(toggle);
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Fechar menu administrativo" })));
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
 
     const filter = screen.getByRole("searchbox", { name: "Filtrar módulos do menu" });
@@ -55,14 +57,15 @@ describe("menu administrativo móvel: retorno de foco", () => {
     expect(document.activeElement).toBe(filter);
     fireEvent.keyDown(filter, { key: "Escape", bubbles: true });
 
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
   });
 
-  it("não interfere em Escape dentro do diálogo de busca renderizado em portal", () => {
+  it("não interfere em Escape dentro do diálogo de busca renderizado em portal", async () => {
     render(<AdminNavigation active="tecnicos" />);
     const toggle = screen.getByRole("button", { name: /Menu administrativo/ });
     fireEvent.click(toggle);
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
     fireEvent.click(screen.getByRole("button", { name: "Busca global" }));
     const outside = screen.getByRole("button", { name: "Busca global em diálogo" });
     outside.focus();
@@ -72,24 +75,25 @@ describe("menu administrativo móvel: retorno de foco", () => {
     expect(document.activeElement).toBe(outside);
   });
 
-  it("trava a rolagem de fundo e libera ao fechar pelo backdrop", () => {
+  it("trava a rolagem de fundo e libera ao fechar pelo backdrop", async () => {
     render(<AdminNavigation active="tecnicos" />);
     const toggle = screen.getByRole("button", { name: /Menu administrativo/ });
     fireEvent.click(toggle);
 
-    expect(document.body.style.overflow).toBe("hidden");
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
     expect(screen.getByRole("dialog", { name: "Menu administrativo" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fechar menu administrativo pelo fundo" }));
 
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(document.body.style.overflow).toBe("");
-    expect(document.activeElement).toBe(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(document.body.style.overflow).toBe(""));
+    await waitFor(() => expect(document.activeElement).toBe(toggle));
   });
 
-  it("mantém o foco dentro do drawer com Tab e Shift+Tab", () => {
+  it("mantém o foco dentro do drawer com Tab e Shift+Tab", async () => {
     render(<AdminNavigation active="tecnicos" />);
     const toggle = screen.getByRole("button", { name: /Menu administrativo/ });
     fireEvent.click(toggle);
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
     const drawer = screen.getByRole("dialog", { name: "Menu administrativo" });
     const focusable = Array.from(
       drawer.querySelectorAll<HTMLElement>(
