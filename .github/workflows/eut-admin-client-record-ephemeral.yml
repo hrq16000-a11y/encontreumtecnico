@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'docs/sql/eut-admin-client-records-proposal-20261129.sql'
+      - 'docs/sql/eut-admin-client-unified-proposal-20261129.sql'
+      - 'docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql'
       - 'docs/sql/tests/eut-admin-client-record-ephemeral-*.sql'
       - 'docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql'
       - '.github/workflows/eut-admin-client-record-ephemeral.yml'
@@ -99,3 +101,10 @@ jobs:
             RAISE NOTICE 'PASS: concurrent exact retry and distinct commands for the same phone';
           END $f$;
           SQL
+
+      - name: Extend synthetic schema and install source-controlled v1.2
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-unified-schema-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql
+      - name: Verify unified client list before and after A1.3 (disposable localhost only)
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-unified-assertions-20261129.sql
