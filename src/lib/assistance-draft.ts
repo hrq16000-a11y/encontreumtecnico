@@ -1,3 +1,4 @@
+import { normalizeAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 import type { AssistanceMode } from "./assistance-intent";
 import type { FreeHelpContext } from "./free-search-help";
 
@@ -34,6 +35,8 @@ export type AssistanceDraft = {
   email: string;
   whatsapp?: string;
   requestId?: string;
+  submissionUncertain?: boolean;
+  attribution?: AssistanceAttribution;
   locationSource?: "context" | "ip" | "gps" | "manual";
   locationEdited?: boolean;
   service: string;
@@ -79,6 +82,8 @@ export function readAssistanceDraft(scope?: string, storage?: Storage, now = Dat
       email: String(obj.email).slice(0, 255),
       ...(typeof obj.whatsapp === "string" ? { whatsapp: obj.whatsapp.slice(0, 24) } : {}),
       ...(typeof obj.requestId === "string" && UUID.test(obj.requestId) ? { requestId: obj.requestId } : {}),
+      ...(obj.attribution && typeof obj.attribution === "object" ? { attribution: normalizeAssistanceAttribution(obj.attribution) } : {}),
+      ...(obj.submissionUncertain === true && typeof obj.requestId === "string" && UUID.test(obj.requestId) ? { submissionUncertain: true } : {}),
       ...(obj.locationSource && ["context", "ip", "gps", "manual"].includes(obj.locationSource) ? { locationSource: obj.locationSource } : {}),
       ...(typeof obj.locationEdited === "boolean" ? { locationEdited: obj.locationEdited } : {}),
       service: String(obj.service).slice(0, 100),

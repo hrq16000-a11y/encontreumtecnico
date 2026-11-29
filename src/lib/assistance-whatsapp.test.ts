@@ -41,3 +41,12 @@ describe("happen-after-save WhatsApp handoff", () => {
   });
 });
 
+
+it("não transmite atribuição CRM nova ao WhatsApp", () => {
+  const record = buildAssistanceLead({mode:"managed",name:"Cliente sintético",email:"teste@example.test",service:"CFTV",when:"Amanhã",problem:"Problema de câmera com gravação",city:"Curitiba",uf:"PR",neighborhood:"",attribution:{sourcePath:"/tecnicos",placement:"directory-results",utmSource:"google",utmCampaign:"eut-campanha"},categorySlug:"cftv",searchModality:"remote"});
+  expect(record?.message).toContain("utm_campaign=eut-campanha");
+  const handoff = new URL(buildSavedLeadWhatsAppUrl({...record!,id:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"})).searchParams.get("text");
+  expect(handoff).toContain("Protocolo: 78af4122-a5c7-4f2b-8c32-f88bc7899b00");
+  expect(handoff).toContain("Problema de câmera");
+  expect(handoff).not.toMatch(/Contexto interno do CRM|utm_campaign|preferencia_na_busca/);
+});

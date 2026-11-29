@@ -87,3 +87,9 @@ describe("contextual draft isolation", () => {
     expect(matchingAssistanceDraft(restored, { ...context, initialProblem: "Outro problema" })).toBeNull();
   });
 });
+
+it("retém protocolo de gravação incerta e atribuição sanitizada na mesma aba", () => {
+  const attempt = {...draft, requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00",submissionUncertain:true,attribution:{sourcePath:"/tecnicos",placement:"directory-empty",utmSource:"google",utmCampaign:"eut-cftv"}};
+  expect(saveAssistanceDraft(undefined,attempt,sessionStorage)).toBe(true);
+  expect(readAssistanceDraft(undefined,sessionStorage)).toEqual(attempt);
+});

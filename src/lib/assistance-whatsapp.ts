@@ -1,3 +1,4 @@
+import { assistanceWhatsAppDetails } from "./assistance-attribution";
 /** Prepared client-initiated WhatsApp handoff AFTER durable database insert.
  * This does not send a message, confirm delivery or unlock any private number.
  * Keep the destination out of public profiles, CTAs and SEO markup.
@@ -9,7 +10,7 @@ export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
   const name = lead.name.trim().slice(0, 100).replace(/[\r\n<>]/g, " ");
   const email = lead.email.trim().slice(0, 255).replace(/[\r\n<>]/g, " ");
   const subject = lead.subject.trim().slice(0, 160).replace(/[\r\n<>]/g, " ");
-  const details = lead.message.trim().slice(0, 2500).replace(/[<>]/g, "");
+  const details = assistanceWhatsAppDetails(lead.message).trim().slice(0, 2500).replace(/[<>]/g, "");
   if (!name || !email || !subject || !details) throw new Error("Invalid saved lead");
   const msg = [
     "Olá, equipe Encontre um Técnico!",
