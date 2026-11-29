@@ -23,6 +23,16 @@ describe("Funil flutuante de atendimento", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect((await screen.findByTestId("guided-funnel")).textContent).toContain("Curitiba");
   });
+  it("permite CTA exclusivo da LP4 sem duplicar botão flutuante", async () => {
+    routeState.pathname = "/lp4";
+    render(<FreeSearchHelp showTrigger={false} />);
+    expect(screen.queryByRole("button", { name: /preciso de ajuda/i })).toBeNull();
+    act(() => openFreeHelp({ draftScope: "portal-lp4-geral", city: "Curitiba", placement: "lp4-hero" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect((await screen.findByTestId("guided-funnel")).textContent).toContain("Curitiba");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   it("não abre de forma intrusiva e permanece acessível em qualquer página", async () => {
     render(<FreeSearchHelp />);
     expect(screen.queryByRole("dialog")).toBeNull();

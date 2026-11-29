@@ -38,6 +38,13 @@ describe("unsent assistance wizard survives navigation and mobile reload", () =>
     expect(readAssistanceDraft(privacy.draftScope, sessionStorage)).toBeNull();
     expect(readAssistanceDraft(generic.draftScope, sessionStorage)).toEqual(draft);
   });
+  it("isolates the experimental LP4 draft from official Home, contact and generic drafts", () => {
+    saveAssistanceDraft("portal-lp4-geral", draft, sessionStorage);
+    expect(readAssistanceDraft("portal-lp4-geral", sessionStorage)).toEqual(draft);
+    expect(readAssistanceDraft("portal-home-geral", sessionStorage)).toBeNull();
+    expect(readAssistanceDraft("portal-contato-geral", sessionStorage)).toBeNull();
+    expect(readAssistanceDraft(undefined, sessionStorage)).toBeNull();
+  });
   it("keeps service-category drafts apart and shares the same category across guides", () => {
     const cftv = guideDraftScope("cftv");
     const redes = guideDraftScope("redes");
