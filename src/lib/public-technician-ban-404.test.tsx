@@ -61,6 +61,8 @@ describe("Staging-only synthetic 404 boundary for public technician profiles", (
     mocks.profile.mockResolvedValueOnce(valid);
     const data = await route.loader({ params: { tecnicoId: slug } });
     const head = route.head({ loaderData: data, params: { tecnicoId: slug } });
+    const canonical = "https://www.encontreumtecnico.com.br/tecnicos/" + slug;
+    expect(head.links).toContainEqual({ rel: "canonical", href: canonical });
     const schemas = head.meta.flatMap(meta => meta["script:ld+json"] ? [meta["script:ld+json"]] : []);
     expect(schemas).toEqual([{
       "@context": "https://schema.org",
@@ -68,7 +70,7 @@ describe("Staging-only synthetic 404 boundary for public technician profiles", (
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Início", item: "https://www.encontreumtecnico.com.br/" },
         { "@type": "ListItem", position: 2, name: "Técnicos", item: "https://www.encontreumtecnico.com.br/tecnicos" },
-        { "@type": "ListItem", position: 3, name: valid.display_name, item: head.links[0].href },
+        { "@type": "ListItem", position: 3, name: valid.display_name, item: canonical },
       ],
     }]);
     expect(route.head({ loaderData: undefined, params: { tecnicoId: slug } }).meta)
