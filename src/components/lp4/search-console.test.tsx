@@ -6,6 +6,7 @@ import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import type { Lp4Intent } from "./discovery";
 import { Lp4SearchConsole } from "./search-console";
+import type { RegionalPreviewRequest } from "./regional-preview";
 
 const fixture = vi.hoisted(() => ({ navigate: vi.fn(), help: vi.fn(), retry: vi.fn(), cityError: false, catalogError: false }));
 vi.mock("@tanstack/react-router", () => ({
@@ -29,8 +30,8 @@ vi.mock("@/hooks/use-municipalities", () => ({ useMunicipalities: (uf: string) =
 vi.mock("@/lib/free-search-help", () => ({ openFreeHelp: fixture.help }));
 
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); fixture.cityError = false; fixture.catalogError = false; });
-function Console({intent}: {intent?: Lp4Intent | null} = {}) {
-  return <Lp4SearchConsole catalog={useActiveCategories()} serviceCatalog={useActiveServices()} intent={intent ?? null} />;
+function Console({intent, onPreview, onPreviewReset}: {intent?: Lp4Intent | null; onPreview?: (request: RegionalPreviewRequest)=>void; onPreviewReset?: ()=>void} = {}) {
+  return <Lp4SearchConsole catalog={useActiveCategories()} serviceCatalog={useActiveServices()} intent={intent ?? null} {...(onPreview && {onPreview})} {...(onPreviewReset && {onPreviewReset})} />;
 }
 function select(label: string, text: string) {
   const input = screen.getByRole("combobox", {name:label});
@@ -43,6 +44,24 @@ function local() { select("Estado (UF)", "Parana"); select("Município", "SAO JO
 function submit() { fireEvent.click(screen.getByRole("button",{name:"Encontrar agora"})); }
 
 describe("LP4 real discovery console", () => {
+  it("requests the preview only on explicit action with confirmed canonical filters; edits clear the previous result", () => {
+    const onPreview = vi.fn(), onPreviewReset = vi.fn();
+    render(<Console onPreview={onPreview} onPreviewReset={onPreviewReset}/>);
+    const preview = screen.getByRole("button",{name:"Ver prévia regional"});
+    fireEvent.click(preview);
+    expect(onPreview).not.toHaveBeenCalled();
+    local(); select("Serviço ou especialidade","Reparo de notebook");
+    fireEvent.change(screen.getByLabelText("Modalidade de atendimento (opcional)"),{target:{value:"pickup_delivery"}});
+    expect(onPreview).not.toHaveBeenCalled();
+    fireEvent.click(preview);
+    expect(onPreview).toHaveBeenCalledExactlyOnceWith({filters:{especialidade:"computadores",servico:"reparo-notebook",cidade:"São José dos Pinhais",uf:"PR",bairro:"",regiao:"",prioridade:"regiao",pagina:1,modalidade:"pickup_delivery"},serviceLabel:"Reparo de notebook"});
+    expect(fixture.navigate).not.toHaveBeenCalled();
+    onPreviewReset.mockClear();
+    select("Estado (UF)","Sao Paulo");
+    expect(onPreviewReset).toHaveBeenCalled();
+    fireEvent.click(preview);
+    expect(onPreview).toHaveBeenCalledTimes(1);
+  });
   it("confirms active service and IBGE municipality by keyboard and passes only canonical filters", () => {
     render(<Console />);
     select("Serviço ou especialidade", "reparo de notebook");
