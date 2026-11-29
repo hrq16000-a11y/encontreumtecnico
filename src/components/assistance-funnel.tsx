@@ -37,7 +37,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [email, setEmail] = useState(restored?.email ?? "");
   const [service, setService] = useState(restored?.service || context.service || "");
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
-  const [technicalModality, setTechnicalModality] = useState(restored?.technicalModality || "A combinar com o profissional");
+  const [technicalModality, setTechnicalModality] = useState(restored?.technicalModality || context.technicalModality || "A combinar com o profissional");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
   const catalogChoices = useMemo(() => {
