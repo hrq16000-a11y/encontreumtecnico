@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { buildPublicSitemapXml, PUBLIC_PATHS, SITE } from "./public-sitemap";
 
 describe("Sitemap dinâmico com técnicos publicados", () => {
-  it("mantém 17 rotas públicas e adiciona somente slugs legítimos de profissionais publicados", () => {
+  it("mantém 20 rotas públicas e adiciona somente slugs legítimos de profissionais publicados", () => {
     const xml = buildPublicSitemapXml([
       { public_slug: "tecnico-curitiba", updated_at: "2026-11-10T12:00:00Z" },
       { public_slug: "tecnica-cftv-sp", updated_at: "2026-11-09T10:00:00Z" },
@@ -15,7 +15,7 @@ describe("Sitemap dinâmico com técnicos publicados", () => {
       { public_slug: "" },
       { public_slug: null },
     ]);
-    expect(PUBLIC_PATHS).toHaveLength(19);
+    expect(PUBLIC_PATHS).toHaveLength(20);
     expect(SITE).toBe("https://www.encontreumtecnico.com.br");
     expect(xml).toContain("<loc>" + SITE + "/tecnicos/tecnico-curitiba</loc>");
     expect(xml).toContain("<lastmod>2026-11-10</lastmod>");
@@ -28,6 +28,7 @@ describe("Sitemap dinâmico com técnicos publicados", () => {
     expect(xml.match(/<url>/g)).toHaveLength(PUBLIC_PATHS.length + GUIDE_PATHS.length + ENRICHED_CATEGORY_PATHS.length + 2);
     expect(xml).toContain(SITE + "/cobertura</loc>");
     expect(xml).toContain(SITE + "/ecossistema</loc>");
+    expect(xml).toContain(SITE + "/lp3</loc>");
     expect(xml).toContain(SITE + "/guias</loc>");
     expect(xml).toContain(SITE + "/servicos/computadores</loc>");
     expect(xml).toContain(SITE + "/servicos/cftv</loc>");

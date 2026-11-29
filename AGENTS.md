@@ -44,3 +44,5 @@
 - Nunca editar main simultaneamente no Lovable e no GitHub. Em divergência, proteger ambos os SHAs, reconciliar a branch de sincronização por merge normal, preservar rascunhos escopados, testar e só então sincronizar a prévia. Sem reset/force push.
 - Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
+
+- LP3 (`/lp3`) congelada: preservar `src/components/lp3/`, `src/routes/lp3.tsx` e assets próprios; ver `docs/LP3_HOME_CONGELADA.md`. Somente exceções expressas ou essenciais de segurança/legal.
