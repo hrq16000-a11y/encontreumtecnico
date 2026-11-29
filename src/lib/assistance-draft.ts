@@ -32,6 +32,10 @@ export type AssistanceDraft = {
   step: number;
   name: string;
   email: string;
+  whatsapp?: string;
+  requestId?: string;
+  locationSource?: "context" | "ip" | "gps" | "manual";
+  locationEdited?: boolean;
   service: string;
   when: string;
   problem: string;
@@ -73,6 +77,10 @@ export function readAssistanceDraft(scope?: string, storage?: Storage, now = Dat
       step: obj.step,
       name: String(obj.name).slice(0, 100),
       email: String(obj.email).slice(0, 255),
+      ...(typeof obj.whatsapp === "string" ? { whatsapp: obj.whatsapp.slice(0, 24) } : {}),
+      ...(typeof obj.requestId === "string" && UUID.test(obj.requestId) ? { requestId: obj.requestId } : {}),
+      ...(obj.locationSource && ["context", "ip", "gps", "manual"].includes(obj.locationSource) ? { locationSource: obj.locationSource } : {}),
+      ...(typeof obj.locationEdited === "boolean" ? { locationEdited: obj.locationEdited } : {}),
       service: String(obj.service).slice(0, 100),
       when: String(obj.when).slice(0, 80),
       problem: String(obj.problem).slice(0, 1400),
@@ -97,3 +105,4 @@ export function saveAssistanceDraft(scope: string | undefined, draft: Assistance
 export function clearAssistanceDraft(scope?: string, storage?: Storage): void {
   try { getStorage(storage)?.removeItem(key(scope)); } catch { /* storage unavailable */ }
 }
+

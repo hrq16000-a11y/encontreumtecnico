@@ -3,12 +3,13 @@ import { locateCustomerFromDevice, type CustomerArea } from "@/lib/customer-loca
 import { rememberRegionalHint } from "@/lib/regional-suggestion";
 
 export function CustomerLocationButton({
-  onLocated, autoIfGranted = true, purpose = "customer",
+  onLocated, autoIfGranted = true, purpose = "customer", compact = false,
 }: {
   onLocated: (area: CustomerArea, source: "manual" | "automatic") => void;
   autoIfGranted?: boolean;
   /** Technician suggestions are public only if the professional explicitly publishes. */
   purpose?: "customer" | "technician";
+  compact?: boolean;
 }) {
   const callback = useRef(onLocated);
   callback.current = onLocated;
@@ -54,10 +55,10 @@ export function CustomerLocationButton({
   }, [autoIfGranted]);
 
   return (
-    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+    <div className={compact ? "text-xs" : "rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"}>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={loading} onClick={() => void detect("manual")}
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-primary px-4 py-2 font-semibold text-primary disabled:opacity-60">
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-primary px-4 py-2 font-semibold text-primary disabled:opacity-60">
           <span aria-hidden="true">⌖</span>
           {loading ? "Identificando sua região…" :
             purpose === "technician" ? "Sugerir município pelo GPS" : "Usar minha localização"}
@@ -67,11 +68,10 @@ export function CustomerLocationButton({
         </span>}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Com sua permissão, o dispositivo consulta a BigDataCloud (que recebe coordenadas e IP)
-        para sugerir município e UF. Bairro não é identificado com segurança e deve ser informado
-        por você. O portal não armazena as coordenadas exatas.
+        {compact ? "GPS opcional: a BigDataCloud recebe coordenadas e IP para sugerir cidade/UF. O portal não guarda coordenadas." : "Com sua permissão, o dispositivo consulta a BigDataCloud (que recebe coordenadas e IP) para sugerir município e UF. Bairro não é identificado com segurança e deve ser informado por você. O portal não armazena as coordenadas exatas."}
       </p>
       {feedback && <p className="mt-2 text-xs text-foreground" role="status">{feedback}</p>}
     </div>
   );
 }
+
