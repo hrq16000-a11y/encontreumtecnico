@@ -4,11 +4,40 @@ import { GUIDES, GUIDE_PATHS, getPublishedGuide, getRelatedGuides } from "./publ
 import { getGuideArtwork } from "./guide-artwork";
 import { buildPublicSitemapXml, SITE } from "./public-sitemap";
 import { isGuideDetailHeadMatch } from "./guide-font-loading";
+import { buildGuideArticleSchema } from "./guide-article-schema";
+import { SERVICE_CATEGORIES, getEnrichedServiceCategory } from "./service-catalog";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const site = "https://www.encontreumtecnico.com.br";
 
 describe("SEO global do Encontre um Técnico", () => {
+  it("declara o artigo editorial na categoria canônica sem criar URL indexável separada", () => {
+    const route = read("src/routes/servicos.$categoria.tsx");
+    expect(route).toContain("hasPart: buildGuideArticleSchema(guide, canonical, SITE + getGuideArtwork(guide.categorySlug).src)");
+    expect(route).toContain('id="orientacoes-da-especialidade"');
+    expect(route).toContain("dateTime={guide.publishedAt}");
+    expect(route).toContain("dateTime={guide.updatedAt}");
+    const entries = SERVICE_CATEGORIES.flatMap(category => {
+      const entry = getEnrichedServiceCategory(category.slug);
+      return entry ? [entry] : [];
+    });
+    expect(entries.length).toBeGreaterThanOrEqual(GUIDES.length);
+    const ids = new Set<string>();
+    for (const { category, guide } of entries) {
+      const canonical = SITE + "/servicos/" + category.slug;
+      const image = SITE + getGuideArtwork(guide.categorySlug).src;
+      const article = buildGuideArticleSchema(guide, canonical, image);
+      expect(article).toMatchObject({ "@type": "Article", "@id": canonical + "#orientacoes-da-especialidade", headline: guide.title, description: guide.description, datePublished: guide.publishedAt, dateModified: guide.updatedAt, image, isPartOf: { "@id": canonical } });
+      expect(article.headline.trim()).not.toBe("");
+      expect(article.datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(article.dateModified >= article.datePublished).toBe(true);
+      expect(new URL(article.image).origin).toBe(SITE);
+      expect(article).not.toHaveProperty("author");
+      expect(ids.has(article["@id"])).toBe(false);
+      ids.add(article["@id"]);
+    }
+  });
+
   it("declara canonical correto nas páginas públicas", () => {
     expect(read("src/routes/servicos.tsx")).toContain('rel: "canonical", href: "' + site + '/servicos"');
     expect(read("src/routes/como-funciona.tsx")).toContain('rel: "canonical", href: "' + site + '/como-funciona"');
