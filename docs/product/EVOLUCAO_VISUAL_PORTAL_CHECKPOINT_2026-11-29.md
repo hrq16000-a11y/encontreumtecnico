@@ -195,3 +195,14 @@ Uma rodada só conta como concluída quando houver: implementação reconciliada
 
 ### Contagem executiva
 As **sete rodadas principais permanecem abertas**. R1 segue em andamento até homologação autenticada e decisão de publicação; R2–R7 continuam conforme o plano já enumerado. Micro-PRs, merges documentais e releases R5 não reduzem artificialmente essa contagem. Main e produção permanecem intencionalmente divergentes; nunca promover a main inteira.
+
+
+## Revisão incremental da V3 — correções de acessibilidade e localidade (29/11/2026)
+
+- PR #616 recebeu revisão CodeRabbit após o HEAD `00a27a38987277c3c128deb81bf7d7e6443771cf`. Foram confirmados dois apontamentos minor e corrigidos sem ampliar o escopo:
+  1. `area-cliente.tsx`: UF escolhida pelo cliente passa a ser mantida em estado local do pedido nos handlers automático e manual, antes da tentativa de persistência da sessão. Falha de storage não faz o seletor/`ClientTechnicianPicker` reutilizar UF antiga para município homônimo.
+  2. `area-tecnico.tsx`: o `aria-label` do botão de seleção em lote passa a refletir a ação visível (“Marcar exibidos” ou “Desmarcar exibidos”) e a categoria.
+- Novo HEAD da candidata: `2d1f86e43b67d6e92730fe680a297ba8f783b875`.
+- Os 19 workflows foram disparados novamente no HEAD corrigido; todos estavam em execução no momento do registro. Codex e CodeRabbit foram solicitados a revisar o novo HEAD.
+- Nenhuma alteração de SQL, Supabase, RLS, Auth, RPC, dados, regras comerciais ou produção.
+- A tentativa de preview anterior continua cancelada pelo `Ignored Build Step`; nenhuma configuração foi forçada ou alterada. A homologação visual autenticada permanece pendente. A PR #616 segue isolada sobre o Production READY #477 e não deve ser promovida antes desse gate.
