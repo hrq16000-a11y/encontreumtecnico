@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ShieldCheck, UsersRound } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ShieldCheck, UsersRound, UserPlus, MailPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminAccountsManager } from "@/components/admin-accounts-manager";
 import { AdminClientRecordDialog, ADMIN_CLIENT_RECORDS_ENABLED } from "@/components/admin-client-record-dialog";
 import { linkedClientRecord, manualClientId } from "@/lib/admin-client-record-client";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const USER_TABS = [
   { key: "todos", label: "Todos" },
@@ -28,12 +29,39 @@ function validUserTab(value: string | null): UserTab {
   return USER_TABS.find((tab) => tab.key === value)?.key ?? "todos";
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type CreationTarget = { type: "technician"; sourceId: string } | { type: "client" };
+type ManagedTarget =
+  | { type: "account" | "portal"; id: string }
+  | { type: "legacy"; kind: "candidate" | "employer"; id: number };
+
+function historicalTarget(recordKey: string | undefined): ManagedTarget | null {
+  const match = /^wp:(candidate|employer):([1-9][0-9]{0,8})$/.exec(recordKey ?? "");
+  return match ? { type: "legacy", kind: match[1] as "candidate" | "employer", id: Number(match[2]) } : null;
+}
+
 type AdminUserRole = { user_id: string; created_at: string };
 type AdminUserProfile = { id: string; full_name: string | null };
+const PAGE_SIZES = [20, 30, 50, 100] as const;
+type PageSize = typeof PAGE_SIZES[number];
+
+function PageSizeSelect({ value, onChange }: { value: PageSize; onChange: (value: PageSize) => void }) {
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold">
+    Por página
+    <select value={value} onChange={(event) => {
+      const selected = PAGE_SIZES.find((size) => size === Number(event.target.value));
+      if (selected) onChange(selected);
+    }} className="min-h-11 rounded-lg border border-input bg-background px-3 text-foreground">
+      {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+    </select>
+  </label>;
+}
 
 /** Uses the existing admin-authorized user_roles/profiles RLS policies; no role mutations. */
-function AdminUsersList({ openAccount }: { openAccount: (id: string) => void }) {
+function AdminUsersList({ openAccount, returnRevision }: { openAccount: (id: string) => void; returnRevision: number }) {
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<PageSize>(20);
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [rows, setRows] = useState<Array<AdminUserRole & { name: string }>>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -42,14 +70,18 @@ function AdminUsersList({ openAccount }: { openAccount: (id: string) => void }) 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setRows([]);
+    setTotal(null);
     setError(false);
     void (async () => {
       try {
         const result = await supabase.from("user_roles")
           .select("user_id,created_at", { count: "exact" }).eq("role", "admin")
-          .order("created_at", { ascending: false }).range(page * 20, page * 20 + 19);
+          .order("created_at", { ascending: oldestFirst }).order("user_id", { ascending: true })
+          .range(page * pageSize, (page + 1) * pageSize - 1);
         if (result.error) throw result.error;
         const roles = (result.data ?? []) as AdminUserRole[];
+        if (active && page > 0 && roles.length === 0) { setPage(0); return; }
         const ids = roles.map((item) => item.user_id);
         const profiles = ids.length
           ? await supabase.from("profiles").select("id,full_name").in("id", ids)
@@ -65,15 +97,26 @@ function AdminUsersList({ openAccount }: { openAccount: (id: string) => void }) 
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [page, refreshRevision]);
+  }, [page, pageSize, oldestFirst, refreshRevision, returnRevision]);
 
   return <section aria-label="Usuários administradores" className="space-y-4">
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
       <h3 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="h-5 w-5" aria-hidden="true" /> Administradores</h3>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">Os papéis são consultados pelas permissões já existentes. Mudanças de privilégio e banimentos de administradores não estão disponíveis pelo CRUD atual.</p>
     </div>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">
+        Ordenação
+        <select value={oldestFirst ? "antigos" : "recentes"} onChange={(event) => {
+          setRows([]); setLoading(true); setPage(0); setOldestFirst(event.target.value === "antigos");
+        }} className="min-h-11 rounded-lg border border-input bg-background px-3 text-foreground">
+          <option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option>
+        </select>
+      </label>
+      <PageSizeSelect value={pageSize} onChange={(value) => { setRows([]); setLoading(true); setPage(0); setPageSize(value); }} />
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="text-sm text-muted-foreground">{loading ? "Consultando administradores…" : error ? "Consulta indisponível" : total === null ? "Total indisponível" : `${total} administrador(es) · página ${page + 1}`}</p>
+      <p role="status" className="text-sm text-muted-foreground">{loading ? "Consultando administradores…" : error ? "Consulta indisponível" : total === null ? "Total indisponível" : `${total} administrador(es) · página ${page + 1} de ${Math.max(1, Math.ceil(total / pageSize))} · ${rows.length} exibido(s)`}</p>
       <button type="button" disabled={loading}
         onClick={() => setRefreshRevision((revision) => revision + 1)}
         className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold hover:bg-accent disabled:opacity-40">
@@ -96,14 +139,21 @@ function AdminUsersList({ openAccount }: { openAccount: (id: string) => void }) 
         </tbody>
       </table>
     </div>
-    <div className="flex justify-between gap-3">
-      <button type="button" disabled={loading || page === 0} onClick={() => setPage((value) => value - 1)} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Anterior</button>
-      <button type="button" disabled={loading || total === null || (page + 1) * 20 >= total} onClick={() => setPage((value) => value + 1)} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Próximo</button>
-    </div>
+    <nav aria-label="Paginação de administradores" className="flex flex-wrap gap-2">
+      <button type="button" disabled={loading || page === 0} onClick={() => { setRows([]); setLoading(true); setPage(0); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Primeira</button>
+      <button type="button" disabled={loading || page === 0} onClick={() => { setRows([]); setLoading(true); setPage((value) => value - 1); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Anterior</button>
+      <button type="button" disabled={loading || total === null || (page + 1) * pageSize >= total} onClick={() => { setRows([]); setLoading(true); setPage((value) => value + 1); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Próximo</button>
+    </nav>
   </section>;
 }
 
 const adminDb = supabase as unknown as SupabaseClient;
+const AdminRegistryRecordInlineEditor = lazy(() => import("@/components/admin-registry-record-inline-editor")
+  .then((module) => ({ default: module.AdminRegistryRecordInlineEditor })));
+const AdminTechnicianManager = lazy(() => import("@/components/admin-technician-manager")
+  .then((module) => ({ default: module.AdminTechnicianManager })));
+const LegacyReviewQueue = lazy(() => import("@/components/legacy-review-queue")
+  .then((module) => ({ default: module.LegacyReviewQueue })));
 type UnifiedRole = "todos" | "tecnico" | "cliente";
 type UnifiedCursor = { after_name: string; after_key: string };
 type LinkedIdentity = {
@@ -116,6 +166,8 @@ type UnifiedUser = {
   name: string; roles: string[]; status: "ATIVO" | "SUSPENSO";
   email?: string | null; phone?: string | null; professional_email?: string | null;
   linked_registry_phone?: string | null; address?: Record<string, string | null>;
+  city?: string | null; uf?: string | null; region?: string | null;
+  declared_uf?: string | null; localidade_informada?: string | null;
   linked_imports?: LinkedIdentity[]; linked_legacy_accounts?: LinkedIdentity[];
   profiles?: LinkedIdentity[];
   origin?: string; revision?: number; archived?: boolean;
@@ -125,15 +177,28 @@ type UnifiedPage = {
   total: number; items: UnifiedUser[]; has_more: boolean;
   next_cursor: UnifiedCursor | null;
 };
-const LIST_SIZE = 30;
+const LIST_SIZE: PageSize = 30;
 
-function UnifiedUsersList({ role, openAccount }: {
-  role: UnifiedRole; openAccount: (id: string) => void;
+function validCursor(value: UnifiedCursor | null): value is UnifiedCursor {
+  return !!value && typeof value.after_name === "string" && value.after_name.length <= 160 &&
+    typeof value.after_key === "string" && value.after_key.trim().length > 0 && value.after_key.length <= 160;
+}
+
+function localityLabel(item: UnifiedUser): string | null {
+  if (item.city) return [item.city, item.uf].filter(Boolean).join(" / ");
+  if (item.localidade_informada?.trim()) return `Localidade informada: ${item.localidade_informada.trim()}`;
+  if (item.region) return `Região de referência: ${item.region}`;
+  return item.uf || item.declared_uf || null;
+}
+
+function UnifiedUsersList({ role, openTarget, returnRevision }: {
+  role: UnifiedRole; openTarget: (target: ManagedTarget) => void; returnRevision: number;
 }) {
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [state, setState] = useState<"todos" | "ativo" | "suspenso">("todos");
   const [cursors, setCursors] = useState<Array<UnifiedCursor | null>>([null]);
+  const [pageSize, setPageSize] = useState<PageSize>(LIST_SIZE);
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [response, setResponse] = useState<UnifiedPage | null>(null);
@@ -141,6 +206,8 @@ function UnifiedUsersList({ role, openAccount }: {
   const [clientEditor, setClientEditor] = useState<{ recordId: string | null } | null>(null);
   const clientOpener = useRef<HTMLButtonElement | null>(null);
   const listTitle = useRef<HTMLHeadingElement | null>(null);
+  const [editingRegistryKey, setEditingRegistryKey] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -152,7 +219,7 @@ function UnifiedUsersList({ role, openAccount }: {
     setError(false);
     const cursor = cursors[page] ?? null;
     void Promise.resolve(adminDb.rpc("eut_admin_users_unified_360", {
-      _search: search, _state: state, _role: role, _limit: LIST_SIZE,
+      _search: search, _state: state, _role: role, _limit: pageSize,
       _after_name: cursor?.after_name ?? null, _after_key: cursor?.after_key ?? null,
     })).then(({ data, error: queryError }) => {
       if (!active) return;
@@ -162,20 +229,31 @@ function UnifiedUsersList({ role, openAccount }: {
       }
       const pageData = data as unknown as UnifiedPage | null;
       if (queryError || !pageData || typeof pageData !== "object" ||
-          !Array.isArray(pageData.items) || typeof pageData.total !== "number" ||
+          !Array.isArray(pageData.items) || !Number.isSafeInteger(pageData.total) ||
+          pageData.total < pageData.items.length || pageData.items.length > pageSize ||
           typeof pageData.has_more !== "boolean" ||
+          (pageData.has_more && (pageData.items.length !== pageSize || !validCursor(pageData.next_cursor) ||
+            cursors.slice(0, page + 1).some((previous) => previous?.after_name === pageData.next_cursor?.after_name &&
+              previous?.after_key === pageData.next_cursor?.after_key))) ||
+          (!pageData.has_more && pageData.next_cursor !== null) ||
           !pageData.items.every((item: UnifiedUser) =>
-            typeof item.user_key === "string" && typeof item.record_key === "string" && typeof item.name === "string" &&
+            typeof item.user_key === "string" && typeof item.record_key === "string" &&
+            typeof item.name === "string" &&
             (item.status === "ATIVO" || item.status === "SUSPENSO") &&
             Array.isArray(item.roles))) {
         setError(true); // Authorization/network errors must not silently downgrade the query.
+        return;
+      }
+      if (page > 0 && pageData.items.length === 0) {
+        // Results may have changed after an edit; preserve filters, not an obsolete cursor.
+        setCursors([null]); setPage(0);
         return;
       }
       setResponse(pageData);
     }).catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [role, search, state, page, refresh, missingRpc]);
+  }, [role, search, state, page, pageSize, cursors, refresh, missingRpc, returnRevision]);
 
   if (missingRpc) {
     return <section className="space-y-3" aria-label="Gestão de contas existente">
@@ -187,21 +265,37 @@ function UnifiedUsersList({ role, openAccount }: {
     </section>;
   }
 
+  function clearPage() {
+    setEditingRegistryKey(null);
+    setSavedMessage(null);
+    setResponse(null);
+    setLoading(true);
+  }
+  function firstPage() {
+    clearPage();
+    setCursors([null]);
+    setPage(0);
+  }
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearch(draft.trim().slice(0, 80));
-    setCursors([null]);
-    setPage(0);
-    setRefresh((value) => value + 1);
+    firstPage();
   }
   function changeState(next: "todos" | "ativo" | "suspenso") {
     setState(next);
-    setCursors([null]);
-    setPage(0);
+    firstPage();
+  }
+  function resetFilters() {
+    setDraft("");
+    setSearch("");
+    setState("todos");
+    firstPage();
   }
   function nextPage() {
     if (!response?.has_more || !response.next_cursor) return;
-    setCursors((current) => [...current.slice(0, page + 1), response.next_cursor!]);
+    const next = response.next_cursor;
+    clearPage();
+    setCursors((current) => [...current.slice(0, page + 1), next]);
     setPage((value) => value + 1);
   }
   const clientAccess = ADMIN_CLIENT_RECORDS_ENABLED && role !== "tecnico" && !loading && !error && response !== null;
@@ -210,7 +304,7 @@ function UnifiedUsersList({ role, openAccount }: {
     setClientEditor({ recordId });
   }
   function refreshAfterClient() {
-    setResponse(null); setCursors([null]); setPage(0); setRefresh((value) => value + 1);
+    firstPage(); setRefresh((value) => value + 1);
   }
   return <section aria-label="Consulta unificada de usuários" className="min-w-0 space-y-4">
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
@@ -228,7 +322,7 @@ function UnifiedUsersList({ role, openAccount }: {
         Buscar usuário, ID, contato ou município
         <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={80}
           className="min-h-11 min-w-0 w-full rounded-lg border border-input bg-background px-3 text-foreground"
-          placeholder="Nome, ID, telefone ou e-mail" />
+          placeholder="Nome, ID, telefone, e-mail ou cidade" />
       </label>
       <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
         Buscar
@@ -242,10 +336,20 @@ function UnifiedUsersList({ role, openAccount }: {
           <option value="suspenso">Suspensos</option>
         </select>
       </label>
+      <PageSizeSelect value={pageSize} onChange={(value) => { setPageSize(value); firstPage(); }} />
+      {(draft || search || state !== "todos") && <button type="button" onClick={resetFilters}
+        className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold">Limpar filtros</button>}
     </form>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <p>Ordenação: nome A–Z (lista completa)</p>
+      {search && <p className="min-w-0 break-all">Busca aplicada: <strong>{search}</strong></p>}
+      <button type="button" disabled={loading} onClick={() => { clearPage(); setRefresh((value) => value + 1); }}
+        className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold disabled:opacity-40">Atualizar lista</button>
+    </div>
+    {savedMessage && <p role="status" className="rounded-lg border border-border p-3 text-sm">{savedMessage}</p>}
     <p role="status" className="text-sm text-muted-foreground">
       {loading ? "Consultando usuários…" : error ? "Consulta unificada indisponível." :
-        response ? `${response.total.toLocaleString("pt-BR")} usuário(s) · página ${page + 1} · até ${LIST_SIZE} por página` :
+        response ? `${response.total.toLocaleString("pt-BR")} usuário(s) · página ${page + 1} de ${Math.max(page + 1, Math.ceil(response.total / pageSize))} · ${response.items.length} exibido(s)` :
         "Nenhuma página disponível."}
     </p>
     {error && <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
@@ -259,12 +363,18 @@ function UnifiedUsersList({ role, openAccount }: {
       {response?.items.map((item) => {
         const clientId = clientAccess ? manualClientId(item) : null;
         const linkedClient = linkedClientRecord(item);
-        const technician = item.record_key.startsWith("registry:") ||
-          item.record_key.startsWith("portal:");
-        const history = item.record_key.startsWith("wp:") ||
-          item.record_key.startsWith("legacy-account:");
+        const editableRegistryKey = item.auth_user_id === null && item.roles.includes("tecnico") &&
+          item.user_key === item.record_key && /^registry:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.record_key)
+            ? item.record_key : null;
+        const portalId = item.record_key.startsWith("portal:") ? item.record_key.slice(7) : "";
+        const portalTarget = UUID.test(portalId) && item.auth_user_id && UUID.test(item.auth_user_id) &&
+          item.user_key === "account:" + item.auth_user_id && item.roles.includes("tecnico")
+          ? { type: "portal" as const, id: portalId.toLowerCase() } : null;
+        const legacyTarget = item.user_key === item.record_key ? historicalTarget(item.record_key) : null;
+        const canManageAccount = item.auth_user_id && UUID.test(item.auth_user_id) &&
+          item.user_key === "account:" + item.auth_user_id;
         const linked = [...(item.linked_imports ?? []), ...(item.linked_legacy_accounts ?? []), ...(item.profiles ?? [])];
-        const managementSection = technician ? "tecnicos" : history ? "legado" : null;
+
         return <li key={item.user_key} className="min-w-0 rounded-xl border border-border bg-card p-4">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
@@ -280,6 +390,7 @@ function UnifiedUsersList({ role, openAccount }: {
           <div className="mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2">
             <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
             <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
+            {localityLabel(item) && <p className="min-w-0 break-words sm:col-span-2">{localityLabel(item)}</p>}
           </div>
           {linkedClient && <div className="mt-3 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
             <p className="font-semibold">Ficha manual vinculada · {linkedClient.archived ? "Arquivada" : linkedClient.active ? "Ativa" : "Suspensa"}</p>
@@ -302,9 +413,18 @@ function UnifiedUsersList({ role, openAccount }: {
               <p className="break-all">{entry.role || entry.status || "Cadastro vinculado"}</p>
               {entry.email && <p className="break-all">E-mail: {entry.email}</p>}
               {entry.phone && <p className="break-all">Telefone: {entry.phone}</p>}
-              {entry.profiles?.map((profile, profileIndex) => <p key={profile.record_key || String(profileIndex)}
-                className="mt-1 break-all">{profile.record_key || "Perfil"} · {profile.name || "Sem nome"}
-                {profile.phone ? ` · ${profile.phone}` : ""}{profile.email ? ` · ${profile.email}` : ""}</p>)}
+              {historicalTarget(entry.record_key) && <button type="button"
+                onClick={() => { const target = historicalTarget(entry.record_key); if (target) openTarget(target); }}
+                className="mt-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
+              {entry.profiles?.map((profile, profileIndex) => {
+                const target = historicalTarget(profile.record_key);
+                return <div key={profile.record_key || String(profileIndex)} className="mt-1 break-all">
+                  {profile.record_key || "Perfil"} · {profile.name || "Sem nome"}
+                  {profile.phone ? ` · ${profile.phone}` : ""}{profile.email ? ` · ${profile.email}` : ""}
+                  {target && <button type="button" onClick={() => openTarget(target)}
+                    className="ml-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
+                </div>;
+              })}
             </div>)}
           </details>}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -312,17 +432,35 @@ function UnifiedUsersList({ role, openAccount }: {
               className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
               Editar ficha de cliente
             </button>}
-            {item.auth_user_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.auth_user_id) &&
-              <button type="button" onClick={() => openAccount(item.auth_user_id!)}
+            {canManageAccount &&
+              <button type="button" onClick={() => openTarget({ type: "account", id: item.auth_user_id! })}
                 className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
                 Gerenciar conta
               </button>}
-            {managementSection &&
-              <a href={`/admin/${managementSection}?busca=${encodeURIComponent(item.name)}`}
-                className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">
-                {technician ? "Abrir gestão de técnicos" : "Abrir acervo histórico"}
-              </a>}
+            {editableRegistryKey && <button type="button"
+              aria-expanded={editingRegistryKey === editableRegistryKey}
+              onClick={() => setEditingRegistryKey((current) =>
+                current === editableRegistryKey ? null : editableRegistryKey)}
+              className="min-h-11 rounded-lg border border-primary/40 px-3 text-sm font-semibold text-primary">
+              {editingRegistryKey === editableRegistryKey ? "Fechar edição" : "Editar ficha"}
+            </button>}
+            {portalTarget && <button type="button" onClick={() => openTarget(portalTarget)}
+              className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha técnica</button>}
+            {legacyTarget && <button type="button" onClick={() => openTarget(legacyTarget)}
+              className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha histórica</button>}
           </div>
+          {editableRegistryKey && editingRegistryKey === editableRegistryKey &&
+            <Suspense fallback={<p role="status" className="mt-2 text-sm">Abrindo editor auditado…</p>}>
+              <AdminRegistryRecordInlineEditor key={editableRegistryKey}
+                recordKey={editableRegistryKey} name={item.name}
+                onCancel={() => setEditingRegistryKey(null)}
+                onSaved={(message) => {
+                  setEditingRegistryKey(null);
+                  setSavedMessage(message);
+                  setResponse(null);
+                  setRefresh((value) => value + 1);
+                }} />
+            </Suspense>}
           {item.record_key.startsWith("imported:") && !item.auth_user_id &&
             <p className="mt-2 text-xs text-muted-foreground">
               Este cadastro importado ainda não possui vínculo com um editor específico. A consulta é somente leitura.
@@ -330,9 +468,11 @@ function UnifiedUsersList({ role, openAccount }: {
         </li>;
       })}
     </ul>
-    <div className="flex flex-wrap justify-between gap-2">
+    <nav aria-label="Paginação de usuários" className="flex flex-wrap gap-2">
+      <button type="button" disabled={loading || page === 0} onClick={firstPage}
+        className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">Primeira</button>
       <button type="button" disabled={loading || page === 0}
-        onClick={() => setPage((value) => Math.max(0, value - 1))}
+        onClick={() => { clearPage(); setPage((value) => Math.max(0, value - 1)); }}
         className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">
         Anterior
       </button>
@@ -340,7 +480,7 @@ function UnifiedUsersList({ role, openAccount }: {
         onClick={nextPage} className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">
         Próxima
       </button>
-    </div>
+    </nav>
     {clientEditor && <AdminClientRecordDialog key={clientEditor.recordId ?? "new"}
       recordId={clientEditor.recordId} onClose={() => setClientEditor(null)}
       onRefresh={refreshAfterClient} restoreFocus={() => {
@@ -351,28 +491,89 @@ function UnifiedUsersList({ role, openAccount }: {
   </section>;
 }
 
-export function AdminUsersHub(_props: { adminOwnerId: string }) {
-  const [tab, setTab] = useState<UserTab>("todos");
-  const [managedAccountId, setManagedAccountId] = useState<string | null>(null);
+const ManualTechnicianRecordEditor = lazy(() => import("@/components/admin-technician-record-editor")
+  .then((module) => ({ default: module.AdminTechnicianRecordEditor })));
+const ClientMemberInvites = lazy(() => import("@/components/admin-member-invites")
+  .then((module) => ({ default: module.AdminMemberInvites })));
+
+/** Reuse the registry editor; check its existing read contract before enabling writes. */
+function ManualTechnicianCreation({ sourceId, onSaved, onCancel }: {
+  sourceId: string; onSaved: (message: string) => void; onCancel: () => void;
+}) {
+  const [availability, setAvailability] = useState<"loading" | "available" | "unavailable">("loading");
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    const syncTabFromUrl = () => setTab(validUserTab(new URLSearchParams(window.location.search).get("perfil")));
+    let current = true;
+    setAvailability("loading");
+    void Promise.resolve(adminDb.rpc("eut_admin_technician_registry_list", {
+      _search: "", _limit: 1, _offset: 0,
+    })).then(({ data, error }) => {
+      if (current) setAvailability(!error && Array.isArray(data) ? "available" : "unavailable");
+    }).catch(() => { if (current) setAvailability("unavailable"); });
+    return () => { current = false; };
+  }, [revision]);
+  if (availability === "loading") return <p role="status">Conferindo acesso ao cadastro técnico…</p>;
+  if (availability === "unavailable") return <div className="space-y-3">
+    <p role="alert" className="text-sm text-destructive">Não foi possível confirmar o acesso ao cadastro técnico. Nenhuma gravação foi liberada.</p>
+    <button type="button" onClick={() => setRevision((value) => value + 1)}
+      className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">Tentar novamente</button>
+  </div>;
+  return <ManualTechnicianRecordEditor key={sourceId} sourceId={sourceId} available inDialog
+    onSaved={onSaved} onCancel={onCancel} />;
+}
+
+export function AdminUsersHub({ adminOwnerId }: { adminOwnerId: string }) {
+  const [tab, setTab] = useState<UserTab>("todos");
+  const [managedTarget, setManagedTarget] = useState<ManagedTarget | null>(null);
+  const [returnRevision, setReturnRevision] = useState(0);
+  const [creationTarget, setCreationTarget] = useState<CreationTarget | null>(null);
+  const [creationNotice, setCreationNotice] = useState<string | null>(null);
+  const creationTrigger = useRef<string | null>(null);
+  function openCreation(type: CreationTarget["type"]) {
+    setCreationNotice(null);
+    creationTrigger.current = type === "technician" ? "eut-add-technician" : "eut-invite-client";
+    if (type === "technician") {
+      // One provenance key per form, stable across validation failures or retries.
+      const groups = window.crypto.randomUUID().replace(/-/g, "").match(/.{1,4}/g) ?? [];
+      setCreationTarget({ type, sourceId: `manual:${groups.join("-")}` });
+    } else setCreationTarget({ type });
+  }
+  function closeCreation() {
+    if (creationTarget?.type === "technician") setReturnRevision((value) => value + 1);
+    setCreationTarget(null);
+  }
+  function finishTechnicianCreation(sourceId: string, message: string) {
+    setCreationNotice(message);
+    setCreationTarget((current) => current?.type === "technician" && current.sourceId === sourceId ? null : current);
+    setReturnRevision((value) => value + 1);
+  }
+  function closeManagement() {
+    setManagedTarget(null);
+    setReturnRevision((value) => value + 1);
+  }
+  useEffect(() => {
+    const syncTabFromUrl = () => {
+      setManagedTarget(null);
+      setCreationTarget(null);
+      setTab(validUserTab(new URLSearchParams(window.location.search).get("perfil")));
+    };
     syncTabFromUrl();
     window.addEventListener("popstate", syncTabFromUrl);
     return () => window.removeEventListener("popstate", syncTabFromUrl);
   }, []);
-  function selectTab(next: UserTab, accountId?: string) {
-    setManagedAccountId(null);
+  function selectTab(next: UserTab) {
+    setManagedTarget(null);
+    setCreationTarget(null);
+    setCreationNotice(null);
     setTab(next);
     const url = new URL(window.location.href);
     if (next === "todos") url.searchParams.delete("perfil");
     else url.searchParams.set("perfil", next);
-    if (accountId) url.searchParams.set("registro", accountId);
-    else url.searchParams.delete("registro");
+    url.searchParams.delete("registro");
     window.history.replaceState(window.history.state, "", url);
   }
   function openManagedAccount(id: string) {
-    selectTab("todos", id);
-    setManagedAccountId(id);
+    if (UUID.test(id)) setManagedTarget({ type: "account", id: id.toLowerCase() });
   }
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: UserTab) {
     const index = USER_TABS.findIndex((item) => item.key === current);
@@ -401,6 +602,19 @@ export function AdminUsersHub(_props: { adminOwnerId: string }) {
         Gerenciar fichas técnicas
       </Link>
     </header>
+    {(tab === "todos" || tab === "tecnicos" || tab === "clientes") && <div role="group" aria-label="Novo cadastro" className="flex flex-wrap gap-2">
+      {(tab === "todos" || tab === "tecnicos") && <button id="eut-add-technician" type="button" aria-haspopup="dialog"
+        onClick={() => openCreation("technician")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
+        <UserPlus className="h-4 w-4" aria-hidden="true" /> Adicionar técnico
+      </button>}
+      {(tab === "todos" || tab === "clientes") && <button id="eut-invite-client" type="button" aria-haspopup="dialog"
+        onClick={() => openCreation("client")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-4 text-sm font-semibold hover:bg-accent">
+        <MailPlus className="h-4 w-4" aria-hidden="true" /> Convidar cliente
+      </button>}
+    </div>}
+    {creationNotice && <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-foreground">{creationNotice}</p>}
     <div role="tablist" aria-label="Perfis dos usuários" className="flex flex-wrap gap-2">
       {USER_TABS.map((item) => <button key={item.key} id={`eut-user-tab-${item.key}`} role="tab" type="button"
         aria-selected={tab === item.key} aria-controls="eut-users-panel"
@@ -412,19 +626,48 @@ export function AdminUsersHub(_props: { adminOwnerId: string }) {
         {item.label}</button>)}
     </div>
     <div id="eut-users-panel" role="tabpanel" aria-labelledby={`eut-user-tab-${tab}`} className="min-w-0">
-      {tab === "todos" && (managedAccountId
-        ? <section className="space-y-3" aria-label="Gerenciar conta selecionada">
-          <button type="button" onClick={() => selectTab("todos")}
-            className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">
-            Voltar ao diretório de usuários
-          </button>
-          <AdminAccountsManager key={managedAccountId} initialFilter="todos" lockFilter initialLayout="table" />
-        </section>
-        : <UnifiedUsersList key="todos" role="todos" openAccount={openManagedAccount} />)}
-      {tab === "admins" && <AdminUsersList openAccount={openManagedAccount} />}
-      {tab === "clientes" && <UnifiedUsersList key="clientes" role="cliente" openAccount={openManagedAccount} />}
-      {tab === "tecnicos" && <UnifiedUsersList key="tecnicos" role="tecnico" openAccount={openManagedAccount} />}
+      {tab === "todos" && <UnifiedUsersList key="todos" role="todos" openTarget={setManagedTarget} returnRevision={returnRevision} />}
+      {tab === "admins" && <AdminUsersList openAccount={openManagedAccount} returnRevision={returnRevision} />}
+      {tab === "clientes" && <UnifiedUsersList key="clientes" role="cliente" openTarget={setManagedTarget} returnRevision={returnRevision} />}
+      {tab === "tecnicos" && <UnifiedUsersList key="tecnicos" role="tecnico" openTarget={setManagedTarget} returnRevision={returnRevision} />}
     </div>
+    <Dialog open={creationTarget !== null} onOpenChange={(open) => { if (!open) closeCreation(); }}>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-y-auto p-4 sm:p-6"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (document.getElementById(creationTrigger.current ?? "") ?? document.getElementById(`eut-user-tab-${tab}`))?.focus();
+        }}>
+        <DialogTitle>{creationTarget?.type === "technician" ? "Novo técnico" : "Convidar cliente"}</DialogTitle>
+        <DialogDescription>{creationTarget?.type === "technician"
+          ? "Cadastro administrativo direto. Não cria conta de login nem publica contatos privados."
+          : "A conta do cliente só é criada e vinculada após confirmação pelo próprio titular. O convite não envia e-mail automaticamente."}</DialogDescription>
+        <Suspense fallback={<p role="status">Abrindo módulo administrativo…</p>}>
+          {creationTarget?.type === "technician" && <ManualTechnicianCreation key={creationTarget.sourceId}
+            sourceId={creationTarget.sourceId}
+            onSaved={(message) => finishTechnicianCreation(creationTarget.sourceId, message)} onCancel={closeCreation} />}
+          {creationTarget?.type === "client" && <ClientMemberInvites initialRole="cliente" lockRole />}
+        </Suspense>
+        <button type="button" onClick={closeCreation}
+          className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">Voltar ao diretório de usuários</button>
+      </DialogContent>
+    </Dialog>
+    <Dialog open={managedTarget !== null} onOpenChange={(open) => { if (!open) closeManagement(); }}>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-4xl overflow-y-auto p-4 sm:p-6"
+        onCloseAutoFocus={(event) => { event.preventDefault(); document.getElementById(`eut-user-tab-${tab}`)?.focus(); }}>
+        <DialogTitle>Gerenciar cadastro selecionado</DialogTitle>
+        <DialogDescription>Consulta individual por identificador; ao fechar você retorna à mesma aba e aos filtros atuais.</DialogDescription>
+        <Suspense fallback={<p role="status">Abrindo módulo administrativo…</p>}>
+          {managedTarget?.type === "account" &&
+            <AdminAccountsManager key={managedTarget.id} exactAccountId={managedTarget.id} onUpdated={() => setReturnRevision((value) => value + 1)} initialFilter="todos" lockFilter initialLayout="table" />}
+          {managedTarget?.type === "portal" &&
+            <AdminTechnicianManager key={managedTarget.id} adminOwnerId={adminOwnerId} selectedTechnicianId={managedTarget.id} onUpdated={() => setReturnRevision((value) => value + 1)} />}
+          {managedTarget?.type === "legacy" &&
+            <LegacyReviewQueue key={managedTarget.kind + managedTarget.id} exactRecord={managedTarget} onUpdated={() => setReturnRevision((value) => value + 1)}
+              onlyTechnicians={managedTarget.kind === "candidate"} onlyClients={managedTarget.kind === "employer"} />}
+        </Suspense>
+        <button type="button" onClick={closeManagement} className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold">Voltar ao diretório de usuários</button>
+      </DialogContent>
+    </Dialog>
     <details className="rounded-xl border border-border bg-card p-4">
       <summary className="cursor-pointer text-sm font-bold">Ferramentas administrativas complementares</summary>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">

@@ -4,10 +4,11 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, CheckCircle2, CreditCard, Headset, MapPin, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
+import { rememberServiceLocality } from "@/lib/service-locality";
+import { UnifiedMunicipalityChoice } from "@/components/unified-municipality-choice";
 import { buildAssistanceLead, isValidAssistanceEmail, normalizeAssistanceContact, normalizeAssistanceWhatsApp, type AssistanceMode } from "@/lib/assistance-intent";
 import { buildSavedLeadWhatsAppUrl, type SavedAssistanceLead } from "@/lib/assistance-whatsapp";
-import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { assistanceDirectoryFilters } from "@/lib/assistance-directory-filters";
@@ -23,19 +24,18 @@ import { assistanceDraftOrigin, matchingAssistanceDraft, clearAssistanceDraft, r
 const input = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const services = ["Computadores e notebooks", "Redes e Wi-Fi", "CFTV e segurança", "Impressoras", "Sistemas e software", "Climatização", "Automação", "Comunicações e telefonia", "Outro serviço"];
 const timeChoices = ["Hoje / urgente", "Amanhã", "Nos próximos dias", "Sem urgência"].map(value => ({ value, label: value }));
-const stateNames: Record<string, string> = {"AC":"Acre", "AL":"Alagoas", "AP":"Amapá", "AM":"Amazonas", "BA":"Bahia", "CE":"Ceará", "DF":"Distrito Federal", "ES":"Espírito Santo", "GO":"Goiás", "MA":"Maranhão", "MT":"Mato Grosso", "MS":"Mato Grosso do Sul", "MG":"Minas Gerais", "PA":"Pará", "PB":"Paraíba", "PR":"Paraná", "PE":"Pernambuco", "PI":"Piauí", "RJ":"Rio de Janeiro", "RN":"Rio Grande do Norte", "RS":"Rio Grande do Sul", "RO":"Rondônia", "RR":"Roraima", "SC":"Santa Catarina", "SP":"São Paulo", "SE":"Sergipe", "TO":"Tocantins"};
-const stateChoices: ChoiceOption[] = [{ value: "", label: "Não informado" }, ...BRAZIL_STATES.map(value => ({ value, label: stateNames[value] + " (" + value + ")", displayLabel: value, keywords: value }))];
+
 
 export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContext; onClose: () => void }) {
   const { categories, loading: categoriesLoading } = useActiveCategories();
   const { services: activeServices, loading: servicesLoading } = useActiveServices();
   const navigate = useNavigate();
   const fieldId = useId();
-  const { area: suggested, loading: regionalLoading } = useRegionalSuggestion();
+  const { area: suggested, loading: regionalLoading } = useServiceLocality();
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
-  // LP4 pilot: a protocol in flight must remain protected even if the sheet
-  // closes or the page reloads before the INSERT acknowledgement.
+  // The LP4 pilot keeps its own review presentation and initial focus.
+  // Protocol protection is shared by every entry point to this funnel.
   const lp4Intake = context.draftScope === "portal-lp4-geral" || context.draftScope === "portal-lp4-sintoma";
   const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
   const [attribution] = useState(() => normalizeAssistanceAttribution(restored?.attribution ?? context.attribution ?? {sourcePath: context.sourcePath, placement: context.placement}));
@@ -88,9 +88,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
   const [showLocationEditor, setShowLocationEditor] = useState(false);
+  const locationToggleRef = useRef<HTMLButtonElement>(null);
+  function closeLocationEditor() { setShowLocationEditor(false); requestAnimationFrame(() => locationToggleRef.current?.focus({preventScroll:true})); }
   const [locationSource, setLocationSource] = useState<"context" | "ip" | "gps" | "manual">(restored?.locationSource ?? (context.city && context.uf ? "context" : "manual"));
-  const { cities, loading: citiesLoading, error: citiesError, retry: retryCities } = useMunicipalities(uf);
-  const cityChoices = useMemo(() => cities.map(c => ({ value: String(c.id), label: c.name + "/" + c.uf, displayLabel: c.name, keywords: c.name + " " + c.uf })), [cities]);
+  const { cities, loading: citiesLoading, error: citiesError } = useMunicipalities(uf);
   const problemRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -98,7 +99,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const submitLock = useRef(false);
   const mountedIntake = useRef(true);
   useEffect(() => { mountedIntake.current = true; return () => { mountedIntake.current = false; }; }, []);
-  const ownsDraft = () => !lp4Intake || mountedIntake.current ||
+  const ownsDraft = () => mountedIntake.current ||
     readAssistanceDraft(draftScope)?.requestId === requestId;
   const [uncertain, setUncertain] = useState(restored?.submissionUncertain === true);
   const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
@@ -116,11 +117,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     trackDiscoveryEvent("contact_funnel_step_completed", { step: stepNumber });
   }
   const cityEdited = useRef(Boolean(restored?.locationEdited || restored?.city || restored?.uf || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
-  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
+  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
   function preserve(patch: Partial<AssistanceDraft>) {
     if (!ownsDraft()) return;
-    const current = lp4Intake && !mountedIntake.current ? readAssistanceDraft(draftScope) : latestDraft.current;
+    const current = !mountedIntake.current ? readAssistanceDraft(draftScope) : latestDraft.current;
     if (!current) return;
     latestDraft.current = { ...current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -131,17 +132,17 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || submitLock.current, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent, lp4Intake]);
+  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim() || uf.trim()) return;
     setCity(suggested.city);
     setUf(suggested.uf);
     setLocationSource(suggested.source);
-    // IP/GPS hint is never a confirmed neighborhood.
+    if (suggested.source !== "ip" && suggested.neighborhood) setNeighborhood(suggested.neighborhood);
   }, [suggested?.city, suggested?.uf, suggested?.source, city, uf]);
 
   useEffect(() => {
@@ -151,12 +152,14 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     else setCityIbgeId(null);
   }, [city, uf, cities]);
 
-  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual") {
+  function updateArea(area: { city: string; uf: string; neighborhood: string }, source: "gps" | "manual", replaceNeighborhood = false) {
     cityEdited.current = true;
     const moved = placeKey(city) !== placeKey(area.city) || uf !== area.uf;
     setCity(area.city); setUf(area.uf); setCityIbgeId(null); setLocationSource(source);
-    if (moved) setNeighborhood("");
-    preserve({ city: area.city, uf: area.uf, locationSource: source, locationEdited: true, ...(moved ? { neighborhood: "" } : {}) });
+    const nextNeighborhood = moved || replaceNeighborhood ? area.neighborhood : area.neighborhood || neighborhood;
+    setNeighborhood(nextNeighborhood);
+    if (area.city && area.uf) rememberServiceLocality({ ...area, neighborhood: nextNeighborhood, source });
+    preserve({ city: area.city, uf: area.uf, locationSource: source, locationEdited: true, neighborhood: nextNeighborhood });
   }
 
   function nextStep() {
@@ -190,7 +193,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
     const lead = { id: requestId, ...payload };
     submitLock.current = true;
-    if (lp4Intake) preserve({ submissionUncertain: true });
+    preserve({ submissionUncertain: true });
     setSending(true);
     try {
       // Existing admin-only inbox. This does NOT create payment rights.
@@ -212,7 +215,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
         setUncertain(true);
         setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
       } else if (/^23[0-9A-Z]{3}$/.test(code) || code === "42501") {
-        if (lp4Intake) preserve({ submissionUncertain: false });
+        preserve({ submissionUncertain: false });
         setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
       } else {
         preserve({submissionUncertain:true});
@@ -330,11 +333,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
           </div>
           {context.serviceModality && <p className="text-xs text-muted-foreground">Preferência na busca: <strong>{SERVICE_MODALITIES.find(item => item.code === context.serviceModality)?.label}</strong>. Confirme a viabilidade com o profissional.</p>}
           <p className="rounded-xl bg-accent/60 p-3 text-xs text-muted-foreground"><MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />
-            {city.trim() ? <>Região sugerida: <strong>{city}{uf ? "/" + uf : ""}</strong>. Você poderá corrigir na próxima etapa.</> :
+            {city.trim() ? <>Região sugerida: <strong>{city}{uf ? "/" + uf : ""}</strong>. A localização será reaproveitada automaticamente.</> :
               <>A localização aproximada será usada quando disponível; não é obrigatório informar endereço.</>}
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim()} onClick={nextStep} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
               Continuar <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -356,38 +359,29 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-muted-foreground">Região do atendimento</p>
                 <p className="mt-1 text-sm font-bold" role="status">{cityIbgeId ? city + "/" + uf : regionalLoading || citiesLoading ? "Identificando sua região…" : "Localidade ainda não confirmada"}</p>
+                {cityIbgeId && neighborhood && <p className="text-xs font-medium text-foreground">Bairro: {neighborhood}</p>}
                 {cityIbgeId && <p className="text-xs text-muted-foreground">{locationSource === "ip" ? "Sugerida pelo IP · aproximada" : locationSource === "gps" ? "Sugerida pelo dispositivo" : "Localidade informada"} · pode corrigir.</p>}
                 {!cityIbgeId && city && !citiesLoading && <p className="text-xs text-muted-foreground">Município informado ou sugerido não confirmado: {city}/{uf}.</p>}
               </div>
-              <button type="button" aria-expanded={showLocationEditor} onClick={() => setShowLocationEditor(v => !v)}
+              <button type="button" ref={locationToggleRef} aria-expanded={showLocationEditor} onClick={() => setShowLocationEditor(v => !v)}
                 className="min-h-11 shrink-0 rounded-lg border border-input px-2 text-xs font-bold text-primary">
-                {showLocationEditor ? "Ocultar edição" : cityIbgeId ? "Corrigir região" : "Informar cidade"}
+                {showLocationEditor ? "Ocultar edição" : cityIbgeId ? "Corrigir região" : "Corrigir localização"}
               </button>
             </div>
-            {!cityIbgeId && !regionalLoading && !citiesLoading && <div className="mt-2"><CustomerLocationButton autoIfGranted={false} compact
+            {!cityIbgeId && !regionalLoading && !citiesLoading && (!city || citiesError || (cities.length > 0 && !cities.some(item => item.uf === uf && normalizedCityText(item.name) === normalizedCityText(city)))) && !showLocationEditor && <div className="mt-2"><CustomerLocationButton autoIfGranted={true} compact
               onLocated={area => updateArea(area, "gps")} /></div>}
-            {showLocationEditor && <div className="mt-3 grid gap-2">
-              <div className="min-w-0">
-                <label htmlFor={fieldId + "-uf"} className="block text-xs font-semibold">Estado (UF)</label>
-                <SearchableChoice id={fieldId + "-uf"} className={input} value={uf} options={stateChoices} clearOnEdit={false}
-                  placeholder="Digite o estado ou a sigla" onChange={value => {
-                    if (value !== uf) updateArea({city:"",uf:value,neighborhood:""}, "manual");
-                  }} />
-              </div>
-              <div className="min-w-0">
-                <label htmlFor={fieldId + "-city"} className="block text-xs font-semibold">Município</label>
-                <SearchableChoice id={fieldId + "-city"} className={input} value={cityIbgeId ? String(cityIbgeId) : ""} options={cityChoices}
-                  clearOnEdit={false} placeholder={uf ? "Digite ou escolha a cidade" : "Escolha a UF primeiro"} onChange={value => {
-                    const selected = cities.find(item => String(item.id) === value);
-                    if (selected) { updateArea({city:selected.name,uf:selected.uf,neighborhood:""}, "manual"); setCityIbgeId(selected.id); }
-                  }} />
-                {citiesError && <button type="button" className="text-xs underline text-destructive" onClick={retryCities}>Não foi possível carregar. Tentar novamente.</button>}
-                {citiesLoading && <p className="text-xs text-muted-foreground">Carregando municípios…</p>}
-              </div>
+            {showLocationEditor && <div className="mt-3 grid gap-3">
+              <UnifiedMunicipalityChoice id={fieldId + "-city"} city={city} uf={uf}
+                onChange={(name, state, id, bairro) => { updateArea({city:name,uf:state,neighborhood:bairro ?? ""}, "manual", bairro !== undefined); setCityIbgeId(id); closeLocationEditor(); }} />
+              <CustomerLocationButton autoIfGranted={false} compact onLocated={area => { updateArea(area, "gps"); closeLocationEditor(); }} />
               <label className="block text-xs font-semibold">Bairro (opcional)
-                <input className={input} value={neighborhood} maxLength={80} onChange={e => {preserve({neighborhood:e.target.value});setNeighborhood(e.target.value)}} placeholder="Só se souber" autoComplete="address-level3" />
+                <input className={input} value={neighborhood} maxLength={80} onChange={e => {
+                  const value = e.target.value; preserve({neighborhood:value});setNeighborhood(value);
+                  if (cityIbgeId) rememberServiceLocality({city,uf,neighborhood:value,source:"manual"});
+                }} placeholder="Somente se necessário" autoComplete="address-level3" />
               </label>
             </div>}
+
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-foreground">Seu nome
@@ -415,7 +409,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
-          <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
+          <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !normalizeAssistanceContact(email, whatsapp)}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">

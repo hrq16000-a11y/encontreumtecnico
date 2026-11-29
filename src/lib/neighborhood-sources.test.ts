@@ -73,7 +73,7 @@ describe("Bairros sugeridos apenas com fonte municipal identificada", () => {
     expect(input).toContain("list?: string");
     expect(input).toContain("savePendingFilter");
     expect(home).toContain('<SearchMunicipalityChoice');
-    expect(home).toContain('setLocationNeighborhood(""); // IP cannot establish a neighborhood.');
+    expect(home).toContain('setLocationNeighborhood(suggestedRegion.source === "ip" ? "" : safeNeighborhood(suggestedRegion.neighborhood, match.name));');
     expect(lp2).toContain("Município (opcional)");
     expect(gallery).toContain("Município (ex.: Curitiba)");
     expect(card).toContain("formatPublicLocation(t)");

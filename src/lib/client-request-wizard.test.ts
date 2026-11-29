@@ -53,6 +53,8 @@ describe("Pedido guiado no celular", () => {
     expect(clientRequestCityChanged("São José dos Pinhais", " sao jose  dos pinhais ")).toBe(false);
     expect(clientRequestCityChanged("Curitiba", " curitiba ")).toBe(false);
     expect(clientRequestCityChanged("Curitiba", "Curitiba")).toBe(false);
+    expect(clientRequestCityChanged("Bom Jesus", "Bom Jesus", "PR", "SC")).toBe(true);
+    expect(clientRequestCityChanged("Bom Jesus", " bom jesus ", "SC", "sc")).toBe(false);
 
     const route = readFileSync("src/routes/area-cliente.tsx", "utf8");
     const update = route.slice(route.indexOf("function updateRequestField("),
@@ -63,14 +65,27 @@ describe("Pedido guiado no celular", () => {
     expect(update).toContain("setTechnicianTarget(null)");
     expect(update).toContain("saveLiveDraft(nextForm, step)");
 
-    const locationStart = route.indexOf("<CustomerLocationButton onLocated=");
+    const locationStart = route.indexOf("<CustomerLocationButton autoIfGranted=");
     const locationEnd = route.indexOf("}} />", locationStart);
     const locationHandler = route.slice(locationStart, locationEnd);
-    expect(locationHandler).toContain("clientRequestCityChanged(form.city, nextForm.city)");
+    expect(locationStart).toBeGreaterThan(-1);
+    expect(locationEnd).toBeGreaterThan(locationStart);
+    expect(locationHandler).toContain("clientRequestCityChanged(form.city, nextForm.city, localityUf, area.uf)");
     expect(locationHandler).toContain("clearTechnicianTarget()");
     expect(locationHandler).toContain("setTechnicianTarget(null)");
     expect(locationHandler).toContain("saveLiveDraft(nextForm, step)");
     expect(locationHandler).toContain("setShareNow(false)");
+
+    const manualStart = route.indexOf('<UnifiedMunicipalityChoice id="cliente-localidade"');
+    expect(manualStart).toBeGreaterThan(-1);
+    const manualEnd = route.indexOf("}} />", manualStart);
+    expect(manualEnd).toBeGreaterThan(manualStart);
+    const manualHandler = route.slice(manualStart, manualEnd);
+    expect(manualHandler).toContain("clientRequestCityChanged(form.city, city, localityUf, uf)");
+    expect(manualHandler).toContain('municipalityChanged ? "" : form.region');
+    expect(manualHandler).toContain("clearTechnicianTarget()");
+    expect(manualHandler).toContain("setTechnicianTarget(null)");
+    expect(manualHandler).toContain("setShareNow(false)");
   });
 
   it("impede compartilhar sem destinatário ou com contato pessoal no texto", () => {

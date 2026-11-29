@@ -63,3 +63,8 @@ A regra de três **cadastros confirmados**, não três cliques, substitui a regr
 4. Descoberta: duas fichas equivalentes de origens diferentes têm mesmo tratamento; mais completa é favorecida somente entre compatíveis; destaque local expira, não supera serviço/cobertura, não inventa reputação. Preservar SEO, tarifas, LP2/LP3/LP4 congeladas, página oficial e privacidade. Publicar somente após gates aprovados e sincronizar GitHub.
 
 **Próxima execução:** concluir a homologação da candidata GitHub/produção/Lovable já existente (R3); tratar o novo programa e a equidade de ranking como evolução funcional separada. Este contrato não muda o runtime vigente.
+
+
+### Evidência de release concorrente — 29/11/2026
+
+Durante a homologação R3, a Vercel registrou Production READY `02733bf286a66a65266c50557599159eb5681bc3`, deployment `dpl_CVyvsVtnjjm6uWkfhzN2D5T6qDWn` (#591), posterior ao checkpoint R2. A P1 já inclui promoção do compartilhamento de perfil, link de convite, evolução de descoberta e catálogo multissetorial, com a documentação de origem em [docs/product](product/CONTRATO_POSICIONAMENTO_INDICACOES_E_VALORIZACAO_2026-11-29.md) e [expansão de catálogo](product/EXPANSAO_CATALOGO_TECNICO_2026-11-29.md). Seus 14 arquivos foram considerados na reconciliação, preservando as mudanças anteriores de cadastro, acessibilidade e Admin 360°. A recompensa 3/7/1 permanece planejada; não substituir a regra efetiva de servidor nem afirmar que foi ativada.

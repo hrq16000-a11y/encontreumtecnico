@@ -1,6 +1,7 @@
+import { clearDirectoryTriageHandoff } from "@/lib/triage-draft";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, HandCoins, Eye, Scale, Camera, Laptop, Wifi, Printer, MapPin, Search, ArrowRight, Wrench, UsersRound } from "lucide-react";
+import { BadgeCheck, HandCoins, Eye, Scale, Camera, Laptop, Wifi, Printer, MapPin, Search, ArrowRight, MonitorCog, Truck, MessageSquareText, CircleHelp } from "lucide-react";
 import logo from "@/assets/logo-encontreumtecnico.png.asset.json";
 import heroImg from "@/assets/tecnico-cftv-instalacao.jpg";
 import techImg from "@/assets/tecnica-informatica.jpg";
@@ -8,29 +9,25 @@ import { PageShell } from "../components/page-placeholder";
 import { SponsoredPublicSlot } from "@/components/sponsored-public-slot";
 import { AdSensePublicUnit } from "@/components/adsense-public-unit";
 import { HomePublicProof } from "@/components/home-public-proof";
-import { HomeCommunityInvite } from "@/components/home-community-invite";
-import { HomeTechnicianJoin } from "@/components/home-technician-join";
 import { ProblemAssistant } from "../components/problem-assistant";
 import { safeNeighborhood } from "@/lib/location-labels";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
+import { useMunicipalities, normalizedCityText } from "@/hooks/use-municipalities";
+import { rememberServiceLocality, type ServiceLocality } from "@/lib/service-locality";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/search-municipality-choice";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
-import { ManualSearchGps } from "@/components/manual-search-gps";
-import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
+import { ManualSearchGps, AutomaticSearchGps } from "@/components/manual-search-gps";
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
-import {
-  CategoryGrid,
-  HowItWorksRich,
-  CoverageSection,
-  ApprovalProcessSection,
-  FaqPreview,
-  ContactBand,
-} from "../components/home-rich";
-import { CanaisDeAtendimento, FindOneSection, JoinNetworkSection, CtaBand, ValuesSection, StepsSection } from "../components/home-sections";
+import * as Tabs from "@radix-ui/react-tabs";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { FAQ } from "@/lib/faq";
+import { openFreeHelp, portalHelpContext } from "@/lib/free-search-help";
+import { HomeRegionalCounts } from "@/components/home-regional-counts";
+import type { ServiceModality } from "@/lib/service-modality-contract";
 
 const SITE = "https://www.encontreumtecnico.com.br";
 const TITLE = "Encontre um Técnico — CFTV e informática em todo o Brasil";
@@ -114,6 +111,12 @@ const HOME_VISUALS = [
     src: "/guias/impressora-offline-fila-ilustrado.svg", alt: "Ilustração de uma impressora com fila de impressão e conectividade." },
 ] as const;
 
+const HOME_MODALITIES: readonly { code: ServiceModality; icon: typeof Laptop; title: string; description: string }[] = [
+  { code: "onsite", icon: MonitorCog, title: "No seu endereço", description: "Instalações, manutenção e diagnóstico presencial no local do cliente." },
+  { code: "pickup_delivery", icon: Truck, title: "Coleta, reparo e entrega", description: "Retirada do equipamento para avaliação e reparo em bancada, com entrega combinada." },
+  { code: "remote", icon: Laptop, title: "Suporte remoto", description: "Orientação e configuração à distância, quando tecnicamente viáveis e houver conexão adequada." },
+];
+
 function HomePage() {
   const navigate = useNavigate();
   const { categories, loading: categoriesLoading, error: categoriesError } = useActiveCategories();
@@ -122,7 +125,10 @@ function HomePage() {
   const { services, loading: servicesLoading } = useActiveServices();
   const choices = discoveryChoices(categories, services);
   const [specialty, setSpecialty] = useState("");
+  const [searchMode, setSearchMode] = useState("symptom");
   const [locationOpen, setLocationOpen] = useState(false);
+  const locationToggleRef = useRef<HTMLButtonElement>(null);
+  function closeLocationEditor() { setLocationOpen(false); requestAnimationFrame(() => locationToggleRef.current?.focus({preventScroll:true})); }
   const [searchError, setSearchError] = useState("");
   const [city, setCity] = useState("");
   const [locationUf, setLocationUf] = useState("");
@@ -139,7 +145,7 @@ function HomePage() {
       setLocationNeighborhood(safeNeighborhood(saved["neighborhood"] ?? "", saved["city"] ?? ""));
       const source = saved["source"];
       setLocationSource(source === "ip" || source === "gps" ? source : saved["city"] || saved["uf"] ? "manual" : "");
-      cityEditedByUser.current = Boolean(saved["city"] || saved["uf"]);
+      cityEditedByUser.current = Boolean(saved["city"] && saved["uf"] && source !== "ip");
     }
     setDraftReady(true);
   }, []);
@@ -147,47 +153,75 @@ function HomePage() {
     if (!draftReady) return;
     saveUiTextDraft("home", { specialty, city, uf: locationUf, neighborhood: locationNeighborhood, source: locationSource });
   }, [draftReady, specialty, city, locationUf, locationNeighborhood, locationSource]);
-  const { area: suggestedRegion } = useRegionalSuggestion();
+  const { area: suggestedRegion, loading: locating } = useServiceLocality();
+  const { cities: detectedMunicipalities, loading: validating, error: validationError } = useMunicipalities(suggestedRegion?.uf ?? "");
   useEffect(() => {
-    // The user may edit while the lookup is pending; never override typed city.
-    if (!draftReady || !suggestedRegion || city.trim() || cityEditedByUser.current) return;
+    if (!draftReady || !suggestedRegion) return;
+    const match = detectedMunicipalities.find(item =>
+      item.uf === suggestedRegion.uf && normalizedCityText(item.name) === normalizedCityText(suggestedRegion.city));
+    if (!match || (suggestedRegion.source === "ip" && cityEditedByUser.current)) return;
     setLocationSource(suggestedRegion.source);
-    setCity(suggestedRegion.city);
-    setLocationUf(suggestedRegion.uf);
-    setLocationNeighborhood(""); // IP cannot establish a neighborhood.
-  }, [draftReady, suggestedRegion?.city, suggestedRegion?.uf, city]);
+    setCity(match.name);
+    setLocationUf(match.uf);
+    setLocationNeighborhood(suggestedRegion.source === "ip" ? "" : safeNeighborhood(suggestedRegion.neighborhood, match.name));
+  }, [draftReady, suggestedRegion, detectedMunicipalities]);
+
+  function applyLocality(area: ServiceLocality) {
+    cityEditedByUser.current = true;
+    rememberServiceLocality(area);
+    setLocationSource(area.source); setCity(area.city); setLocationUf(area.uf);
+    setLocationNeighborhood(safeNeighborhood(area.neighborhood, area.city));
+    setSearchError("");
+    saveUiTextDraft("home", { specialty, city:area.city, uf:area.uf, neighborhood:area.neighborhood, source:area.source });
+  }
+  const awaitingMunicipality = Boolean(suggestedRegion && !detectedMunicipalities.length && !validationError);
+  const locationPending = !draftReady || locating || validating || awaitingMunicipality;
 
 
   return (
     <PageShell>
       <section className="relative overflow-hidden bg-gradient-to-br from-brand-navy via-[#124b76] to-brand-navy px-4 pb-10 pt-8 sm:py-14 lg:py-16">
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1.16fr_0.84fr] lg:gap-12">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1.22fr_0.78fr] lg:gap-12">
           <div className="min-w-0">
             <p className="flex items-center gap-3 text-xs font-semibold tracking-wide text-brand-glow">
               <span aria-hidden="true" className="h-px w-6 shrink-0 bg-brand-glow" />
-              <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> Portal nacional · sem custo para o profissional
+              <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> Portal de serviços técnicos · encontre pela sua região
             </p>
-            <h1 className="mt-4 text-[2.65rem] font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl">
+            <h1 className="mt-4 text-[2.15rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
               Precisou? <span className="block text-brand-glow">Encontrou!</span>
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
-              Encontre prestadores cadastrados de CFTV, informática, redes e impressoras na sua região. Negocie diretamente, sem leilão de menor preço.
+              Conte o que aconteceu ou escolha uma especialidade. Encontre profissionais da sua região e combine o serviço diretamente.
             </p>
-            <div className="mt-6">
-              {!draftReady ? (
-                <div role="status" aria-live="polite" aria-busy="true"
-                  className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">
-                  Recuperando sua busca…
-                  <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "" }} className="ml-2 font-semibold text-primary underline underline-offset-4">Abrir diretório de técnicos</Link>
-                </div>
-              ) : (
+            <div className="mt-6" id="busca-home">
+              <Tabs.Root value={searchMode} onValueChange={setSearchMode}>
+                <Tabs.List aria-label="Como deseja buscar?" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-white/20 bg-white/10 p-1">
+                  <Tabs.Trigger value="symptom" className="flex min-h-12 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold text-white data-[state=active]:bg-card data-[state=active]:text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    <MessageSquareText className="h-4 w-4 shrink-0" aria-hidden="true" /> Descrever problema
+                  </Tabs.Trigger>
+                  <Tabs.Trigger value="specialty" className="flex min-h-12 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold text-white data-[state=active]:bg-card data-[state=active]:text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    <Search className="h-4 w-4 shrink-0" aria-hidden="true" /> Buscar especialidade
+                  </Tabs.Trigger>
+                </Tabs.List>
+                <Tabs.Content value="symptom" forceMount hidden={searchMode !== "symptom"} className="data-[state=inactive]:hidden [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:w-full [&_textarea]:text-base [&_textarea]:min-h-28">
+                  <ProblemAssistant categories={categories} services={services} catalogLoading={categoriesLoading || servicesLoading}
+                    homeArea={locationSource ? { city, uf: locationUf, neighborhood: locationNeighborhood, source: locationSource } : undefined} />
+                </Tabs.Content>
+                <Tabs.Content value="specialty" forceMount hidden={searchMode !== "specialty"} className="data-[state=inactive]:hidden">
+                  {!draftReady ? (
+                    <div role="status" aria-live="polite" aria-busy="true" className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground">
+                      Recuperando sua busca…
+                      <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: "", regiao: "" }} className="ml-2 font-semibold text-primary underline underline-offset-4">Abrir diretório de técnicos</Link>
+                    </div>
+                  ) : (
                 <form className="grid gap-3" onSubmit={(e) => {
                     e.preventDefault();
                     const typed = (e.currentTarget.elements.namedItem("busca-especialidade") as HTMLInputElement | null)?.value ?? "";
                     const selection = resolveDiscoveryChoice(choices, typed, specialty, categories, services);
                     if (!selection) { setSearchError("Selecione um serviço ou especialidade da lista."); return; }
-                    if (!city.trim() || !locationUf) { setLocationOpen(true); setSearchError("Informe sua cidade e estado para encontrar técnicos próximos."); return; }
+                    if (locationPending && !city) { setSearchError("Identificando automaticamente seus arredores. Aguarde um instante."); return; }
                     setSearchError("");
+                    clearDirectoryTriageHandoff();
                     trackDiscoveryEvent("search_started", {
                       has_specialty: selection.especialidade !== "Todas",
                       has_city: Boolean(city.trim()),
@@ -195,13 +229,13 @@ function HomePage() {
                     void navigate({ to: "/tecnicos", search: { ...selection, cidade: city.trim(), regiao: "",
                       uf: locationUf, bairro: locationNeighborhood, prioridade: locationUf ? "regiao" : "" } });
                   }}>
-                  <label className="text-sm font-bold text-white" htmlFor="busca-especialidade">Qual técnico você precisa?</label>
+                  <label className="text-sm font-bold text-white" htmlFor="busca-especialidade">Serviço ou especialidade</label>
                   <div className="flex flex-col gap-2 rounded-2xl bg-card p-2 shadow-soft sm:flex-row sm:items-start">
                     <div className="min-w-0 flex-1">
                       <SearchableChoice id="busca-especialidade" value={specialty} options={choices}
                         rankOptions={(options, query) => rankDiscoverySuggestions(options, query, categories, services)}
                         onChange={(value) => { if (value) trackDiscoveryEvent("specialty_confirmed"); setSearchError(""); saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource }); setSpecialty(value); }}
-                        placeholder="Ex.: meu notebook não liga"
+                        placeholder="Ex.: manutenção de notebooks"
                         className="h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                     </div>
                     <button type="submit" className="group flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
@@ -209,32 +243,10 @@ function HomePage() {
                     </button>
                   </div>
                   {(categoriesLoading || servicesLoading) && <p role="status" className="text-xs text-white/80">Carregando serviços…</p>}
-                  {categoriesError && <p role="alert" className="text-xs text-white/90">Especialidades indisponíveis; você ainda pode buscar por cidade.</p>}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-white/90">
-                    <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4 text-brand-glow" aria-hidden="true" />
-                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : "Escolha sua cidade"}
-                    </span>
-                    <button type="button" aria-expanded={locationOpen} aria-controls="localidade-busca-home"
-                      onClick={() => setLocationOpen(value => !value)} className="min-h-11 rounded px-2 font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
-                      {locationOpen ? "Fechar localização" : city ? "Alterar localização" : "Informar localização"}
-                    </button>
-                  </div>
-                  {locationOpen && <div id="localidade-busca-home" className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
-                    <div className="min-w-0">
-                      <label className="mb-1.5 block text-xs font-bold text-card-foreground" htmlFor="busca-uf">Estado (UF)</label>
-                      <SearchableChoice id="busca-uf" value={locationUf} clearOnEdit={false}
-                        options={BRAZIL_STATES.map(uf => ({value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf}))}
-                        onChange={uf => { if (uf === locationUf) return; cityEditedByUser.current = true; setLocationSource("manual"); setLocationUf(uf); setCity(""); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:"", uf, neighborhood:"", source:"manual"}); }}
-                        className="h-12 w-full rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
-                    </div>
-                    <SearchMunicipalityChoice id="busca-cidade" uf={locationUf} city={city}
-                      onChange={(cidade, uf) => { if (cidade && uf) trackDiscoveryEvent("location_selected"); cityEditedByUser.current = true; setLocationSource("manual"); setCity(cidade); setLocationUf(uf); setLocationNeighborhood(""); saveUiTextDraft("home", {specialty, city:cidade, uf, neighborhood:"", source:"manual"}); }} />
-                    <ManualSearchGps onLocated={area => { cityEditedByUser.current = true; setLocationSource("gps"); setCity(area.city); setLocationUf(area.uf); setLocationNeighborhood(""); }} />
-                    <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="text-sm font-semibold text-primary underline">Consultar o diretório nacional</Link>
-                  </div>}
+                  {categoriesError && <p role="alert" className="text-xs text-white/90">Especialidades indisponíveis; consulte o diretório por cidade.</p>}
                   {searchError && <p role="alert" className="rounded-lg bg-card px-3 py-2 text-sm font-medium text-foreground">{searchError}</p>}
                   <div role="group" aria-label="Sugestões de especialidades" className="flex flex-wrap items-center gap-2">
-                    {CHIPS.map(({ i: I, t, value }) => (
+                    {CHIPS.filter(({value}) => categories.some(category => category.slug === value)).map(({ i: I, t, value }) => (
                       <button key={t} type="button" aria-pressed={specialty === value}
                         onClick={() => { saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource }); setSpecialty(value); }}
                         className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white transition-colors duration-150 hover:border-white aria-pressed:bg-white/25 focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none">
@@ -243,7 +255,32 @@ function HomePage() {
                     ))}
                   </div>
                 </form>
-              )}
+                  )}
+                </Tabs.Content>
+              </Tabs.Root>
+              <div className="mt-3 grid gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-white/90">
+                    <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4 text-brand-glow" aria-hidden="true" />
+                      {city && locationUf ? <>Perto de <strong>{city}/{locationUf}</strong>{locationNeighborhood ? " · " + locationNeighborhood : ""}{locationSource === "ip" ? " · região aproximada" : locationSource === "gps" ? " · região sugerida" : ""}</> : locationPending ? "Identificando sua região…" : "Região ainda não detectada"}
+                    </span>
+                    <button type="button" ref={locationToggleRef} aria-expanded={locationOpen} aria-controls="localidade-busca-home"
+                      onClick={() => setLocationOpen(value => !value)} className="min-h-11 rounded px-2 font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
+                      {locationOpen ? "Fechar localização" : city ? "Alterar localização" : "Corrigir localização"}
+                    </button>
+                  </div>
+                  <div id="localidade-busca-home" hidden={!locationOpen}>
+                    {locationOpen && <div className="grid gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
+                      <SearchMunicipalityChoice unified id="busca-cidade" uf={locationUf} city={city}
+                        onChange={(cidade, uf, _id, bairro = "") => { trackDiscoveryEvent("location_selected"); applyLocality({ city:cidade, uf, neighborhood:bairro, source:"manual" }); closeLocationEditor(); }} />
+                      <ManualSearchGps onLocated={area => { applyLocality({...area, source:"gps"}); closeLocationEditor(); }} />
+                    </div>}
+                  </div>
+                  {!city && !locationPending && !locationOpen && <div className="rounded-xl bg-card p-3 text-card-foreground">
+                    <AutomaticSearchGps onLocated={area => applyLocality({...area, source:"gps"})} />
+                  </div>}
+                <p className="text-xs leading-relaxed text-white/80">A busca prioriza sua região automaticamente. Não inclua endereço completo, senhas ou documentos na descrição.</p>
+                <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="w-fit text-sm font-semibold text-brand-glow underline underline-offset-4">Consultar o diretório nacional</Link>
+              </div>
             </div>
             <p className="mt-5 flex flex-wrap items-center gap-x-2 text-sm text-white/80">
               É técnico? <Link to="/cadastro" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-glow underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Cadastre-se gratuitamente <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
@@ -259,53 +296,31 @@ function HomePage() {
         </div>
       </section>
 
-      <HomeTechnicianJoin />
-
-      <section aria-labelledby="home-expansao-rede" className="border-b border-primary/15 bg-primary/5 px-4 py-8 sm:py-10">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">Expansão nacional · profissionais procurados</p>
-            <h2 id="home-expansao-rede" className="mt-2 text-xl font-extrabold text-foreground sm:text-2xl">
-              Buscamos técnicos no Sul, em SP, RJ e outras cidades
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Conheça as regiões da chamada de recrutamento. A lista não representa
-              disponibilidade confirmada nem quantidade de pedidos.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <a href="/cobertura#expansao-da-rede" className="inline-flex min-h-11 items-center rounded-xl border border-primary/30 bg-card px-4 py-2 text-sm font-semibold text-primary hover:bg-accent">
-              Ver localidades procuradas
-            </a>
-            <Link to="/cadastro" className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-              Cadastrar como técnico
-            </Link>
-          </div>
-        </div>
-      </section>
-
       <section aria-labelledby="home-visual-servicos" className="border-b border-border bg-background px-4 py-10 sm:py-14">
         <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">Explore visualmente</p>
-            <h2 id="home-visual-servicos" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Seu problema, nossa próxima conexão</h2>
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Explore por área</p>
+            <h2 id="home-visual-servicos" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Especialidades técnicas</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              Explore quatro especialidades e encontre profissionais por serviço e localidade.
+              Escolha uma área e encontre profissionais por serviço e localidade.
             </p>
           </div>
           <Link to="/servicos" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/30 px-4 text-sm font-semibold text-primary hover:bg-accent">
             Ver todos os serviços <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {HOME_VISUALS.map((item) => (
-            <li key={item.slug}>
-              <Link to="/servicos/$categoria" params={{ categoria: item.slug }}
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          {HOME_VISUALS.map((item, index) => {
+            const active = categories.some(category => category.slug === item.slug);
+            if (!active && !categoriesLoading && !categoriesError) return null;
+            return (
+            <li key={item.slug} className={index === 0 || index === 3 ? "lg:col-span-4" : "lg:col-span-2"}>
+              <Link to={active ? "/tecnicos" : "/servicos"} onClick={clearDirectoryTriageHandoff} search={active ? { especialidade: item.slug, cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "" } : {}}
                 className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
                 <div className="overflow-hidden bg-brand-navy/10">
                   <img src={item.src} alt={item.alt} width={1200} height={630} loading="lazy" decoding="async"
-                    className="aspect-[40/21] w-full object-cover transition-transform duration-150 group-hover:scale-[1.015] motion-reduce:transform-none motion-reduce:transition-none" />
+                    className="aspect-[40/21] max-h-56 w-full object-cover transition-transform duration-150 group-hover:scale-[1.015] motion-reduce:transform-none motion-reduce:transition-none" />
                 </div>
                 <div className="flex flex-1 items-center justify-between gap-3 p-5">
                   <div>
@@ -316,125 +331,99 @@ function HomePage() {
                 </div>
               </Link>
             </li>
-          ))}
+          ); })}
         </ul>
+        {categoriesLoading ? <p role="status" className="mt-4 text-sm text-muted-foreground">Consultando especialidades disponíveis…</p> : categoriesError ? <p role="status" className="mt-4 text-sm text-muted-foreground">Catálogo indisponível no momento. Consulte todos os serviços.</p> : (
+          <ul aria-label="Outras especialidades ativas" className="mt-4 flex flex-wrap gap-2">
+            {categories.filter(category => !HOME_VISUALS.some(item => item.slug === category.slug)).map(category => (
+              <li key={category.slug}><Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: category.slug, cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "" }} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-primary focus-visible:ring-2 focus-visible:ring-primary">{category.label} <ArrowRight className="h-4 w-4 text-primary" aria-hidden="true" /></Link></li>
+            ))}
+          </ul>
+        )}
         </div>
-      </section>
-
-      <CanaisDeAtendimento />
-
-      <section aria-label="Por que o Encontre um Técnico" className="bg-brand-navy px-4 py-12 text-brand-navy-foreground">
-        <ul className="mx-auto grid max-w-6xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {TRUST.map(({ icon: I, title, text }) => (
-            <li key={title} className="flex gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-glow/15 text-brand-glow"><I className="h-5 w-5" aria-hidden /></span>
-              <div><h2 className="text-base font-semibold">{title}</h2><p className="mt-1 text-sm opacity-80">{text}</p></div>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <SponsoredPublicSlot slotKey="home.content_1" routePath="/" />
 
-      <CategoryGrid />
+      <section aria-labelledby="home-modalidades" className="border-b border-border bg-muted/30 px-4 py-10 sm:py-14">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">Como funciona</p>
+          <h2 id="home-modalidades" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Três modalidades de atendimento</h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Busque pelo formato adequado ao seu problema. A disponibilidade e a logística precisam ser combinadas com o profissional.</p>
+          <ul className="mt-6 grid gap-4 md:grid-cols-3">
+            {HOME_MODALITIES.map(({code, icon: Icon, title, description}) => (
+              <li key={code}>
+                <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "", modalidade: code }}
+                  className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors duration-150 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-6 w-6" aria-hidden="true" /></span>
+                  <h3 className="mt-4 text-lg font-bold text-foreground">{title}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Buscar nesta modalidade <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Os filtros consideram modalidades declaradas. Reparo em bancada exige logística combinada; não encaminhamos clientes ao endereço do técnico como padrão.</p>
+          <Link to="/como-funciona" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">Entenda como funciona <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        </div>
+      </section>
 
       <HomePublicProof />
 
-
-
-
-      <section className="mx-auto max-w-3xl px-4 pb-16">
-        <ProblemAssistant />
-      </section>
-
-      <HowItWorksRich />
-
-<p className="mx-auto my-5 w-full max-w-6xl px-4 text-sm leading-7 text-muted-foreground">Precisa de uma visita? Consulte a <a href="/cobertura" className="font-semibold text-primary underline underline-offset-2">cobertura por município</a> e use o <a href="/servicos" className="font-semibold text-primary underline underline-offset-2">catálogo de serviços</a> para identificar a especialidade antes de escolher um profissional.</p>
       <AdSensePublicUnit />
 
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 lg:grid-cols-2">
-        <img src={techImg} alt="Técnica de informática fazendo manutenção em computador e roteador" width={1280} height={960} loading="lazy" className="aspect-[4/3] w-full rounded-3xl object-cover shadow-soft" />
-        <div>
-          <h2 className="text-3xl font-bold text-foreground">Aqui o profissional é valorizado</h2>
-          <p className="mt-4 text-muted-foreground">
-            Não cobramos do técnico para participar nem por cliente recebido, e não fazemos leilão de preço. O cliente encontra quem tem a especialidade certa, perto dele, e o técnico é reconhecido pelo seu trabalho.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/cadastro" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Wrench className="h-4 w-4" aria-hidden="true" /> Sou técnico, quero participar</Link>
-            <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "" }} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground hover:border-primary"><Search className="h-4 w-4" aria-hidden /> Ver técnicos</Link>
+      <section aria-labelledby="home-transparencia" className="border-y border-border bg-card px-4 py-10 sm:py-14">
+        <div className="mx-auto grid max-w-6xl items-center gap-6 md:grid-cols-[0.7fr_1fr]">
+          <img src={techImg} alt="Técnica de informática fazendo manutenção em computador e roteador" width={1280} height={960} loading="lazy" className="aspect-[4/3] max-h-72 w-full rounded-2xl object-cover" />
+          <div>
+            <h2 id="home-transparencia" className="text-2xl font-bold text-foreground">Encontre com transparência</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Compare perfis e combine orçamento e disponibilidade diretamente. Publicação não significa verificação, certificação ou garantia técnica.</p>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+              {TRUST.map(({ icon: I, title, text }) => (
+                <li key={title} className="flex gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><I className="h-5 w-5" aria-hidden /></span>
+                  <div><h3 className="text-sm font-semibold text-foreground">{title}</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{text}</p></div>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-muted-foreground">Acesso privado ao contato pode ter valor de conveniência informado antes do pagamento.</p>
           </div>
         </div>
       </section>
 
-      <HomeCommunityInvite />
-
-      <CoverageSection />
-      <ApprovalProcessSection />
-
-      <FindOneSection />
-      <JoinNetworkSection />
-      <CtaBand />
-      <ValuesSection />
-      <StepsSection />
-
-      <FaqPreview />
-      <ContactBand />
-
-      <section aria-labelledby="home-journeys-title" className="px-4 py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-7 max-w-2xl">
-            <span className="text-xs font-extrabold uppercase tracking-widest text-primary">A jornada é sua</span>
-            <h2 id="home-journeys-title" className="mt-2 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-              Como você quer começar?
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
-              Encontre ajuda para um serviço ou apresente seu trabalho à rede. Escolha seu caminho.
-            </p>
+      <section aria-labelledby="home-suporte" className="px-4 py-10 sm:py-14">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
+          <div className="max-w-xl">
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Suporte</p>
+            <h2 id="home-suporte" className="mt-2 text-2xl font-bold text-foreground">Precisa de orientação?</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Tire dúvidas sobre a busca ou peça ajuda ao portal pelo atendimento orientado.</p>
           </div>
-          <div className="grid gap-5 md:grid-cols-2">
-            <article className="eut-card-lift group relative isolate flex min-h-80 flex-col overflow-hidden rounded-[28px] border border-primary/30 bg-gradient-to-br from-card via-card to-accent/70 p-6 shadow-soft sm:p-8">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 text-primary/10">
-                <UsersRound className="h-56 w-56" strokeWidth={0.8} />
-              </div>
-              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 text-primary">
-                <UsersRound className="h-8 w-8" aria-hidden="true" />
-              </div>
-              <div className="relative mt-6 flex-1">
-                <p className="text-xs font-extrabold uppercase tracking-widest text-primary">Quero resolver</p>
-                <h3 className="mt-2 text-2xl font-extrabold text-card-foreground">Sou Cliente</h3>
-                <p className="mt-3 max-w-sm text-sm leading-7 text-muted-foreground">
-                  Cadastre-se, encontre profissionais por região e especialidade e combine diretamente o serviço.
-                </p>
-              </div>
-              <Link to="/entrar"
-                className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-3 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground shadow-sm transition-shadow duration-150 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
-                <Search className="h-5 w-5" aria-hidden="true" /> Criar conta de cliente
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
-              </Link>
-            </article>
-            <article className="eut-card-lift group relative isolate flex min-h-80 flex-col overflow-hidden rounded-[28px] border border-brand-glow/30 bg-gradient-to-br from-brand-navy via-[#173e64] to-brand-navy p-6 text-brand-navy-foreground shadow-[0_20px_55px_-25px_rgba(5,20,44,.55)] sm:p-8">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 text-white/10">
-                <Wrench className="h-56 w-56" strokeWidth={0.8} />
-              </div>
-              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl border border-brand-glow/30 bg-white/10 text-brand-glow">
-                <Wrench className="h-8 w-8" aria-hidden="true" />
-              </div>
-              <div className="relative mt-6 flex-1">
-                <p className="text-xs font-extrabold uppercase tracking-widest text-brand-glow">Quero participar</p>
-                <h3 className="mt-2 text-2xl font-extrabold text-white">Sou Técnico</h3>
-                <p className="mt-3 max-w-sm text-sm leading-7 text-white/85">
-                  Mostre suas especialidades, informe sua região de atendimento e participe gratuitamente da rede.
-                </p>
-              </div>
-              <Link to="/cadastro"
-                className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-3 rounded-xl border border-white/30 bg-white px-5 py-3 text-sm font-bold text-brand-navy shadow-sm transition-shadow duration-150 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none">
-                <Wrench className="h-5 w-5" aria-hidden="true" /> Criar conta de técnico
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
-              </Link>
-            </article>
+          <div className="flex flex-wrap items-center gap-3">
+            <Dialog>
+              <DialogTrigger asChild>
+                <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-semibold text-foreground hover:border-primary focus-visible:ring-2 focus-visible:ring-primary"><CircleHelp className="h-4 w-4" aria-hidden="true" /> Perguntas frequentes</button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[85dvh] w-[calc(100%_-_2rem)] overflow-y-auto rounded-xl motion-reduce:animate-none">
+                <DialogTitle>Dúvidas sobre encontrar um técnico</DialogTitle>
+                <DialogDescription>Orientações sobre o diretório, os perfis e o acesso aos contatos.</DialogDescription>
+                <div className="space-y-2">
+                  {FAQ.slice(0, 4).map(item => (
+                    <details key={item.q} className="rounded-lg border border-border bg-card p-3">
+                      <summary className="cursor-pointer py-1 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-primary">{item.q}</summary>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{item.a}</p>
+                    </details>
+                  ))}
+                </div>
+                <Link to="/faq" className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">Ver todas as perguntas</Link>
+              </DialogContent>
+            </Dialog>
+            <button type="button" onClick={() => openFreeHelp(portalHelpContext("home"))} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary">Pedir orientação <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
           </div>
+          <Link to="/faq" className="text-xs font-medium text-primary underline underline-offset-4">Consultar a central de perguntas</Link>
         </div>
       </section>
+
+      <HomeRegionalCounts city={city} uf={locationUf} categories={categories} />
     </PageShell>
   );
 }

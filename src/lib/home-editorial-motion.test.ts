@@ -27,26 +27,19 @@ describe("Home editorial P1 — FAQ, jornadas, institucional e rodapé", () => {
     }
   });
 
-  it("destaca duas jornadas e conserva login real sem criar cadastro paralelo", () => {
-    expect(home).toContain('aria-labelledby="home-journeys-title"');
-    expect(home).toContain("Sou Cliente");
-    expect(home).toContain("Sou Técnico");
-    expect(home).toContain("Criar conta de cliente");
-    expect(home).toContain("Criar conta de técnico");
-    const start = home.indexOf('aria-labelledby="home-journeys-title"');
-    const end = home.indexOf("</PageShell>", start);
-    const block = home.slice(start, end);
-    // Cliente entra na conta; técnico escolhe o fluxo de cadastro, que
-    // recupera a conta existente após autenticação quando necessário.
-    expect(block.match(/to="\/entrar"/g)).toHaveLength(1);
-    expect(block.match(/to="\/cadastro"/g)).toHaveLength(1);
-    expect(block).toContain('bg-gradient-to-br from-brand-navy');
-    expect(block).toContain("eut-card-lift");
-    expect(block).toContain("motion-reduce:transform-none");
-    // The pre-existing visual assets and the previous help funnel stay intact.
+  it("prioriza a jornada do cliente e preserva os pontos de entrada reais de conta", () => {
+    expect(home.match(/to="\/cadastro"/g)).toHaveLength(1);
+    expect(home).toContain("Cadastre-se gratuitamente");
+    expect(footer).toContain('to="/entrar"');
+    expect(footer).toContain('to="/area-cliente"');
+    expect(footer).toContain('to="/area-tecnico"');
+    expect(home).not.toContain('aria-labelledby="home-journeys-title"');
     expect(home).toContain("src={heroImg}");
     expect(home).toContain("src={techImg}");
-    expect(home).toContain("<ContactBand />");
+    expect(home).toContain('openFreeHelp(portalHelpContext("home"))');
+    expect(home).toContain("<DialogTrigger");
+    expect(home).toContain("FAQ.slice(0, 4).map");
+    expect(home).toContain('to="/faq"');
   });
 
   it("preserva a escolha local/nacional sem redirecionamento ou custos inventados", () => {

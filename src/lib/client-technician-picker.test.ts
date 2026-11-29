@@ -34,6 +34,8 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
   it("usa a lista do servidor apenas de perfis aprovados e não apresenta contato", () => {
     const picker = readFileSync("src/components/client-technician-picker.tsx", "utf8");
     expect(picker).toContain("listApprovedTechnicians({");
+    expect(picker).toContain("uf: uf.trim()");
+    expect(picker).toContain("[category, city, uf, reload]");
     expect(picker).toContain("publishedTechnicianSuggestions(profiles, category)");
     expect(picker).toContain("onSelect(technician.id)");
     expect(picker).toContain("onSelect(null)");
@@ -50,11 +52,16 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
     const edit = route.slice(route.indexOf("function updateRequestField("),
       route.indexOf("function chooseTechnicianInWizard("));
     expect(edit).toContain("setShareNow(false)");
-    for (const key of ["title", "description", "category", "city", "region"]) {
+    for (const key of ["title", "description", "category", "region"]) {
       expect(route).toContain(`updateRequestField("${key}", e.target.value)`);
     }
     expect(route).toContain("receiving a different target never carries a prior opt-in");
-    const locationStart = route.indexOf("<CustomerLocationButton onLocated=");
+    const correctionStart = route.indexOf('<UnifiedMunicipalityChoice id="cliente-localidade"');
+    expect(correctionStart).toBeGreaterThan(-1);
+    const correction = route.slice(correctionStart, route.indexOf("}} />", correctionStart));
+    expect(correction).toContain("saveLiveDraft(nextForm,step)");
+    expect(correction).toContain("setShareNow(false)");
+    const locationStart = route.indexOf("<CustomerLocationButton autoIfGranted=");
     const locationEnd = route.indexOf("}} />", locationStart);
     const locationHandler = route.slice(locationStart, locationEnd);
     expect(locationStart).toBeGreaterThan(-1);
@@ -85,6 +92,7 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
     expect(selected).not.toContain("setForm(");
     expect(selected).not.toContain("navigate(");
     expect(route).toContain("<ClientTechnicianPicker");
+    expect(route).toContain("uf={localityUf}");
     expect(route).toContain("onSelect={chooseTechnicianInWizard}");
     expect(route).toContain("checked={shareNow}");
     expect(route).toContain("eut_share_direct_request");

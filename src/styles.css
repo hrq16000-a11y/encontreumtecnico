@@ -399,3 +399,82 @@ html {
 .eut-guide-stable-type h3 {
   font-family: inherit;
 }
+
+
+/* H5F — the official help sheet follows the usable viewport. Historical LPs
+   do not receive this class. No fixed body or global input style changes. */
+.eut-assistance-viewport > [role="dialog"] {
+  max-height: min(88dvh, 100%);
+}
+.eut-assistance-viewport [data-assistance-scroll] {
+  scroll-behavior: auto;
+  scroll-padding-block: 8px 4.5rem;
+}
+.eut-assistance-viewport [data-assistance-scroll] [id] {
+  scroll-margin-top: 8px;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  /* 16px avoids iOS input-focus magnification without disabling user zoom. */
+  .eut-assistance-viewport input:not([type="checkbox"]):not([type="radio"]),
+  .eut-assistance-viewport textarea,
+  .eut-assistance-viewport select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 639px) {
+  .eut-assistance-viewport [data-assistance-scroll] {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+.eut-assistance-viewport[data-keyboard-open="true"] {
+  align-items: flex-end;
+  padding: 0;
+}
+.eut-assistance-viewport[data-keyboard-open="true"] > [role="dialog"] {
+  max-height: 100%;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.eut-assistance-viewport[data-keyboard-open="true"] [data-assistance-subtitle] {
+  display: none;
+}
+.eut-assistance-viewport[data-keyboard-open="true"] [data-assistance-header] {
+  min-height: 3.5rem;
+}
+.eut-assistance-viewport[data-keyboard-open="true"] [data-assistance-scroll] {
+  padding-bottom: 0;
+  scroll-padding-bottom: 8px;
+}
+/* Inline options and in-flow actions remain reachable even in a short sheet;
+   they never float over the edited field or lock the scrollable content. */
+.eut-assistance-viewport[data-keyboard-open="true"] [data-assistance-actions],
+.eut-assistance-viewport[data-keyboard-open="true"] [data-choice-suggestions] {
+  position: static;
+}
+.eut-assistance-viewport[data-keyboard-open="true"] [data-choice-suggestions] [role="listbox"] {
+  max-height: min(10rem, calc(var(--eut-assistance-visible-height, 100dvh) * .32));
+}
+@media (max-height: 480px) {
+  .eut-assistance-viewport > [role="dialog"] { max-height: 100%; }
+  .eut-assistance-viewport [data-assistance-subtitle] { display: none; }
+  .eut-assistance-viewport [data-assistance-header] { min-height: 3.5rem; }
+  .eut-assistance-viewport [data-assistance-scroll] { scroll-padding-bottom: 8px; }
+  .eut-assistance-viewport [data-assistance-actions],
+  .eut-assistance-viewport [data-choice-suggestions] { position: static; }
+  .eut-assistance-viewport [data-choice-suggestions] [role="listbox"] { max-height: min(10rem, 32vh); }
+}
+
+/* Official discovery and assistance surfaces: preserve historical LP styling. */
+@media (prefers-reduced-motion: reduce) {
+  :where(.eut-assistance-viewport, .eut-discovery-surface),
+  :where(.eut-assistance-viewport, .eut-discovery-surface) * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:where(.eut-assistance-viewport, .eut-discovery-surface) :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.eut-assistance-viewport [data-assistance-header] button:focus-visible { outline-color: white; }

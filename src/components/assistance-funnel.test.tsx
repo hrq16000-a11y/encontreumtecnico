@@ -34,6 +34,7 @@ vi.mock("@/hooks/use-municipalities", () => ({
     loading: false, error: false, retry: vi.fn(),
   }),
 }));
+vi.mock("@/hooks/use-national-municipalities", () => ({useNationalMunicipalities: () => ({items:[{id:4106902,name:"Curitiba",uf:"PR"},{id:4205407,name:"Florianópolis",uf:"SC"}],loading:false,error:false,retry:vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
 vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/assistance-draft")>(),
@@ -43,7 +44,7 @@ vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
 }));
 
 afterEach(() => {
-  cleanup();
+  cleanup(); sessionStorage.clear();
   directoryMock.draft = null;
   directoryMock.servicesLoading = false;
   directoryMock.regional = null;
@@ -52,6 +53,16 @@ afterEach(() => {
 });
 
 describe("Localidade do atendimento guiado", () => {
+  it("reaproveita uma localização já escolhida na Home sem perguntar novamente", async () => {
+    const { rememberServiceLocality } = await import("@/lib/service-locality");
+    rememberServiceLocality({city:"Florianópolis",uf:"SC",neighborhood:"Centro",source:"manual"});
+    directoryMock.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
+    directoryMock.draft = {mode:"managed",step:2,name:"",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("Florianópolis/SC")).toBeTruthy());
+    expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull();
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+  });
   it("preenche região por IP mesmo em rascunho anteriormente vazio", async () => {
     directoryMock.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
     directoryMock.draft = {mode:"managed",step:2,name:"",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
@@ -116,8 +127,8 @@ describe("Localidade do atendimento guiado", () => {
     expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-geral");
     await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
-    expect(screen.getByRole("combobox", { name: "Estado (UF)" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Município" }).getAttribute("data-choice-value")).toBe("4106902"));
+    expect(screen.queryByRole("combobox", { name: "Estado (UF)" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Localidade" }).getAttribute("data-choice-value")).toBe("4106902"));
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Voltar ao problema" }));
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Redes e Wi-Fi");
@@ -158,9 +169,8 @@ describe("Localidade do atendimento guiado", () => {
     render(<AssistanceFunnel context={{mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByText("Florianópolis/SC")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
-    const uf = screen.getByRole("combobox", {name: "Estado (UF)"}) as HTMLInputElement;
-    expect(uf.value).toBe("SC");
-    await waitFor(() => expect(screen.getByRole("combobox", {name: "Município"}).getAttribute("data-choice-value")).toBe("4205407"));
+    expect(screen.queryByRole("combobox", {name: "Estado (UF)"})).toBeNull();
+    await waitFor(() => expect(screen.getByRole("combobox", {name: "Localidade"}).getAttribute("data-choice-value")).toBe("4205407"));
     fireEvent.click(screen.getByRole("button", {name: "Voltar ao problema"}));
     expect((screen.getByRole("combobox", {name: "Tipo de serviço"}) as HTMLInputElement).value).toBe("Formatação de notebooks");
     expect((screen.getByRole("textbox", {name: /Qual problema/}) as HTMLTextAreaElement).value).toBe("Notebook reinicia durante o trabalho");
@@ -232,23 +242,11 @@ describe("Localidade do atendimento guiado", () => {
     await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
     expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
-    const state = screen.getByRole("combobox", { name: "Estado (UF)" }) as HTMLInputElement;
-    expect(state.value).toBe("PR");
-    const officialCity = screen.getByRole("combobox", { name: "Município" });
-    await waitFor(() => expect(officialCity.getAttribute("data-choice-value")).toBe("4106902"));
-    expect(screen.queryByRole("textbox", { name: "Cidade (opcional)" })).toBeNull();
-    fireEvent.change(state, { target: { value: "santa catarina" } });
-    expect(state.getAttribute("data-choice-value")).toBe("PR");
+    const officialCity = screen.getByRole("combobox", {name:"Localidade"});
     expect(officialCity.getAttribute("data-choice-value")).toBe("4106902");
-    fireEvent.keyDown(state, { key: "ArrowDown" });
-    fireEvent.keyDown(state, { key: "Enter" });
-    expect(state.getAttribute("data-choice-value")).toBe("SC");
-    expect(officialCity.getAttribute("data-choice-value")).toBe("");
-    fireEvent.change(officialCity, {
-      target: { value: "Flori" },
-    });
-    fireEvent.click(screen.getByRole("option", {name:"Florianópolis/SC"}));
-    expect(officialCity.getAttribute("data-choice-value")).toBe("4205407");
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+    fireEvent.change(officialCity,{target:{value:"Florianopolis"}});
+    await waitFor(() => expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull());
     expect(screen.getByText("Florianópolis/SC")).toBeTruthy();
   });
 
@@ -363,8 +361,8 @@ describe("H3: funil contextual compacto", () => {
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
-    expect((screen.getByRole("combobox", {name:"Estado (UF)"}) as HTMLInputElement).value).toBe("PR");
-    expect(screen.getByRole("combobox", {name:"Município"}).getAttribute("data-choice-value")).toBe("4106902");
+    expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
+    expect(screen.getByRole("combobox", {name:"Localidade"}).getAttribute("data-choice-value")).toBe("4106902");
     fireEvent.click(screen.getByRole("button", {name:"Ocultar edição"}));
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Voltar ao problema"}));
@@ -448,6 +446,79 @@ it("late LP4 acknowledgement cannot delete a different draft after the original 
   vi.mocked(supabase.from).mockReturnValue({insert} as never);
   const context={draftScope:"portal-lp4-geral" as const,service:"Computadores e notebooks"};
   directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"};
+  const {unmount}=render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  unmount();
+  directoryMock.draft={...directoryMock.draft,requestId:"11111111-2222-3333-4444-555555555555"};
+  acknowledge({error:null});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+});
+
+const portalIntakes: { label: string; context: import("@/lib/free-search-help").FreeHelpContext }[] = [
+  { label: "home", context: portalHelpContext("home") },
+  { label: "contato", context: portalHelpContext("contato") },
+  { label: "categoria", context: { mode: "managed" as const, draftScope: "service-computadores" as const, service: "Computadores e notebooks" } },
+  { label: "perfil", context: { mode: "managed" as const, technicianId: "11111111-2222-3333-4444-555555555555" } },
+  { label: "busca contextual", context: { mode: "managed" as const, city: "Curitiba", uf: "PR" } },
+];
+
+it.each(portalIntakes)("$label: impede novo envio enquanto o protocolo aguarda confirmação, inclusive ao reabrir", async ({context}) => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft,clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const scope = context.draftScope ?? context.technicianId;
+  const protocol = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  directoryMock.draft = {origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Computadores e notebooks",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:protocol};
+  let acknowledge!: (value:{error:null})=>void;
+  const insert = vi.fn(() => {
+    expect(saveAssistanceDraft).toHaveBeenLastCalledWith(scope,expect.objectContaining({requestId:protocol,submissionUncertain:true}));
+    directoryMock.draft = vi.mocked(saveAssistanceDraft).mock.calls.at(-1)![1];
+    return new Promise<{error:null}>(resolve=>{acknowledge=resolve;});
+  });
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  const first = render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));
+  expect(insert).toHaveBeenCalledTimes(1);
+  first.unmount();
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  expect(screen.getByRole("alert")).toHaveTextContent(protocol);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+  expect(submit).toBeDisabled();
+  fireEvent.click(submit);
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+  acknowledge({error:null});
+  await waitFor(()=>expect(clearAssistanceDraft).toHaveBeenCalledExactlyOnceWith(scope));
+});
+
+it("portal real: desbloqueia tentativa rejeitada definitivamente, preservando o protocolo", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {saveAssistanceDraft,clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const context = portalHelpContext("home");
+  const protocol = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:protocol};
+  const insert = vi.fn().mockResolvedValue({error:{code:"23514"}});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("checkbox"));
+  const submit=screen.getByRole("button",{name:/Solicitar gestão/});
+  fireEvent.click(submit);
+  await waitFor(()=>expect(screen.getByRole("alert")).toHaveTextContent("Não conseguimos registrar"));
+  expect(saveAssistanceDraft).toHaveBeenLastCalledWith(context.draftScope,expect.objectContaining({requestId:protocol,submissionUncertain:false}));
+  expect(clearAssistanceDraft).not.toHaveBeenCalled();
+  expect(submit).toBeEnabled();
+});
+
+it("portal real: retorno tardio não remove um novo rascunho no mesmo escopo", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const {clearAssistanceDraft,assistanceDraftOrigin} = await import("@/lib/assistance-draft");
+  const context=portalHelpContext("contato");
+  let acknowledge!: (value:{error:null})=>void;
+  vi.mocked(supabase.from).mockReturnValue({insert:vi.fn(()=>new Promise<{error:null}>(resolve=>{acknowledge=resolve;}))} as never);
+  directoryMock.draft={origin:assistanceDraftOrigin(context),mode:"managed",step:2,name:"Cliente sintético",email:"cliente@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"Curitiba",uf:"PR",neighborhood:"",requestId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00"};
   const {unmount}=render(<AssistanceFunnel context={context} onClose={vi.fn()}/>);
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button",{name:/Solicitar gestão/}));

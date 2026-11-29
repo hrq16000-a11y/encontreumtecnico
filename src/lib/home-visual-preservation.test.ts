@@ -40,15 +40,17 @@ describe("Identidade visual: adição sem remoção das imagens existentes", () 
     expect(home).toContain('rounded-2xl bg-card p-2 shadow-soft');
     expect(home).toContain('Encontrar agora');
     expect(home).toContain('aria-controls="localidade-busca-home"');
-    expect(home).toContain('sm:grid-cols-2 lg:grid-cols-4');
+    expect(home).toContain('sm:grid-cols-2 lg:grid-cols-6');
     const hero = home.indexOf('bg-gradient-to-br from-brand-navy');
     const illustrations = home.indexOf('aria-labelledby="home-visual-servicos"');
     const channels = home.indexOf('<CanaisDeAtendimento />');
     const proof = home.indexOf('<HomePublicProof />');
     expect(hero).toBeGreaterThan(0);
     expect(illustrations).toBeGreaterThan(hero);
-    expect(illustrations).toBeLessThan(channels);
-    expect(channels).toBeLessThan(proof);
+    expect(channels).toBe(-1);
+    expect(illustrations).toBeLessThan(proof);
+    expect(home).toContain("lg:col-span-4");
+    expect(home).toContain("lg:col-span-2");
     expect(home.match(/aria-labelledby="home-visual-servicos"/g)).toHaveLength(1);
   });
 

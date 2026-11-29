@@ -17,6 +17,8 @@ describe("Contato do portal apenas pelo funil guiado", () => {
     expect(source.initialProblem).toContain("página inicial");
     expect(home).toContain('openFreeHelp(portalHelpContext("home"))');
     expect(home).toContain("Pedir ajuda ao portal");
+    expect(homeRoute).toContain('openFreeHelp(portalHelpContext("home"))');
+    expect(homeRoute).not.toMatch(/href=["'](?:tel:|mailto:|https?:\/\/wa\.me)/i);
     expect(home).not.toMatch(/href=["'](?:tel:|mailto:|https?:\/\/wa\.me)/i);
     expect(home).not.toContain("9 9745-2053");
   });

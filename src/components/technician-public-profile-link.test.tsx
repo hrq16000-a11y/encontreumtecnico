@@ -19,11 +19,11 @@ afterEach(() => {
   getProfile.mockReset();
 });
 
-function renderLink() {
+function renderLink(promote = false) {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <TechnicianPublicProfileLink ownerId="owner" profileId="profile">
+      <TechnicianPublicProfileLink ownerId="owner" profileId="profile" promote={promote}>
         Abrir perfil
       </TechnicianPublicProfileLink>
     </QueryClientProvider>,
@@ -70,6 +70,22 @@ describe("link público da ficha salva", () => {
       "/tecnicos/canonical-slug",
     );
     expect(getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("oferece popup de divulgação só para perfil público confirmado, com URL oficial", async () => {
+    getProfile.mockResolvedValue({ id: "profile", public_slug: "canonical-slug" });
+    renderLink(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Divulgar meu perfil" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Seu link público" })).toHaveValue("https://www.encontreumtecnico.com.br/tecnicos/canonical-slug");
+    expect(screen.getByRole("button", { name: "Compartilhar perfil" })).toBeTruthy();
+  });
+
+  it("não oferece divulgação de ficha não verificada", async () => {
+    getProfile.mockResolvedValue({ id: "other", public_slug: "unrelated" });
+    renderLink(true);
+    await screen.findByText(/ainda não aparece no catálogo público/);
+    expect(screen.queryByRole("button", { name: "Divulgar meu perfil" })).toBeNull();
   });
 
 });

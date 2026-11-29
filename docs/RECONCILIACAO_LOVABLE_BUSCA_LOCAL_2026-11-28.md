@@ -24,3 +24,101 @@
 3. Catálogo indisponível não simula resultados: busca manual permanece disponível; estados vazios acionam ajuda contextual.
 4. Nenhum telefone privado, endereço residencial, IP bruto ou coordenada em logs, URL, analytics ou dados de descoberta.
 5. Verificar teclado, seleção única, mobile 390px e desktop 1440px; CI e publicação rastreáveis pelo SHA.
+
+## Reabertura controlada — sincronização pós-Pilar 1 (29/11/2026)
+
+### R1/3 — baseline, merge real simulado e resoluções documentais
+
+- `main` verificada: `0ef26297fcde1461da0a617f5c273c9cc512bad7` (R25.4A). Produção verificada no domínio oficial: `ce86cf462ee5a3bff69336c58235069d5cd91179`, branch `release/eut-h5g-accessibility-20261129`, READY `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`; os quatro aliases .com/.com.br continuam vinculados à mesma release H5G. Ancestral comum `5edef5811c150869765bc0817472a2a65dced77d`. GitHub compare: 241 commits exclusivos da main e 127 exclusivos da produção, divergência real.
+- Recuperados em clone isolado os três snapshots por SHA após falha de objeto em clone antigo. `git merge-tree --write-tree --merge-base=source-ancestor source-main source-production` retornou status 1 (conflitos), árvore temporária `19ecba5ccb226fafa0f90cc197e65f6b1a819506`; **não é uma árvore publicável**. Contagem completa por git diff: 354 arquivos alterados na main desde ancestral, 298 na produção, 229 em comum, 46 com conteúdo divergente nas duas pontas, 423 na união, 240 distintos entre ponta main e ponta release. 36 arquivos exigem resolução manual; não confundir overlap com conflito. Verificação dos caminhos próprios e assets de LP2/LP3/LP4 e diretório `supabase/`: nenhuma diferença entre snapshots; nenhuma migração ou alteração de banco em execução. As evidências não provam compatibilidade de todo o código com o schema hospedado.
+- Branch isolada `reconcile/eut-main-production-lovable-20261129` baseada na main exata. R1 prepara quatro resoluções documentais sem merge de runtime: manter integralmente o contrato Pilar 1 da main (superconjunto de todas as linhas da release e evidências finais 17/17); consolidar AGENTS com as regras de localização automática da produção e governança Admin 360 da main; preservar o encerramento R8/LP4 da produção; manter histórico detalhado da gestão técnica da produção e acrescentar o roteiro executivo mais recente da main. O contrato universal posterior prevalece sobre a regra histórica de GPS somente por clique: acesso automático somente com permissão vigente, caso contrário clique/autorização; CEP/bairro validados e ajuda explícita, não popup por timer. Nenhuma alteração em páginas, LPs, funções, migrations, dependências, gates ou lógica comercial na R1.
+
+### Arquivos com conflito por área (36)
+
+**CI e scripts — 3**
+
+- `.github/workflows/eut-regional-hint.yml`
+- `scripts/eut-browser-smoke.cjs`
+- `scripts/submit-indexnow.test.mjs`
+
+**Documentação — 4**
+
+- `AGENTS.md`
+- `docs/CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md`
+- `docs/LP4_HOME_EXPERIMENTAL.md`
+- `docs/admin/CONTRATO_GESTAO_UNIFICADA_TECNICOS_2026-11-14.md`
+
+**Admin/CRM — 8**
+
+- `src/components/admin-accounts-bulk.test.tsx`
+- `src/components/admin-accounts-manager.tsx`
+- `src/components/admin-member-invites.tsx`
+- `src/components/admin-message-queue.tsx`
+- `src/components/admin-technician-record-editor.tsx`
+- `src/components/admin-users-hub-retry.test.tsx`
+- `src/components/admin-users-hub.tsx`
+- `src/lib/admin-users-hub.test.ts`
+
+**Busca/triagem/Home — 20**
+
+- `src/components/assistance-funnel.test.tsx`
+- `src/components/assistance-funnel.tsx`
+- `src/components/free-search-help.test.tsx`
+- `src/components/free-search-help.tsx`
+- `src/components/manual-search-gps.tsx`
+- `src/components/problem-assistant.tsx`
+- `src/components/search-municipality-choice.tsx`
+- `src/components/ui/searchable-choice.tsx`
+- `src/lib/home-premium-search-r4.test.ts`
+- `src/lib/home-visual-preservation.test.ts`
+- `src/lib/neighborhood-sources.test.ts`
+- `src/lib/problem-triage.functions.ts`
+- `src/lib/technician-city-coverage-search.test.ts`
+- `src/lib/technician-proximity-ranking.test.ts`
+- `src/lib/technician-registration-wizard.test.ts`
+- `src/lib/technician-search-compact-ui.test.ts`
+- `src/lib/technicians.functions.test.ts`
+- `src/lib/technicians.functions.ts`
+- `src/routes/index.tsx`
+- `src/routes/tecnicos.index.tsx`
+
+**Tipos Supabase — 1**
+
+- `src/integrations/supabase/types.ts`
+
+### Próximas rodadas e condições de GO
+
+- **R2/3 — integração isolada:** confirmar novamente os HEADs reais antes de qualquer merge normal. Partir da branch checkpoint, integrar a release por merge de dois pais, resolver 32 conflitos não documentais por contrato (8 Admin/CRM, 20 busca/funil/Home, 3 CI/scripts e 1 tipos Supabase), reaplicar as quatro resoluções documentadas; confrontar ambos os lados e os testes, sem escolher globalmente ours/theirs. Preservar edição admin e regras de segurança de main, comportamento público H5G, localização CEP/bairro, SSR/SEO e LPs por paridade de blob; nenhum bypass em gate. Tipagem não implica SQL aplicado. Rever dependências de backend e flags; alterações que exijam migrations ou ativação produtiva aguardam autorização e procedimento específico, e não devem ser publicadas por esta sincronização. Em caso de novos conflitos concorrentes, proteger ambos os SHAs e atualizar a base sem force push. Não promover a main divergente.
+- **R3/3 — homologação e sincronização:** gates direcionados e CI integral da candidata + build; smoke de 390/768/1440 e privacidade; checar compatibilidade das frentes administrativas com o backend hospedado sem gravar dados; merge somente quando seguro (sem substituir história), verificar relação com a release de produção. Lovable: exclusivamente leitura/preview/sincronização Git, nenhuma fila, geração, Max Mode ou consumo de créditos; na consulta anterior o conector retornou Internal error e o navegador não tinha sessão, portanto paridade Lovable **não confirmada**. Requer conexão funcional e comprovação do commit exato antes de declarar sincronizado. Não fazer redeploy somente para igualar SHAs se runtime já idêntico; se candidata alterar runtime, publicar uma única release somente após gates/compatibilidade e rollback confirmados. Não bloquear o portal atual por essa reconciliação.
+
+**Status:** R1 documental preparada; R2/R3 pendentes. Pilar 1 continua publicado e tecnicamente homologado; nenhuma publicação adicional nesta rodada. O trabalho de Admin 360, CRM, SEO e demais PRs deve continuar protegido; não promover mudanças planejadas como implementadas.
+
+### R2 — checkpoint parcial da camada pública (29/11/2026)
+
+**Estado: integração em andamento, NO-GO para produção.** Base revisada: main `f9b7b8238da7d7f2d812d491f033c72f7ca6d7af` (referências competitivas), checkpoint `0e2487310372102c9db8c48c29c4fd189e9031f9` e produção H5G `ce86cf462ee5a3bff69336c58235069d5cd91179`. Preservar main e produção separadas até o merge completo.
+
+- 54 arquivos da camada pública reconciliados em worktree isolada (sem alterações no Admin/CRM, Supabase, migrações ou LPs congeladas). Home oficial, busca, município/UF/CEP, cobertura, ranking anterior à paginação, handoff, funil e teclado virtual mantêm a implementação H5G; alterações não conflitantes de main continuam na base. O teste mais recente de seleção de serviços e foco do cadastro técnico permanece da main. A política de privacidade acompanha a consulta opcional por CEP. Nenhuma alteração comercial nova.
+- 9 arquivos de CI/smoke públicos ajustados aos componentes e seletores reconciliados; scripts com sintaxe validada por `node --check`. Os smokes de navegador e o build ainda não foram executados nesta candidata.
+- 34 suítes Vitest, 267 testes aprovados na worktree isolada, cobrindo a camada pública, cadastro e SEO/SSR; o ambiente não dispõe do Bun, então a chamada interna específica `bunx vitest` foi encaminhada ao mesmo Vitest local via wrapper temporário, fora do repositório. A execução direta das 8 suítes SEO também registrou 71 testes aprovados. TypeScript `tsc --noEmit --pretty false` passou.
+- Pendentes: 8 arquivos conflitantes Admin/CRM (identidade exata, segurança de operações, contas, convites, mensagens, editores e testes), 1 arquivo de tipos Supabase, demais diferenças não conflitantes da release ainda não incorporadas nesta etapa, merge de dois pais preservando a história, CI integral, build, QA de viewport e prova de paridade/publicação com Lovable. Não executar migração ou escrita no banco. Não suprimir testes para resolver conflitos.
+- As quatro referências competitivas foram documentadas na respectiva main de EUT, Encontre um Profissional, Preciso de um Profissional e Preciso de um; veja `docs/CONTRATO_REFERENCIAS_COMPETITIVAS.md`. São metas de evolução, sem promessa de funcionalidades implantadas.
+
+A branch de reconciliação é um checkpoint de trabalho e **não** uma release homologada. Não promovê-la à main nem ao domínio oficial até a conclusão de R2/R3.
+
+### R2 — integração técnica completa na branch de reconciliação (29/11/2026)
+
+- Referências reconfirmadas antes da edição: main `f9b7b8238da7d7f2d812d491f033c72f7ca6d7af`, checkpoint público `ca11e0212902cfd563220c57650b87ad4121e7b8`, última produção READY `ce86cf462ee5a3bff69336c58235069d5cd91179` (Vercel `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`). Candidato integra ambos os pais por merge, sem rebase/force push.
+- A comparação desde o ancestral comum, após o checkpoint público, deixou 16 arquivos em conflito textual, dos quais 8 administrativos, 1 de tipagem e 7 documentais/CI/teste de cadastro. Todos foram resolvidos; não há marcadores de conflito no código. Foram incorporadas as diferenças não conflitantes restantes da release pelo merge de árvore.
+- Admin: manteve-se a implementação publicada de identidade exata (conta UUID, portal, registro técnico e acervo), filtros/cursor/ordenação, releitura e proteção contra edição de importados sem vínculo; modal de novo técnico e convite restrito ao papel cliente. O contrato mais recente da main de ficha manual/cliente vinculado foi integrado em `src/components/admin-users-hub.tsx` com `AdminClientRecordDialog`, `manualClientId`, `linkedClientRecord`, guarda `ADMIN_CLIENT_RECORDS_ENABLED` e revisão de resposta do servidor. Não ativar flag, não presumir RPC implantada e não associar identidades por semelhança. A caixa de entrada preserva a atualização manual exata da main antes de desbloquear ações incertas. Convites conciliam releitura exata e limpeza de dados antigos em falha/refresh.
+- Tipos Supabase: preservada a versão de main, que engloba os campos públicos da release e a tipagem expandida das tabelas/RPCs. A assinatura `technicians.Insert.public_slug` permanece a da main. A tipagem não comprova disponibilidade de uma função no servidor. Nenhum SQL, migration, RLS, escrita no banco ou alteração de flag foi executado.
+- Validação isolada: 21 suítes administrativas, 140 testes aprovados; suite da central após inclusão de 2 regressões de coexistência (flag desligada, edição por UUID de ficha com retorno à consulta, gestão de conta exata), 17/17 aprovados (142 testes distintos no conjunto direcionado). TypeScript passou sem erros. As LPs congeladas, seus componentes e migrações permaneceram intactos em relação a ambos os pais. Os 267 testes da etapa pública continuam registrados no checkpoint anterior; não foram repetidos nesta micro-rodada.
+- **Status R2: integração concluída na branch candidata, sem promoção.** R3 deve homologar a árvore completa, build/CI, QA autenticado em ambiente isolado, responsividade 390/768/1440, compatibilidade do backend/funções atuais e paridade do Lovable. Verificar autonomamente qualquer alteração concorrente nos SHAs/aliases antes da publicação. A candidata permanece NO-GO para domínio oficial até os gates e a situação da flag de clientes ficarem comprovados. Não publicar uma branch cuja compatibilidade dependa de migrations não verificadas.
+
+### R3 — gates integrados e atualização concorrente (29/11/2026)
+
+- Contrato permanente de identidade multissetorial, equidade cadastral e indicações 3/7/1 registrado na main `a3c018b57eddd729106e8ef1197d44cef5848a8a`. Consultar `docs/CONTRATO_POSICIONAMENTO_EQUIDADE_E_INDICACOES.md`; não declarar nova recompensa (nem feedback público) ativa. O novo escopo de programa de indicação será executado separadamente, sem alterar a regra de produção por simples texto.
+- A homologação integral de R2 detectou uma falha na suíte do pedido de cliente (seletor antigo e falta de invalidação do destinatário na correção manual). Corrigidos município/UF e descarte de técnico anterior e bairro incompatível, revogação de consentimento e busca por UF real na seleção de destinatário. 25 testes focados passaram. A primeira suíte integral corrigida passou 230/230 arquivos e 1288/1288 testes.
+- Durante R3, a publicação concorrente #591 avançou Production READY para `02733bf286a66a65266c50557599159eb5681bc3`, deployment `dpl_CVyvsVtnjjm6uWkfhzN2D5T6qDWn`. Incorporados 14 arquivos da release, incluindo expansão técnica e divulgação de perfil/convite (merge sem perder cadastro, exclusão de ficha ou acessibilidade da main), com documentos anteriores preservados como histórico P1. Nenhum arquivo das LPs congeladas ou migrations foi alterado em relação à nova produção.
+- Na árvore reconciliada mais recente: **232/232 suítes, 1303/1303 testes Vitest**, build Vite/Nitro e TypeScript passaram. Dependências locais já disponíveis e wrapper temporário da chamada isolada Bun/Vitest; CI oficial permanece pendente para lockfile real e todos os workflows. Revisado o script R18 para a localidade unificada e fixture municipal sintética, sem remover guardas de navegação/foco/privacidade; sintaxe Node validada, execução de Chromium pendente porque o executável nesta máquina não está instalado. Não declarar QA visual 390/768/1440 concluído neste SHA.
+- Consulta somente de metadados no Supabase dedicado `pqtzhctvjbfcunmrvxne`: 9 das 11 RPCs-alvo encontradas (usuários unificados, registry, conhecimento/preço read/write, dashboard e convite/destaque). As duas `eut_admin_client_record_get` e `eut_admin_client_record_command` **não existem**; não liberar flag de cadastro administrativo manual de cliente. A listagem Vercel sem descriptografia não apresentou a flag `VITE_EUT_ADMIN_CLIENT_RECORDS_ENABLED` nas variáveis visíveis, o que não comprova hidden envs; manter fallback e exigir prova de configuração antes do lançamento. Não houve escrita, migração, chamadas de mutação nem dados pessoais de produção.
+- Lovable continua sem paridade confirmada: listagem de workspaces retornou Internal error. Nenhum crédito, fila ou geração. Próximo gate: PR candidata para CI e QA sintética autenticada/viewport; reconsultar produção e main antes de aplicar merge e eventual publicação. **R3 continua NO-GO** até todos os gates, pois a versão publicada avançou e testes locais não comprovam homologação autenticada nem Lovable. Preservar a produção READY de #591.

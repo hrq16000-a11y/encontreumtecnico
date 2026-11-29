@@ -10,13 +10,18 @@ import { AdminTechnicianContactAccess } from "@/components/admin-technician-cont
 import { AdminTechnician360SheetContent } from "@/components/admin-technician-360-sheet";
 import { TechnicianAvatar } from "@/components/technician-avatar";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "@tanstack/react-router";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { categoryKeyword, UNIFIED_DIRECTORY_PAGE_SIZE, unifiedPageCount, unifiedPageSlice } from "@/lib/admin-unified-pagination";
 import { canBulkAct, orderTechnicians, technicianState, type TechnicianBulkAction,
   type TechnicianSortMode, type TechnicianStateFilter, type TechnicianViewMode } from "@/lib/admin-technician-directory-view";
+import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
+import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
+import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult } from "@/lib/admin-technician-bulk-confirmation";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
+import { portalTechnicianSearchOr } from "@/lib/admin-technician-locality-search";
 import { csvImportErrorText, prepareTechnicianCsv, type TechnicianImportRow } from "@/lib/admin-technician-csv-import";
 
 // The three imports are independent sources, NOT additional approved accounts.
@@ -161,7 +166,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
         for (let start = 0; start < needed && current; start += FETCH_CHUNK) {
           let query = db.from("technicians")
             .select("id,display_name,city,state_uf,region,specialties,service_slugs,status,created_at,updated_at,avatar_path", { count: "exact" });
-          if (term) query = query.ilike("display_name", `%${term}%`);
+          if (term) query = query.or(portalTechnicianSearchOr(term));
           if (region) query = region.length === 2 ? query.eq("state_uf", region.toUpperCase())
             : query.or(["city", "region"].map((field) => `${field}.ilike.%${region}%`).join(","));
           if (specialtyTerm) query = query.overlaps("specialties", matchedSlugs);
@@ -434,11 +439,11 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     const skipped = selectedRows.length - actionable.length;
     const operation = bulkAction === "import" ? "cadastrar para edição" : bulkAction === "archive"
       ? "arquivar ou suspender" : "restaurar ou reativar";
-    if (!window.confirm(`Confirmar ${operation} em ${actionable.length} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e poderá resultar em êxito ou falha individual.`)) return;
+    if (!window.confirm(`Confirmar ${operation} em ${actionable.length} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e confirmada individualmente; respostas incertas não serão repetidas.`)) return;
     setBulkBusy(true);
     setFeedback(null);
     let done = 0;
-    let failures = 0;
+    let unconfirmed = 0;
     for (const row of actionable) {
       try {
         if (bulkAction === "import") {
@@ -453,42 +458,48 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
               is_demo: false, phone_action: "keep",
             }, _reason: bulkReason.trim(),
           });
-          if (error || data?.ok !== true) throw new Error("not_confirmed");
+          if (error || !confirmedTechnicianRegistryImportResult(data)) throw new Error("not_confirmed");
         } else if (row.registry) {
+          const action = bulkAction === "archive" ? "archive" : "restore";
           const { data, error } = await db.rpc("eut_admin_technician_record_archive", {
             _technician_id: row.registry.technician_id,
             _expected_updated_at: row.registry.updated_at,
-            _action: bulkAction === "archive" ? "archive" : "restore",
+            _action: action,
             _reason: bulkReason.trim(),
           });
-          if (error || data?.ok !== true) throw new Error("not_confirmed");
+          if (error || !confirmedTechnicianArchiveResult(data, row.registry.technician_id, action))
+            throw new Error("not_confirmed");
         } else if (row.portalId) {
-          const intendedStatus = bulkAction === "archive" ? "suspenso" : "aprovado";
+          const action = bulkAction === "archive" ? "suspender" : "reativar";
+          const previousStatus = bulkAction === "archive" ? "aprovado" : "suspenso";
           const { data, error } = await db.rpc("eut_admin_technician_action", {
-            p_id: row.portalId, p_action: bulkAction === "archive" ? "suspender" : "reativar",
+            p_id: row.portalId, p_action: action,
             p_value: {}, p_reason: bulkReason.trim(),
           });
-          if (error || data?.id !== row.portalId || data?.status !== intendedStatus)
+          if (error || !confirmedAdminTechnicianAction(data, row.portalId, action, previousStatus, row.name))
             throw new Error("not_confirmed");
         } else if (row.wpPostId !== undefined) {
+          const action = bulkAction === "archive" ? "arquivar" : "restaurar";
           const { data, error } = await db.rpc("eut_admin_legacy_action", {
-            p_ids: [row.wpPostId], p_action: bulkAction === "archive" ? "arquivar" : "restaurar",
+            p_ids: [row.wpPostId], p_action: action,
             p_value: "", p_reason: bulkReason.trim(),
           });
-          if (error || data?.updated !== 1 || data?.published !== false)
+          if (error || !confirmedLegacyTechnicianBulkAction(data, action))
             throw new Error("not_confirmed");
         } else throw new Error("unsupported");
         done += 1;
       } catch {
-        failures += 1;
+        // The request may have committed before a transport/response failure.
+        // Do not retry automatically or describe an uncertain result as saved.
+        unconfirmed += 1;
       }
     }
     setBulkBusy(false);
     setBulkAction(null);
     setBulkReason("");
     setSelected(new Set());
-    if (done) refreshAfterSaved();
-    setFeedback(`${done} alteração(ões) confirmada(s) no banco. ${failures ? `${failures} não concluída(s); nenhuma delas foi presumida como salva. ` : ""}${skipped ? `${skipped} ficha(s) sem ação compatível foram ignoradas.` : ""}`);
+    if (done || unconfirmed) refreshAfterSaved();
+    setFeedback(`${done} alteração(ões) com resposta exata confirmada. ${unconfirmed ? `${unconfirmed} operação(ões) sem confirmação completa; confira o estado no diretório antes de repetir. ` : ""}${skipped ? `${skipped} ficha(s) sem ação compatível foram ignoradas.` : ""}`);
   }
 
   function filterRegion(value: string) {
@@ -675,15 +686,25 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       nome, cidade, especialidades e contato privado no celular ou computador.
     </p>
     <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <button type="button" onClick={openManualForm} aria-expanded={Boolean(manualSourceId)}
+      <button type="button" onClick={openManualForm}
+        aria-haspopup="dialog" aria-expanded={Boolean(manualSourceId)}
         className="min-h-12 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">
-        {manualSourceId ? "Fechar cadastro" : "+ Adicionar técnico"}
+        + Adicionar técnico
       </button>
       {registryError && <p role="status" className="text-xs text-amber-700 dark:text-amber-400">{registryError}</p>}
     </div>
-    {manualSourceId && <AdminTechnicianRecordEditor key={manualSourceId} sourceId={manualSourceId}
-      available={registryAvailable} onCancel={() => setManualSourceId(null)}
-      onSaved={(message) => { refreshAfterSaved(); setFeedback(message); }} />}
+    <Dialog open={Boolean(manualSourceId)} onOpenChange={(open) => { if (!open) setManualSourceId(null); }}>
+      <DialogContent className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-2xl gap-3 overflow-y-auto p-4 sm:p-6"
+        aria-describedby="admin-new-technician-description">
+        <DialogTitle>Novo técnico</DialogTitle>
+        <DialogDescription id="admin-new-technician-description">
+          Cadastre nome, telefone e cidade. Os demais dados podem ser preenchidos depois.
+        </DialogDescription>
+        {manualSourceId && <AdminTechnicianRecordEditor key={manualSourceId} sourceId={manualSourceId}
+          available={registryAvailable} inDialog onCancel={() => setManualSourceId(null)}
+          onSaved={(message) => { refreshAfterSaved(); setFeedback(message); }} />}
+      </DialogContent>
+    </Dialog>
     <div role="group" aria-label="Navegação entre técnicos" className="mt-4 flex flex-wrap gap-2">
       <button type="button" aria-pressed={!recentOnly} onClick={() => { setRecentOnly(false); setSort("name-asc"); setPage(0); setSelectedKey(null); setImportKey(null); }}
         className={"min-h-11 rounded-lg border px-4 text-sm font-semibold " + (!recentOnly ? "bg-primary text-primary-foreground" : "border-input text-foreground")}>
