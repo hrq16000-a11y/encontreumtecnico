@@ -58,7 +58,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     ? [{ value: service, label: service, detail: "Serviço selecionado anteriormente" }, ...catalogChoices]
     : catalogChoices;
   const changeService = (value: string) => { preserve({ service: value }); setService(value); };
-  const [problem, setProblem] = useState(restored?.problem || context.initialProblem || "");
+  const [problem, setProblem] = useState(restored ? restored.problem : context.initialProblem || "");
   const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
