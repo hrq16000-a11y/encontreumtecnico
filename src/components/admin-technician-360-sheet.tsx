@@ -1,4 +1,11 @@
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  auditActionLabel,
+  normalizeTechnicianAuditRows,
+  technicianAuditTargets,
+} from "@/lib/admin-technician-audit-history";
 import type { AdminTechnicianRegistryRecord } from "@/components/admin-technician-record-editor";
 import { AdminTechnicianContactAccess } from "@/components/admin-technician-contact-access";
 import { AdminTechnicianIdentityEditor } from "@/components/admin-technician-identity-editor";
@@ -40,6 +47,126 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-1 break-words text-sm font-medium text-foreground">{children}</dd>
     </div>
+  );
+}
+
+const auditDb = supabase as unknown as SupabaseClient;
+
+function formatAuditDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+}
+
+function TechnicianAuditHistory({ record }: { record: Technician360Snapshot }) {
+  const targets = useMemo(() => technicianAuditTargets(record), [
+    record.demo,
+    record.registry?.technician_id,
+    record.registry?.origin,
+    record.registry?.source_id,
+    record.portalId,
+    record.wpPostId,
+  ]);
+  const [events, setEvents] = useState<ReturnType<typeof normalizeTechnicianAuditRows>>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!targets.length) {
+      setEvents([]);
+      setLoading(false);
+      setError(false);
+      return () => { active = false; };
+    }
+    setLoading(true);
+    setError(false);
+    void (async () => {
+      try {
+        const groups = await Promise.all(targets.map(async (target) => {
+          const { data, error: queryError } = await auditDb
+            .from("eut_admin_management_log")
+            .select("id,actor_id,action,reason,created_at")
+            .eq("target_type", target.targetType)
+            .eq("target_key", target.targetKey)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .limit(20);
+          if (queryError || !Array.isArray(data)) throw new Error("audit_unavailable");
+          return normalizeTechnicianAuditRows(data, target.sourceLabel);
+        }));
+        const merged = groups.flat().sort((a, b) =>
+          Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+        if (active) setEvents(merged.slice(0, 20));
+      } catch {
+        if (active) {
+          setEvents([]);
+          setError(true);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [targets, attempt]);
+
+  return (
+    <section aria-label="Histórico de auditoria administrativa" className="space-y-3">
+      <div className="rounded-lg border border-border bg-background/80 p-3">
+        <h3 className="font-semibold">Histórico de auditoria administrativa</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Consulta somente leitura. O Supabase exige sessão autenticada com papel de administrador.
+          São exibidos apenas ação, data, responsável e justificativa sanitizada; estados internos e contatos não são carregados.
+        </p>
+      </div>
+      {record.demo ? (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+          Demonstração protegida. O histórico desta ficha não foi consultado.
+        </p>
+      ) : !targets.length ? (
+        <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+          Esta origem ainda não possui uma identidade de auditoria vinculada. Nenhuma correspondência por nome foi tentada.
+        </p>
+      ) : loading ? (
+        <p role="status" className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+          Carregando histórico administrativo…
+        </p>
+      ) : error ? (
+        <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm">
+          <p>Não foi possível consultar o histórico com esta sessão. Nenhum dado foi alterado.</p>
+          <button type="button" onClick={() => setAttempt((value) => value + 1)}
+            className="mt-2 min-h-10 rounded-lg border border-input px-3 font-semibold">
+            Tentar novamente
+          </button>
+        </div>
+      ) : events.length === 0 ? (
+        <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+          Nenhum evento de auditoria encontrado para as identidades vinculadas nesta tabela. Isso não exclui histórico em outros módulos.
+        </p>
+      ) : (
+        <ol className="space-y-2">
+          {events.map((event) => (
+            <li key={event.id + event.sourceLabel} className="rounded-lg border border-border bg-background/80 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <strong className="text-sm">{auditActionLabel(event.action)}</strong>
+                <time dateTime={event.createdAt} className="text-xs text-muted-foreground">
+                  {formatAuditDate(event.createdAt)}
+                </time>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {event.sourceLabel} · {event.actorId.length >= 6
+                  ? `Administrador · …${event.actorId.slice(-6)}`
+                  : "Administrador"}
+              </p>
+              <p className="mt-2 break-words text-sm">{event.reason}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Esta linha do tempo cobre somente eventos gravados em eut_admin_management_log.
+        Solicitações e interações de atendimento ainda não estão integradas a esta ficha; ausência de evento aqui não comprova ausência de histórico fora desta tabela.
+      </p>
+    </section>
   );
 }
 
@@ -191,10 +318,7 @@ export function AdminTechnician360SheetContent({
                 <Detail label="Identificador da ficha">{reference ?? "Não disponível"}</Detail>
               </dl>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Solicitações, interações e eventos de auditoria detalhados ainda não estão conectados
-              a esta visão. Ausência de dados aqui não significa ausência de histórico.
-            </p>
+            <TechnicianAuditHistory record={record} />
           </TabsContent>
         </div>
       </Tabs>
