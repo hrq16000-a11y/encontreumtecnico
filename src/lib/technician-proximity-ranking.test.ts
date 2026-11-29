@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   catalogLookups: 0,
   adminProfiles: [] as Array<Record<string, unknown>>,
   revokedIds: new Set<string>(),
+  onlineIds: new Set<string>(),
   pageRanges: [] as Array<[number, number]>,
   profiles: [
     { id: "11111111-1111-4111-8111-111111111111", public_slug: "profissional-distante", display_name: "Profissional distante", city: "Tubarão", state_uf: "SC", neighborhood: null, region: null, bio: null, avatar_path: null, specialties: ["redes"], service_slugs: ["wifi"], service_radius_km: null, coverage_city_ids: [] },
@@ -33,7 +34,7 @@ vi.mock("@supabase/supabase-js", () => ({
         limit: () => {
           if (table === "eut_ibge_municipalities") {
             state.catalogLookups++;
-            return Promise.resolve({ data: state.catalogValid ? [{ id: 4106902 }] : [], error: null });
+            return Promise.resolve({ data: state.catalogValid ? [{ id: 4106902, name: "Curitiba", uf: "PR" }] : [], error: null });
           }
           return Promise.resolve({ data: [], error: null });
         },
@@ -51,11 +52,13 @@ vi.mock("@supabase/supabase-js", () => ({
       };
       return query;
     },
-    rpc: (name: string, args?: { _ids?: string[]; _offset?: number; _limit?: number }) => Promise.resolve({
+    rpc: (name: string, args?: { _ids?: string[]; _offset?: number; _limit?: number; _technician_ids?: string[] }) => Promise.resolve({
       data: name === "eut_public_eligible_technician_ids"
         ? (args?._ids ?? []).filter(id => !state.revokedIds.has(id)).map(technician_id => ({ technician_id }))
         : name === "eut_public_admin_technicians"
-          ? state.adminProfiles.slice(args?._offset ?? 0, (args?._offset ?? 0) + (args?._limit ?? 200)) : [],
+          ? state.adminProfiles.slice(args?._offset ?? 0, (args?._offset ?? 0) + (args?._limit ?? 200))
+          : name === "eut_online_published_ids"
+            ? (args?._technician_ids ?? []).filter(id => state.onlineIds.has(id)).map(technician_id => ({ technician_id })) : [],
       error: null,
     }),
   }),
@@ -89,6 +92,7 @@ beforeEach(() => {
   state.profiles = baseProfiles.slice();
   state.adminProfiles = [];
   state.revokedIds.clear();
+  state.onlineIds.clear();
   state.pageRanges = [];
 });
 
@@ -152,11 +156,26 @@ describe("ordenação regional automática do diretório", () => {
       .toEqual([uuid(2001)]);
   });
 
-  it("sem localização válida mantém a busca paginada sem varrer o catálogo", async () => {
+  it("sem localização válida consolida as duas fontes antes de paginar sem inventar região", async () => {
     state.headers["x-vercel-ip-country"] = "US";
-    state.profiles = Array.from({ length: 550 }, (_, n) => profile(n + 3000, "Tubarão", "SC"));
-    const results = await listApprovedTechnicians({ data: { ...query(), pagina: 2 } });
-    expect(results).toHaveLength(100);
-    expect(state.pageRanges).toEqual([[100, 199]]);
+    state.profiles = Array.from({ length: 505 }, (_, n) => profile(n + 3000, "Tubarão", "SC"));
+    const priority = profile(3999, "Campinas", "SP");
+    state.profiles.push(priority);
+    state.onlineIds.add(priority.id);
+    state.revokedIds.add(state.profiles[0]!.id);
+    state.adminProfiles = Array.from({ length: 203 }, (_, n) => adminProfile(n + 4000, "Curitiba", "PR"));
+    const first = await listApprovedTechnicians({ data: query() });
+    expect(first).toHaveLength(100);
+    expect(first[0]?.id).toBe(priority.id);
+    expect(state.pageRanges).toContainEqual([500, 999]);
+    expect(state.catalogLookups).toBe(0);
+    const pages = await Promise.all([2, 3, 4, 5, 6, 7, 8].map(pagina =>
+      listApprovedTechnicians({ data: { ...query({ prioridade: "nacional" }), pagina } })));
+    const all = [first, ...pages].flat();
+    expect(all).toHaveLength(708);
+    expect(new Set(all.map(row => row.id)).size).toBe(708);
+    expect(all.some(row => row.id === uuid(3000))).toBe(false);
+    expect(all.some(row => row.id === uuid(4202))).toBe(true);
+    expect(pages.at(-1)).toHaveLength(8);
   });
 });
