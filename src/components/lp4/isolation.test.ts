@@ -10,6 +10,10 @@ describe("LP4 experimental publication contract", () => {
     expect(route).toContain('name: "robots", content: "noindex, follow"');
     expect(route).toContain('rel: "canonical", href: `${SITE}/lp4`');
     expect(route).toContain('/lp4-assets/social-preview.jpg');
+    expect(route).toContain('"@type": "WebPage"');
+    expect(route).toContain('url: `${SITE}/lp4`');
+    expect(route).not.toContain('"@type": "FAQPage"');
+    expect(route).not.toContain('"@type": "Offer"');
     expect(existsSync("public/lp4-assets/social-preview.jpg")).toBe(true);
     expect(PUBLIC_PATHS).not.toContain("/lp4");
     expect(buildPublicSitemapXml([])).not.toContain("/lp4</loc>");
