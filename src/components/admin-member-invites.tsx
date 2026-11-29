@@ -13,8 +13,9 @@ const LOGIN_URL = "https://www.encontreumtecnico.com.br/entrar";
 const LABELS: Record<InvitedRole, string> = { tecnico: "técnico", cliente: "cliente" };
 
 /** Admin-only screen. Identity, restrictions and audit are enforced by RPC. */
-export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: InvitedRole }) {
+export function AdminMemberInvites({ initialRole = "tecnico", lockRole = false }: { initialRole?: InvitedRole; lockRole?: boolean }) {
   const [role, setRole] = useState<InvitedRole>(initialRole);
+  const targetRole = lockRole ? initialRole : role;
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<InviteRow[]>([]);
@@ -22,7 +23,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
   const [createdRole, setCreatedRole] = useState<InvitedRole>("tecnico");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState(false);
+  const [snapshotAvailable, setSnapshotAvailable] = useState(false);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,30 +32,24 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setListError(false);
-    setError(null);
-    // Do not retain stale invitations/actions while refreshing the admin snapshot.
-    setRows([]);
+    setSnapshotAvailable(false);
+    setRows([]); // Do not retain stale invitations during refresh.
     void Promise.resolve(db.rpc("eut_admin_member_invites_snapshot")).then(({ data, error: loadError }) => {
       if (!active) return;
-      if (loadError || !Array.isArray(data?.invites)) {
-        setListError(true);
-        setError("Não foi possível carregar os convites. Verifique seu acesso administrativo.");
-        return;
-      }
-      setRows(data.invites);
+      const valid = !loadError && Array.isArray(data?.invites);
+      const entries: InviteRow[] = valid ? data.invites : [];
+      setRows(lockRole ? entries.filter((entry) => entry.target_role === initialRole) : entries);
+      setSnapshotAvailable(valid);
+      if (!valid) setError("Não foi possível carregar os convites. Verifique seu acesso administrativo.");
     }).catch(() => {
-      if (active) {
-        setListError(true);
-        setError("Erro de conexão ao consultar os convites.");
-      }
+      if (active) { setRows([]); setSnapshotAvailable(false); setError("Erro de conexão ao consultar os convites."); }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [version]);
+  }, [version, initialRole, lockRole]);
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || loading || !snapshotAvailable) return;
     const normalizedEmail = email.trim().toLowerCase();
     const justification = reason.trim();
     if (justification.length < 8 || justification.length > 400) {
@@ -62,7 +57,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
       return;
     }
     if (!window.confirm(
-      "Criar convite para " + LABELS[role] + " destinado a " + normalizedEmail +
+      "Criar convite para " + LABELS[targetRole] + " destinado a " + normalizedEmail +
       "? Nenhum usuário será criado e nenhum e-mail será enviado automaticamente."
     )) return;
     setBusy(true);
@@ -71,27 +66,37 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
     setCreatedEmail(null);
     try {
       const { data, error: requestError } = await db.rpc("eut_admin_member_invite_action", {
-        _action: "create", _email: normalizedEmail, _role: role,
+        _action: "create", _email: normalizedEmail, _role: targetRole,
         _invite_id: null, _reason: justification,
       });
       if (requestError || data?.ok !== true || data?.action !== "create" ||
-          data?.target_role !== role) throw new Error("Convite não confirmado");
+          data?.target_role !== targetRole || typeof data?.invite_id !== "string") throw new Error("Convite não confirmado");
+      const { data: verified, error: readError } = await db.rpc("eut_admin_member_invites_snapshot");
+      const entries: InviteRow[] = Array.isArray(verified?.invites) ? verified.invites : [];
+      const exact = entries.filter((entry) => entry.id === data.invite_id &&
+        entry.target_role === targetRole && entry.status === "pending");
+      if (readError || exact.length !== 1) {
+        setError("O servidor recebeu a operação, mas a releitura não confirmou o convite pendente. Atualize a lista antes de tentar novamente.");
+        setVersion((value) => value + 1);
+        return;
+      }
       setCreatedEmail(normalizedEmail);
-      setCreatedRole(role);
+      setCreatedRole(targetRole);
       setNotice("Convite registrado e auditado. Copie a mensagem para encaminhar; nenhum e-mail foi enviado pelo portal.");
       setCopied(false);
       setEmail("");
       setReason("");
       setVersion((v) => v + 1);
     } catch {
-      setError("Não foi possível registrar o convite. Verifique e-mail, restrições ou limite diário.");
+      setError("Não foi possível confirmar o convite. Consulte os últimos convites, confira o e-mail e as restrições antes de repetir.");
     } finally {
       setBusy(false);
     }
   }
 
   async function revoke(id: string) {
-    if (busy || !window.confirm("Revogar este convite pendente? A operação será auditada.")) return;
+    if (busy || loading || !snapshotAvailable || !rows.some((entry) => entry.id === id && entry.status === "pending" && (!lockRole || entry.target_role === initialRole)) ||
+        !window.confirm("Revogar este convite pendente? A operação será auditada.")) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -132,7 +137,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
       <div>
         <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
           <ShieldCheck className="h-5 w-5 text-primary" aria-hidden="true" />
-          Convidar novo técnico ou cliente
+          {lockRole ? `Convidar ${LABELS[initialRole]}` : "Convidar novo técnico ou cliente"}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           O convite dura 72 horas e só pode ser aceito pelo próprio e-mail confirmado.
@@ -149,7 +154,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
         </label>
         <label className="grid gap-1 text-sm font-semibold text-foreground">
           Tipo de conta
-          <select value={role} onChange={(event) => setRole(event.target.value as InvitedRole)}
+          <select value={targetRole} disabled={lockRole} onChange={(event) => setRole(event.target.value as InvitedRole)}
             className="min-h-11 rounded-lg border border-input bg-background px-3 text-base">
             <option value="tecnico">Técnico / prestador</option>
             <option value="cliente">Cliente</option>
@@ -162,7 +167,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
             placeholder="Ex.: convite para cadastro voluntário de novo profissional"
             className="rounded-lg border border-input bg-background px-3 py-2 text-base" />
         </label>
-        <button type="submit" disabled={busy}
+        <button type="submit" disabled={busy || loading || !snapshotAvailable}
           className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50 sm:col-span-2">
           {busy ? "Registrando convite…" : "Criar convite auditado"}
         </button>
@@ -183,11 +188,11 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
 
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-bold text-foreground">Últimos convites</h3>
-        <button type="button" onClick={() => setVersion((v) => v + 1)}
+        <button type="button" disabled={busy || loading} onClick={() => { setError(null); setVersion((v) => v + 1); }}
           className="min-h-10 rounded-lg border border-input px-3 text-sm">Atualizar</button>
       </div>
       {loading ? <p role="status" className="text-sm text-muted-foreground">Consultando convites…</p> :
-        listError ? null :
+        !snapshotAvailable ? null :
         rows.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum convite nesta consulta.</p> :
           <ul className="grid gap-2">
             {rows.map((entry) => <li key={entry.id}
@@ -198,7 +203,7 @@ export function AdminMemberInvites({ initialRole = "tecnico" }: { initialRole?: 
                   ? "Pendente" : entry.status === "accepted" ? "Aceito" :
                     entry.status === "expired" ? "Expirado" : "Revogado"}</p>
               </div>
-              {entry.status === "pending" && <button type="button" disabled={busy}
+              {entry.status === "pending" && <button type="button" disabled={busy || loading || !snapshotAvailable}
                 onClick={() => void revoke(entry.id)}
                 className="inline-flex min-h-10 items-center rounded-lg border border-input px-3 text-sm">
                 Revogar
