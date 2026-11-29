@@ -207,7 +207,7 @@ try {
   if (browserAuthError) throw Error(`Local browser session failed: ${browserAuthError}`);
   await page.getByRole("tab", { name: "Histórico" }).click();
   await page.getByText("Histórico de auditoria administrativa", { exact: true }).waitFor({ timeout: 15000 });
-  await page.getByText("Dados do perfil atualizados", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByText("Dados do perfil atualizados", { exact: true }).first().waitFor({ timeout: 15000 });
   const eventCount = await page.getByText("Dados do perfil atualizados", { exact: true }).count();
   if (eventCount !== 6) throw Error(`Expected 6 exact audit events in the 360 sheet, received ${eventCount}`);
   await page.getByText(new RegExp(`Administrador · …${adminId.slice(-6)}`)).first().waitFor();
