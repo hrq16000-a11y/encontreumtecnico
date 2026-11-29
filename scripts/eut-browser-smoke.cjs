@@ -189,6 +189,8 @@ async function pilar1AssistanceViewport(page, width) {
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert(await toggle.evaluate(el => document.activeElement === el), "Collapsed location lost focus");
     }
+  // The UF-specific IBGE catalogue may still be loading after the editor closes.
+  await dialog.getByRole("status").filter({ hasText: /^Curitiba\/PR$/ }).waitFor({ state: "visible" });
   assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
   assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "Consent must not be preselected");
   assert(await dialog.getByRole("button", { name: /Solicitar gestão/ }).isDisabled(), "Submit without consent/contact enabled");
@@ -197,6 +199,8 @@ async function pilar1AssistanceViewport(page, width) {
   assert(await trigger.evaluate(el => document.activeElement === el), "Closing did not return focus");
   await trigger.click();
   await dialog.getByText("Curitiba/PR", {exact: true}).waitFor();
+  // The UF-specific IBGE catalogue may still be loading after the editor closes.
+  await dialog.getByRole("status").filter({ hasText: /^Curitiba\/PR$/ }).waitFor({ state: "visible" });
   assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
   await dialog.getByRole("button", { name: "Voltar ao problema" }).click();
   assert.equal(await problem.inputValue(), description, "Draft description lost");
