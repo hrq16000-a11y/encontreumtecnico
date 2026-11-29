@@ -22,6 +22,12 @@ const PROJECTS = [
     description: "Conteúdo e busca de prestadores para outras especialidades além da tecnologia, como reformas e serviços para o dia a dia.",
   },
   {
+    name: "Preciso de um Profissional",
+    url: "https://precisodeumprofissional.com.br/",
+    area: "Guia editorial de serviços profissionais",
+    description: "Conteúdos, referências de preços e orientações para contratar profissionais em diferentes especialidades. A busca e o cadastro seguem na plataforma própria.",
+  },
+  {
     name: "Preciso de um",
     url: "https://precisodeum.com.br/",
     area: "Plataforma de profissionais",
