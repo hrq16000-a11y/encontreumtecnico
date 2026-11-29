@@ -34,7 +34,7 @@ export function ContactForm({ initialSubject = "", initialMessage = "", submitLa
           <input required minLength={2} maxLength={100} className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </label>
         <label className="text-sm font-medium text-foreground">E-mail
-          <input required type="email" maxLength={255} className={input} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <input required type="email" pattern={String.raw`[^\s@]+@[^\s@]+\.[^\s@]+`} maxLength={255} className={input} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         </label>
       </div>
       <label className="text-sm font-medium text-foreground">Assunto

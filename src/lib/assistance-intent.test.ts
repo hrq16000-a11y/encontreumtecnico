@@ -44,6 +44,21 @@ describe("WhatsApp preferencial na caixa privada", () => {
   });
 });
 
+describe("Contrato de retorno por pelo menos um canal", () => {
+  it("registra WhatsApp como coluna privada sem inventar e-mail", () => {
+    const lead = buildAssistanceLead({...data, mode:"managed", email:"", whatsapp:"(41) 99999-1234"});
+    expect(lead?.email).toBeNull();
+    expect(lead?.whatsapp_e164).toBe("+5541999991234");
+    expect(lead?.message).toContain("WhatsApp para retorno: +5541999991234");
+  });
+  it("aceita e-mail como alternativa e rejeita ausência ou contato malformado", () => {
+    expect(buildAssistanceLead({...data,mode:"managed"})?.whatsapp_e164).toBeNull();
+    expect(buildAssistanceLead({...data,mode:"managed",email:"",whatsapp:""})).toBeNull();
+    expect(buildAssistanceLead({...data,mode:"managed",email:"invalido",whatsapp:"41999991234"})).toBeNull();
+    expect(buildAssistanceLead({...data,mode:"managed",email:"",whatsapp:"9999"})).toBeNull();
+  });
+});
+
 describe("contexto privado e limites do CRM", () => {
   it("registra contexto canônico, preferência e UTM permitidos sem URLs arbitrárias", () => {
     const lead = buildAssistanceLead({...data,mode:"managed",attribution:{sourcePath:"/tecnicos",placement:"directory-results",utmSource:"google",utmMedium:"cpc",utmCampaign:"eut-cftv-curitiba"},categorySlug:"cftv",serviceSlug:"instalacao-cameras",searchModality:"onsite"});
@@ -53,7 +68,7 @@ describe("contexto privado e limites do CRM", () => {
     expect(lead?.message).toContain("especialidade=cftv");
     expect(lead?.message).toContain("servico=instalacao-cameras");
     expect(lead?.message).toContain("preferencia_na_busca=onsite");
-    expect(Object.keys(lead!)).toEqual(["name","email","subject","message"]);
+    expect(Object.keys(lead!)).toEqual(["name","email","whatsapp_e164","subject","message"]);
   });
   it("rejeita origem privada, texto livre na atribuição e códigos inválidos", () => {
     const lead = buildAssistanceLead({...data,mode:"managed",attribution:{sourcePath:"/redefinir-senha/secret",placement:"pessoa@example.com",utmSource:"telefone",utmCampaign:"eut-41999999999"},categorySlug:"nome@email.com",searchModality:"outro"});

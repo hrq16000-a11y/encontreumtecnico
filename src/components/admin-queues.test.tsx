@@ -342,6 +342,22 @@ describe("filas administrativas em interação real de React", () => {
   });
 });
 
+describe("Contato preferencial em pedidos administrativos", () => {
+  it("mostra WhatsApp de pedido sem e-mail e preserva resposta a pedido legado", async () => {
+    mockDb.messages = [
+      {id:"wa-only",name:"Cliente sintético",email:null,whatsapp_e164:"+5541999991234",subject:"WhatsApp somente",message:"Descrição de teste do pedido",status:"nova",created_at:"2026-11-29T00:00:00Z"},
+      {id:"old-email",name:"Cliente histórico sintético",email:"cliente@example.test",subject:"E-mail legado",message:"Mensagem de teste legada",status:"nova",created_at:"2026-11-28T00:00:00Z"}
+    ];
+    render(<AdminMessageQueue />);
+    const whatsapp = await screen.findByRole("link",{name:"Responder por WhatsApp"});
+    expect(whatsapp.getAttribute("href")).toBe("https://wa.me/5541999991234");
+    const email = screen.getAllByRole("link",{name:"Responder por e-mail"});
+    expect(email).toHaveLength(1);
+    expect(email[0]?.getAttribute("href")).toContain("mailto:cliente@example.test");
+    expect(document.querySelector('a[href^="mailto:null"]')).toBeNull();
+  });
+});
+
 it("localiza solicitação pelo protocolo UUID exato através da caixa existente", async () => {
   const id = "78af4122-a5c7-4f2b-8c32-f88bc7899b00";
   mockDb.messages = [
