@@ -56,6 +56,13 @@ describe("Cartão do técnico publicado", () => {
     expect(container.textContent).not.toMatch(/\+55\d{10,11}/);
   });
 
+  it("distingue modalidades declaradas de informação ausente", () => {
+    const { rerender } = render(<TechnicianSearchCard technician={person} categories={categories} services={services} />);
+    expect(screen.getByText(/Modalidades não informadas/)).toBeTruthy();
+    rerender(<TechnicianSearchCard technician={{ ...person, service_modalities: ["remote", "pickup_delivery"] }} categories={categories} services={services} />);
+    expect(screen.getByText(/Modalidades declaradas: Retirada e entrega · Suporte remoto/)).toBeTruthy();
+  });
+
   it("não distingue técnicos por origem e preserva indicação e atividade informadas", () => {
     const { rerender } = render(<TechnicianSearchCard technician={person} categories={categories} services={services} />);
     expect(screen.queryByText("Pioneiro Bronze")).toBeNull();

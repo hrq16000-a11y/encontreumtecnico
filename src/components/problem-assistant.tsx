@@ -7,27 +7,7 @@ import { triageProblem, type TriageResult } from "../lib/problem-triage.function
 import { saveTriageDraft } from "../lib/triage-draft";
 import { openFreeHelp, guideDraftScope } from "@/lib/free-search-help";
 
-function modalityGuidance(category: string, description: string): string {
-  const problem = description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (category === "computadores" && /nao liga|nao da sinal|sem energia/.test(problem)) {
-    return "Coleta do equipamento no endereço do cliente, reparo em bancada e entrega.";
-  }
-  switch (category) {
-    case "cftv":
-    case "eletrica":
-    case "climatizacao":
-    case "automacao":
-      return "Presencial no endereço do cliente.";
-    case "software":
-    case "design-grafico":
-      return "Suporte remoto, quando viável, ou presencial no endereço do cliente.";
-    case "computadores":
-    case "impressoras":
-      return "Presencial no endereço do cliente ou coleta e entrega, conforme o problema.";
-    default:
-      return "Presencial no endereço do cliente, suporte remoto ou coleta e entrega, conforme avaliação.";
-  }
-}
+import { suggestServiceModality } from "@/lib/service-modality-contract";
 
 export function ProblemAssistant() {
   const navigate = useNavigate();
@@ -120,8 +100,8 @@ export function ProblemAssistant() {
             Categoria sugerida: <strong>{result.category}</strong>
           </p>
           <p className="mt-1 text-muted-foreground">{result.reason}</p>
-          <p className="mt-2 text-foreground"><strong>Modalidade sugerida:</strong> {modalityGuidance(result.category, description)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Não oferecemos visita do cliente ao endereço do técnico como padrão. Confirme a modalidade, cobertura e disponibilidade com o profissional.</p>
+          <p className="mt-2 text-foreground"><strong>Orientação inicial de modalidade:</strong> {suggestServiceModality(result.category, description)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">A orientação não é diagnóstico nem oferta confirmada. Não oferecemos visita do cliente ao endereço do técnico como padrão. Confirme modalidade, cobertura e disponibilidade com o profissional.</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {result.city && <li className="rounded-full bg-muted px-3 py-1 text-xs">Cidade: {result.city}</li>}
             {result.region && <li className="rounded-full bg-muted px-3 py-1 text-xs">Região: {result.region}</li>}
