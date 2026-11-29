@@ -37,6 +37,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [email, setEmail] = useState(restored?.email ?? "");
   const [service, setService] = useState(restored?.service || context.service || "");
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
+  const [technicalModality, setTechnicalModality] = useState("A combinar com o profissional");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
   const catalogChoices = useMemo(() => {
@@ -102,7 +103,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     }
     const lead = buildAssistanceLead({
       // Only a catalogue-selected municipality can be recorded as a city.
-      mode, name, email, service, when, problem, city: cityIbgeId ? city : "", uf,
+      mode, name, email, service, when, problem: problem.trim().slice(0, 1250) + "\nModalidade técnica preferida: " + technicalModality, city: cityIbgeId ? city : "", uf,
       neighborhood: cityIbgeId ? neighborhood : "",
       technicianId: context.technicianId, technicianName: context.technicianName,
       sourceGuide: context.guideSlug,
@@ -212,6 +213,12 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             <SearchableChoice id={fieldId + "-when"} className={input} value={when} options={timeChoices}
               clearOnEdit={false} onChange={value => { preserve({when:value}); setWhen(value); }} />
           </div>
+          <label className="block text-sm font-semibold text-foreground">Modalidade técnica preferida
+            <select className={input} value={technicalModality} onChange={e => setTechnicalModality(e.target.value)}>
+              {["A combinar com o profissional", "Presencial no endereço do cliente", "Suporte remoto", "Coleta e entrega"].map(value => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">A modalidade depende da avaliação e disponibilidade do profissional.</p>
           <label className="block text-sm font-semibold text-foreground">Qual problema está acontecendo?
             <textarea className={input} minLength={10} maxLength={1400} rows={3} value={problem}
               onChange={e => {preserve({problem:e.target.value});setProblem(e.target.value)}} placeholder="Ex.: O computador não conecta ao Wi-Fi. Não coloque telefones nem endereços completos." />
