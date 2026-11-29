@@ -9,8 +9,8 @@ const state = vi.hoisted(() => ({
   onlineIds: new Set<string>(),
   pageRanges: [] as Array<[number, number]>,
   profiles: [
-    { id: "11111111-1111-4111-8111-111111111111", public_slug: "profissional-distante", display_name: "Profissional distante", city: "Tubarão", state_uf: "SC", neighborhood: null, region: null, bio: null, avatar_path: null, specialties: ["redes"], service_slugs: ["wifi"], service_radius_km: null, coverage_city_ids: [] },
-    { id: "22222222-2222-4222-8222-222222222222", public_slug: "profissional-local", display_name: "Profissional local", city: "Curitiba", state_uf: "PR", neighborhood: null, region: null, bio: null, avatar_path: null, specialties: ["redes"], service_slugs: ["wifi"], service_radius_km: null, coverage_city_ids: [] },
+    { id: "11111111-1111-4111-8111-111111111111", public_slug: "profissional-distante", display_name: "Profissional distante", city: "Tubarão", state_uf: "SC", neighborhood: null, region: null, bio: null, avatar_path: null, specialties: ["redes"], service_slugs: ["wifi"], service_radius_km: null, coverage_city_ids: [], service_modalities: [] as string[] },
+    { id: "22222222-2222-4222-8222-222222222222", public_slug: "profissional-local", display_name: "Profissional local", city: "Curitiba", state_uf: "PR", neighborhood: null, region: null, bio: null, avatar_path: null, specialties: ["redes"], service_slugs: ["wifi"], service_radius_km: null, coverage_city_ids: [], service_modalities: [] as string[] },
   ],
 }));
 
@@ -80,8 +80,8 @@ const adminProfile = (n: number, city: string, state_uf: string) => ({
   covers_entire_state: false,
 });
 
-const query = (overrides: Partial<{ cidade: string; uf: string; bairro: string; regiao: string; prioridade: string }> = {}) => ({
-  especialidade: "Todas", cidade: "", regiao: "", servico: "", uf: "", bairro: "", prioridade: "", pagina: 1,
+const query = (overrides: Partial<{ cidade: string; uf: string; bairro: string; regiao: string; prioridade: string; modalidade: string }> = {}) => ({
+  especialidade: "Todas", cidade: "", regiao: "", servico: "", uf: "", bairro: "", prioridade: "", modalidade: "", pagina: 1,
   ...overrides,
 });
 
@@ -135,6 +135,19 @@ describe("ordenação regional automática do diretório", () => {
     expect(second).toHaveLength(100);
     expect(new Set([...first, ...second].map(item => item.id)).size).toBe(200);
     expect(second.some(item => item.id === local.id)).toBe(false);
+  });
+
+  it("filtra declarações explícitas das duas origens antes de paginar, sem incluir híbrido ou desconhecidos", async () => {
+    state.profiles = Array.from({length: 505}, (_, n) => profile(n + 10, "Tubarão", "SC"));
+    const native = {...profile(990, "Curitiba", "PR"), service_modalities: ["remote"]};
+    state.profiles.push(native, {...profile(991, "Curitiba", "PR"), service_modalities: ["hybrid"]});
+    state.adminProfiles = Array.from({length: 203}, (_, n) => adminProfile(n + 1000, "Tubarão", "SC"));
+    const imported = {...adminProfile(1300, "Curitiba", "PR"), service_modalities: ["remote"]};
+    state.adminProfiles.push(imported, {...adminProfile(1301, "Curitiba", "PR"), service_modalities: ["onsite"]});
+    const result = await listApprovedTechnicians({data: query({modalidade: "remote"})});
+    expect(new Set(result.map(row => row.id))).toEqual(new Set([native.id, imported.id]));
+    expect(result.every(row => row.service_modalities?.includes("remote"))).toBe(true);
+    expect(await listApprovedTechnicians({data: {...query({modalidade:"remote"}),pagina:2}})).toEqual([]);
   });
 
   it("inclui na mesma classificação os importados após o limite de 200 da RPC", async () => {

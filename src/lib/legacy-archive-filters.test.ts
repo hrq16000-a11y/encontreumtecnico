@@ -31,3 +31,7 @@ describe("truthful historical WordPress search", () => {
     })).toBe(false);
   });
 });
+
+it("não apresenta acervo histórico como modalidade declarada", () => {
+  expect(canShowLegacyArchive({ modalidade: "remote" })).toBe(false);
+});

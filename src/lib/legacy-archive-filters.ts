@@ -12,6 +12,7 @@ export function canShowLegacyArchive(search: {
   servico?: string;
   uf?: string;
   bairro?: string;
+  modalidade?: string;
 }) {
   const category = (search.especialidade ?? "").trim();
   return (!category || category === "Todas") &&
@@ -19,5 +20,6 @@ export function canShowLegacyArchive(search: {
     !search.regiao?.trim() &&
     !search.servico?.trim() &&
     !search.uf?.trim() &&
-    !search.bairro?.trim();
+    !search.bairro?.trim() &&
+    !search.modalidade?.trim();
 }

@@ -11,6 +11,7 @@ import { useActiveServices } from "@/hooks/use-active-services";
 import { BRAZIL_STATES, validMunicipality } from "@/lib/service-taxonomy";
 import { useMunicipalities } from "@/hooks/use-municipalities";
 import { MunicipalityPicker } from "@/components/municipality-picker";
+import { TechnicianServiceModalityEditor } from "@/components/technician-service-modality-editor";
 import { TechnicianCoverageEditor } from "@/components/technician-coverage-editor";
 import { TechnicianOperationsEditor } from "@/components/technician-operations-editor";
 import { TechnicianAvatarEditor } from "@/components/technician-avatar-editor";
@@ -948,9 +949,12 @@ export function TechnicianAreaPage() {
                   <h2 id="area-cobertura-titulo" className="text-2xl font-bold text-foreground">Minha cobertura</h2>
                   <p className="mt-2 text-sm text-muted-foreground">Defina as localidades oficiais onde atua. O raio é declarado e não informa a localização exata da sua residência.</p>
                   {currentStatus === "aprovado" && profileId ? (
+                    <>
                     <TechnicianCoverageEditor userId={user.id} baseMunicipality={baseMunicipality}
                       savedCityIds={savedCoverageIds} savedRadius={savedRadius}
                       onSaved={(cityIds, radius) => { setSavedCoverageIds(cityIds); setSavedRadius(radius); }} />
+                    {!lp2 && <TechnicianServiceModalityEditor key={user.id + ":" + profileId} userId={user.id} technicianId={profileId} />}
+                    </>
                   ) : (
                     <div className="mt-5 rounded-xl border border-border bg-muted/30 p-5">
                       <p className="text-sm text-foreground">Publique primeiro seu perfil profissional com uma cidade-base válida para liberar o editor de regiões.</p>
