@@ -29,6 +29,14 @@ describe("R4 — busca editorial e conteúdo da home", () => {
     expect(home).toContain('saveUiTextDraft("home", { specialty:value, city, uf:locationUf, neighborhood:locationNeighborhood, source:locationSource })');
   });
 
+  it("expõe guias e diretório nacional como caminhos secundários acessíveis", () => {
+    const nav = home.slice(home.indexOf('aria-label="Outros caminhos de descoberta"'), home.indexOf("</nav>", home.indexOf('aria-label="Outros caminhos de descoberta"')));
+    expect(nav).toContain('to="/guias"');
+    expect(nav).toContain('to="/tecnicos"');
+    expect(nav).toContain('prioridade: "nacional"');
+    expect(nav).toContain("min-h-11");
+  });
+
   it("não oculta seções importantes antes de scroll nem anima o hero continuamente", () => {
     expect(home).not.toContain("<Reveal>");
     expect(home).not.toContain("animate-float");
