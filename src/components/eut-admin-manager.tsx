@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { catalogWriteError, validateCatalogDraft, type CatalogDraft } from "@/lib/admin-catalog-validation";
 import { BRAZIL_STATES, serviceSlug, validMunicipality } from "@/lib/service-taxonomy";
-import { TECHNICAL_EXPANSION, EXPANSION_IMPRESSORAS } from "@/lib/technical-expansion";
+import { completeCatalogSnapshot, expansionReadiness } from "@/lib/admin-expansion-readiness";
 
 const db = supabase as unknown as SupabaseClient;
 const SOURCE = "wordpress_20261108";
@@ -53,6 +53,8 @@ export function EutAdminManager() {
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
   const [catalogSearch,setCatalogSearch] = useState("");
+  const [catalogStatus,setCatalogStatus] = useState<"loading"|"ready"|"error">("loading");
+  const catalogReady = catalogStatus === "ready";
 
   useEffect(() => {
     const deepLinkedSearch = new URLSearchParams(window.location.search).get("busca");
@@ -60,14 +62,19 @@ export function EutAdminManager() {
   }, []);
 
   async function loadCatalog() {
-    const [ca,sv] = await Promise.all([
-      db.from("eut_service_categories").select("slug,label,description,active,display_order").order("display_order"),
-      db.from("eut_service_types").select("slug,category_slug,label,description,active,display_order").order("display_order"),
-    ]);
-    if (ca.error || sv.error) setMessage("Não foi possível carregar categorias e serviços.");
-    else {
+    setCatalogStatus("loading");
+    try {
+      const [ca,sv] = await Promise.all([
+        db.from("eut_service_categories").select("slug,label,description,active,display_order",{count:"exact"}).order("display_order"),
+        db.from("eut_service_types").select("slug,category_slug,label,description,active,display_order",{count:"exact"}).order("display_order"),
+      ]);
+      if (!completeCatalogSnapshot(ca) || !completeCatalogSnapshot(sv)) throw new Error("Catálogo incompleto");
       setCategories((ca.data ?? []) as Category[]);
       setServices((sv.data ?? []) as Service[]);
+      setCatalogStatus("ready");
+    } catch {
+      setCategories([]); setServices([]); setCatalogDraft(null);
+      setCatalogStatus("error");
     }
   }
 
@@ -143,11 +150,12 @@ export function EutAdminManager() {
 
   async function newCategory(event:FormEvent) {
     event.preventDefault();
+    if(!catalogReady)return;
     const slug=serviceSlug(catName.trim());
     const validated=validateCatalogDraft({kind:"category",slug,label:catName,description:catDescription,
       displayOrder:catOrder,categorySlug:""},[]);
     if(validated.error||!slug){setMessage(validated.error??"Informe uma categoria válida.");return;}
-    if(categories.some(c=>c.slug===slug)){setMessage("Já existe uma categoria com esse identificador.");return;}
+    if(categories.some(c=>c.slug===slug || serviceSlug(c.label)===slug)){setMessage("Já existe uma categoria com esse nome ou identificador. Revise o registro existente.");return;}
     const ok=await catalogOperation(slug,async()=>db.from("eut_service_categories")
       .insert({slug,...validated.changes,active:true}).select("slug").maybeSingle(),
       "Categoria adicionada.");
@@ -155,17 +163,19 @@ export function EutAdminManager() {
   }
   async function newService(event:FormEvent) {
     event.preventDefault();
+    if(!catalogReady)return;
     const slug=serviceSlug(serviceName.trim());
     const validated=validateCatalogDraft({kind:"service",slug,label:serviceName,description:serviceDescription,
       displayOrder:serviceOrder,categorySlug:parent},categories.filter(c=>c.active).map(c=>c.slug));
     if(validated.error||!slug){setMessage(validated.error??"Informe um serviço válido.");return;}
-    if(services.some(s=>s.slug===slug)){setMessage("Já existe um serviço com esse identificador.");return;}
+    if(services.some(s=>s.slug===slug || serviceSlug(s.label)===slug)){setMessage("Já existe um serviço com esse nome ou identificador. Revise o registro existente.");return;}
     const ok=await catalogOperation(slug,async()=>db.from("eut_service_types")
       .insert({slug,...validated.changes,category_slug:parent,active:true}).select("slug").maybeSingle(),
       "Serviço adicionado.");
     if(ok){setServiceName("");setServiceDescription("");setServiceOrder("0");await loadCatalog();}
   }
   async function toggleCatalog(which:"category"|"service",slug:string,active:boolean) {
+    if(!catalogReady)return;
     const dependent=which==="category"?services.filter(s=>s.category_slug===slug&&s.active).length:0;
     if(active&&dependent){
       setMessage(`Oculte antes os ${dependent} serviço(s) ativos desta categoria para manter a descoberta consistente.`);
@@ -197,7 +207,7 @@ export function EutAdminManager() {
     ? editedService.category_slug : null;
   async function saveCatalogEdit(event:FormEvent) {
     event.preventDefault();
-    if(!catalogDraft)return;
+    if(!catalogReady || !catalogDraft)return;
     const validated=validateCatalogDraft(catalogDraft,categories.filter(c=>c.active).map(c=>c.slug),
       retainedInactiveParent);
     if(!validated.changes){setMessage(validated.error);return;}
@@ -246,7 +256,7 @@ export function EutAdminManager() {
     if(ok)await loadProfiles();
   }
   async function addService() {
-    if(!selected||selected.demo_candidate||!serviceToAdd)return;
+    if(!catalogReady || !selected || selected.demo_candidate || !serviceToAdd || !activeServices.some(s=>s.slug===serviceToAdd))return;
     const ok=await runOperation(async()=>{
       const {data,error}=await db.from("eut_legacy_profile_services").insert({
         source_key:SOURCE,wp_post_id:selected.wp_post_id,service_slug:serviceToAdd,
@@ -290,6 +300,7 @@ export function EutAdminManager() {
     `${label} ${slug}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR")
       .includes(catalogSearch.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR"));
   const selectedService=assignments.map(a=>a.service_slug);
+  const expansion = catalogReady ? expansionReadiness(categories,services) : null;
   return (
     <section className="mt-10 rounded-xl border border-border bg-card p-5" aria-label="Gestão de categorias e regiões">
       <h2 className="text-xl font-semibold text-card-foreground">Categorias, serviços e localidades</h2>
@@ -306,31 +317,37 @@ export function EutAdminManager() {
           maxLength={80} placeholder="Buscar pelo nome ou identificador" />
       </label>
       {message&&<p className="mt-4 rounded-md bg-muted p-3 text-sm text-foreground" role="status">{message}</p>}
+      {catalogStatus !== "ready" && <div role="status" className="mt-4 rounded-md border border-border p-3 text-sm">
+        {catalogStatus === "loading" ? "Conferindo catálogo completo…" : "Não foi possível confirmar o catálogo completo. As alterações estão bloqueadas até uma nova leitura."}
+        {catalogStatus === "error" && <button type="button" className={`${btn} mt-2 block`} disabled={busy} onClick={()=>void loadCatalog()}>Recarregar catálogo</button>}
+      </div>}
       <details className="mt-4 rounded-lg border border-border p-4">
         <summary className="cursor-pointer font-semibold">Expansão do catálogo técnico — propostas para revisão</summary>
-        <p className="mt-2 text-sm text-muted-foreground">Prepare a categoria ou serviço e confirme no formulário abaixo. Nada é criado automaticamente; não vincule profissionais sem declaração ou evidência.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {[...TECHNICAL_EXPANSION, {slug:"impressoras",label:"Impressoras (ampliação)",description:"",displayOrder:0,services:EXPANSION_IMPRESSORAS}].map(family => {
-            const existing = categories.find(item => item.slug === family.slug);
-            return <section key={family.slug} className="rounded-md border border-border p-3">
+        <p className="mt-2 text-sm text-muted-foreground">Prepare a categoria ou serviço e confirme no formulário abaixo. Nada é criado automaticamente. Catálogo ativo não comprova disponibilidade de profissionais; não vincule profissionais sem declaração ou evidência.</p>
+        {!expansion ? <p className="mt-3 text-sm text-muted-foreground">Aguardando a leitura completa do catálogo.</p> : <>
+          <p className="mt-3 text-sm font-medium" role="status">{expansion.activeFamilies} de {expansion.familyTotal} novas famílias ativas · {expansion.activeServices} de {expansion.serviceTotal} serviços ativos na categoria correta · {expansion.conflicts} conflito(s) para revisão</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {expansion.families.map(({proposal:family,category,entries}) => <section key={family.slug} className="min-w-0 rounded-md border border-border p-3">
               <h4 className="font-semibold">{family.label}</h4>
-              {existing ? <p className="text-xs text-muted-foreground">{existing.active?"Categoria ativa":"Categoria oculta — reative apenas quando apropriado"}</p> :
-                family.slug !== "impressoras" && <button type="button" className={btn} disabled={busy || categories.length === 0}
-                  onClick={()=>{setCatName(family.label);setCatDescription(family.description);setCatOrder(String(family.displayOrder));}}>Preparar categoria</button>}
-              <ul className="mt-2 space-y-1">
-                {family.services.map(entry => {
-                  const saved = services.find(item=>item.slug===entry.slug);
-                  return <li key={entry.slug} className="flex flex-wrap items-center justify-between gap-1 text-sm">
-                    <span>{entry.label}</span>
-                    {saved ? <span className="text-xs text-muted-foreground">{saved.active?"Cadastrado":"Oculto"}</span> :
-                      <button type="button" className={btn} disabled={busy || !existing?.active}
-                        onClick={()=>{setParent(entry.categorySlug);setServiceName(entry.label);setServiceDescription(entry.description);setServiceOrder(String(entry.displayOrder));}}>Preparar serviço</button>}
-                  </li>;
-                })}
+              <p className="text-xs text-muted-foreground">{category.state === "active" ? "Categoria ativa" : category.state === "inactive" ? "Categoria oculta" : category.state === "conflict" ? "Conflito de nome ou identificador — revisar" : "Categoria ainda não cadastrada"}</p>
+              {category.state === "missing" && family.slug !== "impressoras" && <button type="button" className={`${btn} mt-1`} disabled={busy}
+                onClick={()=>{setCatName(family.label);setCatDescription(family.description);setCatOrder(String(family.displayOrder));}}>Preparar categoria</button>}
+              {(category.state === "inactive" || category.state === "conflict") && category.row && <button type="button" className={`${btn} mt-1`} disabled={busy}
+                onClick={()=>setCatalogSearch(category.row!.slug)}>Localizar categoria existente</button>}
+              <ul className="mt-2 space-y-2">
+                {entries.map(({entry,state,row,wrongParent}) => <li key={entry.slug} className="flex flex-wrap items-center justify-between gap-1 text-sm">
+                  <span className="min-w-0">{entry.label}</span>
+                  {state === "active" ? <span className="text-xs text-muted-foreground">Ativo · categoria correta</span> : state === "missing" ?
+                    <button type="button" className={btn} disabled={busy || category.state !== "active"}
+                      onClick={()=>{setParent(entry.categorySlug);setServiceName(entry.label);setServiceDescription(entry.description);setServiceOrder(String(entry.displayOrder));}}>Preparar serviço</button> : <>
+                    <span className="text-xs text-muted-foreground">{wrongParent ? `Conflito: vinculado a ${row?.category_slug}` : state === "conflict" ? "Conflito de nome ou identificador" : state === "blocked" ? "Categoria indisponível" : "Serviço oculto"}</span>
+                    {row && <button type="button" className={btn} disabled={busy} onClick={()=>setCatalogSearch(row.slug)}>Localizar serviço existente</button>}
+                  </>}
+                </li>)}
               </ul>
-            </section>;
-          })}
-        </div>
+            </section>)}
+          </div>
+        </>}
       </details>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-lg border border-border p-4" aria-label="Categorias administráveis">
@@ -344,14 +361,14 @@ export function EutAdminManager() {
               <input className={common} type="number" min={0} max={9999} step={1} value={catOrder}
                 onChange={e=>setCatOrder(e.target.value)} required/>
             </label>
-            <button disabled={busy} className={btn} type="submit">Criar categoria</button>
+            <button disabled={busy || !catalogReady} className={btn} type="submit">Criar categoria</button>
           </form>
           <ul className="mt-4 max-h-72 space-y-2 overflow-auto">
             {categories.filter(c=>matchesCatalog(c.label,c.slug)).map(c=><li key={c.slug} className="flex items-center justify-between gap-2 border-b border-border py-2">
               <span className="min-w-0 text-sm">{c.label} <span className="text-xs text-muted-foreground">({c.slug} · ordem {c.display_order} · {c.active?"ativa":"oculta"})</span></span>
               <span className="flex shrink-0 gap-1">
-                <button className={btn} disabled={busy} type="button" onClick={()=>editCatalog("category",c)}>Editar</button>
-                <button className={btn} disabled={busy} type="button" onClick={()=>void toggleCatalog("category",c.slug,c.active)}>{c.active?"Excluir da busca":"Reativar"}</button>
+                <button className={btn} disabled={busy || !catalogReady} type="button" onClick={()=>editCatalog("category",c)}>Editar</button>
+                <button className={btn} disabled={busy || !catalogReady} type="button" onClick={()=>void toggleCatalog("category",c.slug,c.active)}>{c.active?"Excluir da busca":"Reativar"}</button>
               </span>
             </li>)}
           </ul>
@@ -373,14 +390,14 @@ export function EutAdminManager() {
               <input className={common} type="number" min={0} max={9999} step={1} value={serviceOrder}
                 onChange={e=>setServiceOrder(e.target.value)} required/>
             </label>
-            <button disabled={busy} className={btn} type="submit">Criar serviço</button>
+            <button disabled={busy || !catalogReady} className={btn} type="submit">Criar serviço</button>
           </form>
           <ul className="mt-4 max-h-72 space-y-2 overflow-auto">
             {services.filter(s=>matchesCatalog(s.label,s.slug)).map(s=><li key={s.slug} className="flex items-center justify-between gap-2 border-b border-border py-2">
               <span className="min-w-0 text-sm">{s.label}<span className="block text-xs text-muted-foreground">{categories.find(c=>c.slug===s.category_slug)?.label??s.category_slug} · ordem {s.display_order} · {s.active?"ativo":"oculto"}</span></span>
               <span className="flex shrink-0 gap-1">
-                <button type="button" disabled={busy} className={btn} onClick={()=>editCatalog("service",s)}>Editar</button>
-                <button type="button" disabled={busy} className={btn} onClick={()=>void toggleCatalog("service",s.slug,s.active)}>{s.active?"Excluir da busca":"Reativar"}</button>
+                <button type="button" disabled={busy || !catalogReady} className={btn} onClick={()=>editCatalog("service",s)}>Editar</button>
+                <button type="button" disabled={busy || !catalogReady} className={btn} onClick={()=>void toggleCatalog("service",s.slug,s.active)}>{s.active?"Excluir da busca":"Reativar"}</button>
               </span>
             </li>)}
           </ul>
@@ -415,7 +432,7 @@ export function EutAdminManager() {
                 onChange={e=>setCatalogDraft(v=>v?{...v,description:e.target.value}:v)}/>
             </label>
             <div className="flex flex-wrap gap-2 md:col-span-2">
-              <button type="submit" disabled={busy} className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">Salvar alterações</button>
+              <button type="submit" disabled={busy || !catalogReady} className="min-h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">Salvar alterações</button>
               <button type="button" disabled={busy} className={btn} onClick={()=>setCatalogDraft(null)}>Cancelar edição</button>
             </div>
           </form>
@@ -537,7 +554,7 @@ export function EutAdminManager() {
                 {activeServices.filter(s=>!selectedService.includes(s.slug)).map(s=>
                   <option key={s.slug} value={s.slug}>{categories.find(c=>c.slug===s.category_slug)?.label}: {s.label}</option>)}
               </select>
-              <button type="button" className={btn} disabled={busy||!serviceToAdd} onClick={()=>void addService()}>Adicionar</button>
+              <button type="button" className={btn} disabled={busy || !catalogReady || !activeServices.some(s=>s.slug===serviceToAdd)} onClick={()=>void addService()}>Adicionar</button>
             </div>
             <label className="mt-3 grid gap-1 text-sm">Comprovação para confirmar serviço
               <input className={common} value={serviceEvidence} maxLength={500}
