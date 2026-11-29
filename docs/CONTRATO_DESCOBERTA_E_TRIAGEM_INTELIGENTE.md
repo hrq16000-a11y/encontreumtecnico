@@ -1030,3 +1030,8 @@ fatal: could not fetch e21aaa872a111079fd4bf0bc21c5823b13556fee from promisor re
 | Acessibilidade e reduced-motion | Aprovado tecnicamente — H5G, foco, inert, teclado, live region e CSS; sem certificação WCAG ou teste manual de leitor de tela físico. |
 
 **Pilar 1: encerradas as micro-rodadas planejadas de implementação e homologação técnica.** Evidência limita-se a escopos executados; não significa validação exaustiva de todas as páginas, certificação WCAG, testes manuais NVDA/VoiceOver/TalkBack ou teclado nativo em aparelho físico. Estes são QA complementar recomendada antes de alegações de acessibilidade integral. A reconciliação do código release com main permanece separada e condicionada à frente administrativa; esta documentação registra o estado produtivo sem promover main divergente. Integrações externas não habilitadas (ex.: Google Sheets) continuam seu backlog autorizado separado; nenhum novo envio ou gravação produtiva.
+
+
+### Adendo permanente — identidade, equidade e indicação (29/11/2026)
+
+Aplicar o [CONTRATO_POSICIONAMENTO_EQUIDADE_E_INDICACOES.md](CONTRATO_POSICIONAMENTO_EQUIDADE_E_INDICACOES.md): assistência técnica multissetorial, busca por necessidade sem jargão, nenhuma diferenciação por origem, completude real como critério entre compatíveis, contato direto, cobrança somente do cliente conforme regras vigentes e incentivo voluntário de indicação com 3 cadastros confirmados = 7 dias de destaque regional, indicado = 24 horas. O contrato identifica a regra anterior (2 indicações sem janela), o desempate de pioneiro e lacunas reais; não declara nova recompensa, ranking ou avaliação implementados. Variantes públicas de indicação não podem afetar canonical/SEO e dados privados. A LP3 permanece congelada.
