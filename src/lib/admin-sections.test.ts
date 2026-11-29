@@ -46,6 +46,15 @@ describe("Central administrativa: URLs próprias e RLS intacta", () => {
     expect(nav).toContain('to="/admin/$secao"');
     expect(nav).toContain('aria-current={chosen ? "page" : undefined}');
   });
+  it("preserva o painel incorporado da LP2, a identidade e o destino de login", () => {
+    const page = read("src/routes/admin.tsx");
+    expect(page).toContain("useContext(LP2EmbeddedContext)");
+    expect(page).toContain('to={lp2 ? "/lp2/entrar" : "/entrar"}');
+    expect(page).toContain("{lp2 && <ConnectedGoogleIdentity user={user} />}");
+    expect(page).toContain("<PageShell>{workspaceContent}</PageShell>");
+    expect(page).toContain("<AdminShell section={section} user={user}>{workspaceContent}</AdminShell>");
+  });
+
   it("preserva fluxos privados reais e não inventa remoção/banimento de contas", () => {
     const page = read("src/routes/admin.tsx");
     for (const source of [
