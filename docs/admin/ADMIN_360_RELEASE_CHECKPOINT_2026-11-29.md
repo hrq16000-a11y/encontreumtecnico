@@ -164,3 +164,28 @@ A contagem de migrations permanece: 86/86 versões registradas têm arquivo SQL 
 - #595 continua Draft/NO-GO por backup restaurável e paridade integral; a reconciliação Git não libera migração produtiva.
 - #555 continua Draft/desativada; OAuth/escopos Google, retenção/corte temporal, configuração server-only e piloto sintético idempotente permanecem gates. Nenhum contato real foi transferido.
 - #616 continua em release isolada sobre Production READY #477. 19/19 workflows e revisão Codex passaram; preview cancelado pelo `Ignored Build Step`; homologação autenticada/visual permanece pendente. Não promover a main inteira nem publicar a candidata sem esse gate.
+
+
+## Atualização A1.9 — preflight metadata-only e sincronização das candidatas (29/11/2026)
+
+### Preflight A1.9
+
+- A consulta somente leitura mais recente registrou **209/209 METADATA_PASS_ONLY**, sem falhas. Ela verifica catálogo de metadados, existência/RLS, colunas e tipos, índices, ACLs, funções, triggers, policies, defaults, assinaturas, constraints, papéis e funções-base de Auth/crypto; não consulta linhas de negócio nem dados pessoais.
+- O inventário confirmou ausência das tabelas A1 previstas (`admin_client_records`, `admin_client_record_commands`, `admin_client_link_proofs`, `admin_client_record_links`) e das RPCs auxiliares correspondentes.
+- A função `eut_admin_users_unified_360` segue idêntica ao baseline v1.2, MD5 `dcc84f415eb99c8778a696626790fef4`. O hash pós-A1.3 `26a2cfed75029965b10761ff8a29f8a2` é uma pós-condição futura, não um baseline a ser aplicado agora.
+- O preflight metadata-only não comprova backup restaurável, staging integral, política RLS completa nem prova de restauração. O gate produtivo continua **NO-GO**: obter backup externo abrangente e provar restore; comparar os cinco baselines e objetos dependentes; revalidar replay/rollback; só então obter autorização específica para A1.2 → A1.3 → A1.5 → A1.6. Nenhuma migration, repair, DDL ou escrita foi executada.
+
+### Sincronização Git das candidatas
+
+A main no início desta conciliação era `8da70b12e1f320080b36f026814bd87385bef6ef`. As duas branches foram atualizadas por commits de merge com dois pais, sem rebase/force-push e sem alteração de SQL/funcionalidade:
+
+- **#595:** novo HEAD `c143eed25b00d1a3847bc9552f3b5f873fa47f94`; 19 commits à frente / 0 atrás da main. Guardian SUCCESS; CI, P0 e OTP local iniciados novamente e ainda em execução no primeiro check.
+- **#555:** novo HEAD `e44b076d142c9a618cf5bf510b2f09292338496e`; 9 commits à frente / 0 atrás da main. Guardian e friendly error pages SUCCESS; CI em execução no primeiro check.
+- Ambas permanecem Draft. A atualização documental não remove os gates: #595 aguarda backup/restore e paridade integral; #555 aguarda OAuth/escopos, retenção/corte temporal e piloto sintético idempotente. Nenhum token foi criado e nenhum contato real foi transferido.
+- A PR #616 permanece isolada sobre o Production READY #477, sem merge/publicação; 19/19 workflows e Codex review passaram, mas o preview foi cancelado por `Ignored Build Step` e a homologação autenticada/visual ainda falta.
+
+### Contagem de trabalho — não misturar níveis de planejamento
+
+Para o ciclo específico A1.8/triagem/Admin 360°, quatro frentes imediatas permanecem: (1) ativação segura A1.9; (2) H4C/Sheets; (3) homologação visual autenticada e ajustes residuais do shell já publicado; (4) consolidação funcional Admin 360° e QA/publicação seletiva. A1.8 e triagem H4B não devem ser reimplementadas.
+
+A contagem de sete rodadas principais do checkpoint de crescimento (P2, P3, E2, E3, E4, P4 e continuidade R1) pertence ao roadmap maior e não deve ser somada às quatro frentes imediatas nem tratada como duplicação desta ordem.
