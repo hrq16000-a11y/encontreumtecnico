@@ -197,3 +197,10 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - A PR #595 adiciona o quarto baseline histórico, anterior a `20261129050039`. O replay local passa a conter **90 arquivos**: 86 migrations remotas e quatro etapas SQL manuais recuperadas. O workflow verifica a projeção H2B1 final.
 - Atualização paralela: a main avançou para `8807c573bfa959f2fbfeed886fc393f4ffea901c` após PR #597; a ficha pública e seu teste foram atualizados e o último READY documentado é `56848e3632` / `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. Esta branch incorpora integralmente essa evolução sem sobrescrever os arquivos de perfil público.
 - Nenhum dado, DDL, migration ou repair foi executado em produção. Os quatro baselines continuam sem registro no histórico remoto e exigem backup restaurável e comparação integral antes da reconciliação.
+
+
+### Ajuste do gate local OTP — 29/11/2026
+
+- O `supabase start` concluiu o replay das **90 migrations locais** sem erro, incluindo os quatro baselines recuperados.
+- A execução parou somente na asserção SQL adicionada ao workflow: a delimitação dollar-quoted foi gravada como `DO $`/`END $` e gerou erro de sintaxe antes do bootstrap OTP.
+- Corrigido o delimitador para `$eut_check$`. Nenhuma migration ou SQL produtivo foi alterado; o teste OTP ainda precisa ser executado após esta correção.

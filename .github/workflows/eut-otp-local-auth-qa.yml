@@ -64,7 +64,7 @@ jobs:
           '
           command -v psql >/dev/null
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
-          DO $
+          DO $eut_check$
           BEGIN
             IF (SELECT count(*) FROM public.eut_ibge_municipalities) <> 5571
                OR to_regclass('public.eut_admin_management_log') IS NULL
@@ -78,7 +78,7 @@ jobs:
                OR position('service_modalities' in pg_get_functiondef('public.eut_admin_technician_change(uuid,timestamptz,jsonb,text)'::regprocedure))=0 THEN
               RAISE EXCEPTION 'Local IBGE, admin-audit, moderation or H2B1 baseline missing/incomplete';
             END IF;
-          END $;
+          END $eut_check$;
           SQL
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/otp-local/bootstrap.sql
 
