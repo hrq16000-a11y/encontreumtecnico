@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({
   candidates: [] as Array<Record<string, unknown>>,
   blockedIds: new Set<string>(),
   adminProfiles: [] as Array<Record<string, unknown>>,
-  municipalities: [{ id: 4106902, name: "Curitiba", uf: "PR" }],
+  municipalities: [{ id: 4106902, name: "Curitiba", uf: "PR" }] as Array<{id: number; name: string; uf: string; latitude?: number; longitude?: number}>,
   baseReads: 0,
   coverageReads: 0,
   municipalityReads: 0,
@@ -45,8 +45,8 @@ vi.mock("@supabase/supabase-js", () => ({
             ? state.municipalities.filter(m => (!requestedUf || m.uf === requestedUf) &&
               (!requestedCity || m.name.toLowerCase().includes(requestedCity))) : [], error: null };
         },
-        in: async (_field: string, ids: number[]) => ({
-          data: table === "eut_ibge_municipalities" ? state.municipalities.filter(m => ids.includes(m.id)) : [],
+        in: async (field: string, ids: Array<number|string>) => ({
+          data: table === "eut_ibge_municipalities" ? state.municipalities.filter(m => ids.includes(field === "name" ? m.name : m.id)) : [],
           error: null,
         }),
         range: async (from: number, to: number) => {
@@ -158,5 +158,34 @@ describe("busca municipal por cidade-base e cobertura declarada", () => {
     expect([...first, ...second].some(row => row.id === make(999, "", "").id)).toBe(true);
     expect([...first, ...second].some(row => row.id === make(10, "", "").id)).toBe(false);
     expect(new Set([...first, ...second].map(row => row.id)).size).toBe(105);
+  });
+});
+
+describe("alternativas geográficas verificáveis", () => {
+  it("distingue cobertura declarada, raio aproximado, município próximo e outras localidades", async () => {
+    state.municipalities = [
+      { id: 4106902, name: "Curitiba", uf: "PR", latitude: -25.4284, longitude: -49.2733 },
+      { id: 4125506, name: "São José dos Pinhais", uf: "PR", latitude: -25.5347, longitude: -49.2031 },
+      { id: 4104204, name: "Campo Largo", uf: "PR", latitude: -25.4594, longitude: -49.5308 },
+    ];
+    state.candidates = [
+      make(3, "Florianópolis", "SC"), make(5, "Campo Largo", "PR"),
+      { ...make(4, "São José dos Pinhais", "PR"), service_radius_km: 30 },
+      make(2, "Campinas", "SP", [4106902]), make(1, "Curitiba", "PR"),
+    ];
+    const result = await listApprovedTechnicians({ data: { ...search().data, prioridade: "regiao" } });
+    expect(result.map(row => row.search_coverage?.kind)).toEqual([
+      "declared-city", "base-city", "radius-reference", "nearby-reference", "other",
+    ]);
+    expect(result[2]?.search_coverage?.referenceKm).toBeLessThan(30);
+    expect(result.every(row => !("phone" in row) && !("email" in row))).toBe(true);
+  });
+  it("não rotula município inexistente como atendido na busca regional", async () => {
+    state.municipalities = [];
+    state.candidates = [];
+    state.adminProfiles = [admin(11, "Londrina", "PR", [], true)];
+    const result = await listApprovedTechnicians({ data: { ...search().data, cidade: "Cidade inexistente", prioridade: "regiao" } });
+    expect(result[0]?.search_coverage?.kind).toBe("same-state");
+    expect(result[0]?.search_coverage?.municipalityId).toBeUndefined();
   });
 });

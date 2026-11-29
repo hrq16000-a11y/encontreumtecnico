@@ -4,7 +4,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { declaredServiceModalities, filterDeclaredServiceModalities, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
 import type { Database } from "@/integrations/supabase/types";
-import { rankTechniciansByDeclaredArea } from "@/lib/technician-local-ranking";
+import { rankTechniciansByDeclaredArea, type DeclaredArea } from "@/lib/technician-local-ranking";
+import { exactMunicipality, hasReferenceCoordinates, operationalCoverage, type MunicipalityReference, type OperationalCoverage } from "@/lib/operational-coverage";
 import { collectPublicDirectoryPages, publicDirectoryPage } from "@/lib/public-directory-pagination";
 import { automaticRegionalRankingArea, parseVercelRegion } from "@/lib/regional-suggestion";
 import { isValidTechnicianId, isValidTechnicianSlug } from "@/lib/technician-id";
@@ -28,6 +29,8 @@ export type PublicTechnician = {
   coverage_city_ids: number[];
   coverage_cities?: Array<{ id: number; name: string; uf: string }>;
   operations?: TechnicianOperations | null;
+  /** Per-search, public municipal reference evidence; never the customer location or GPS. */
+  search_coverage?: OperationalCoverage;
   /** Optional explicit public declarations; absent means unknown, never inferred. */
   service_modalities?: ServiceModality[];
   covers_entire_state?: boolean;
@@ -48,8 +51,8 @@ function batches<T>(items: readonly T[], size = ENRICHMENT_BATCH): T[][] {
   return output;
 }
 
-async function mapBatches<T, U>(items: readonly T[], read: (part: T[]) => Promise<U>): Promise<U[]> {
-  const groups = batches(items);
+async function mapBatches<T, U>(items: readonly T[], read: (part: T[]) => Promise<U>, size = ENRICHMENT_BATCH): Promise<U[]> {
+  const groups = batches(items, size);
   const results: U[] = [];
   // Modest concurrency keeps nationwide directories from making thousands of
   // sequential calls, without flooding the shared public Supabase project.
@@ -221,6 +224,29 @@ async function withCoverageCities(rows: PublicTechnician[]): Promise<PublicTechn
   }
 }
 
+/** Batch official base-city references, not technicians' GPS or addresses.
+ * A catalog failure removes only proximity/radius alternatives. Explicit ID
+ * coverage and verified city-base matching remain intact. */
+async function withOperationalCoverage(rows: PublicTechnician[], area: DeclaredArea, target: MunicipalityReference | null): Promise<PublicTechnician[]> {
+  let references: MunicipalityReference[] = [];
+  if (hasReferenceCoordinates(target) && rows.length && area.modalidade !== "remote") {
+    const names = [...new Set(rows.filter(row => ["same-state", "other"].includes(operationalCoverage(row, area, target, null).kind)).map(row => row.city?.trim()).filter(name => name && name.length <= 100))];
+    try {
+      const batches = await mapBatches(names, async names => {
+        const { data, error } = await publicClient().from("eut_ibge_municipalities")
+          .select("id,name,uf,latitude,longitude").in("name", names);
+        if (error) throw error;
+        return data ?? [];
+      }, 50);
+      references = batches.flat();
+    } catch { /* Don't guess geographic distance during a catalog outage. */ }
+  }
+  return rows.map(row => {
+    const base = row.state_uf ? exactMunicipality(references, { uf: row.state_uf, cidade: row.city }) : null;
+    return { ...row, search_coverage: operationalCoverage(row, area, target, base) };
+  });
+}
+
 // Strip characters that would break PostgREST ilike filters.
 const clean = (s: string) => s.replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
 
@@ -256,8 +282,18 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     const bairro = clean(data.bairro);
     const city = clean(data.cidade);
     const region = clean(data.regiao);
-    let rankingArea: { uf: string; cidade: string; bairro: string } | null = regionalPriority
+    let rankingArea: DeclaredArea | null = regionalPriority
       ? { uf, cidade: data.cidade, bairro: data.bairro } : null;
+    let targetMunicipality: MunicipalityReference | null = null;
+    if (regionalPriority && city) {
+      try {
+        let query = publicClient().from("eut_ibge_municipalities")
+          .select("id,name,uf,latitude,longitude").ilike("name", city);
+        if (uf) query = query.eq("uf", uf);
+        const { data: locations, error } = await query.limit(100);
+        if (!error) targetMunicipality = exactMunicipality(locations ?? [], { uf, cidade: city });
+      } catch { /* Unverified municipality is never labeled covered. */ }
+    }
     if (!regionalPriority && data.prioridade !== "nacional") {
       const approximateArea = automaticRegionalRankingArea(data, parseVercelRegion({
         country: getRequestHeader("x-vercel-ip-country") ?? null,
@@ -268,9 +304,12 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
         try {
           // Trust the coarse IP city only when it exists in the IBGE catalog.
           const { data: municipality, error: catalogError } = await (publicClient() as unknown as SupabaseClient)
-            .from("eut_ibge_municipalities").select("id")
-            .eq("uf", approximateArea.uf).ilike("name", approximateArea.cidade).limit(1);
-          if (!catalogError && municipality?.length) rankingArea = approximateArea;
+            .from("eut_ibge_municipalities").select("id,name,uf,latitude,longitude")
+            .eq("uf", approximateArea.uf).ilike("name", approximateArea.cidade).limit(100);
+          if (!catalogError) {
+            targetMunicipality = exactMunicipality(municipality ?? [], approximateArea);
+            if (targetMunicipality) rankingArea = approximateArea;
+          }
         } catch { /* The absence of an official match must not create a location. */ }
       }
     }
@@ -284,11 +323,12 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     const normalizedCity = normalizeCity(city);
     if (cityCoverageSearch) {
       let municipalities = publicClient().from("eut_ibge_municipalities")
-        .select("id,name,uf").ilike("name", `%${city}%`);
+        .select("id,name,uf,latitude,longitude").ilike("name", `%${city}%`);
       if (uf) municipalities = municipalities.eq("uf", uf);
       const { data: locations, error: municipalityError } = await municipalities.limit(100);
       if (municipalityError) throw new Error("Não foi possível consultar os municípios atendidos.");
       const exact = (locations ?? []).filter(location => normalizeCity(location.name) === normalizedCity);
+      targetMunicipality = exactMunicipality(exact, { uf, cidade: city });
       for (const location of exact) verifiedCityStates.add(location.uf);
       // An exact catalogue selection must not also match similarly named cities.
       // Keep partial-text discovery only when no exact IBGE match exists.
@@ -369,15 +409,19 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // actual IBGE pair and declared coverage to exclude cross-state homonyms.
     const administrative = filterDeclaredServiceModalities(cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished, data.modalidade);
     const seen = new Set<string>();
-    const unified = await withCoverageCities(filterDeclaredServiceModalities([...published, ...administrative], data.modalidade).filter(row => {
+    let unified = await withCoverageCities(filterDeclaredServiceModalities([...published, ...administrative], data.modalidade).filter(row => {
       if (seen.has(row.id)) return false;
       seen.add(row.id);
       return true;
     }));
-    if (cityCoverageSearch) rankingArea = { uf, cidade: city, bairro: "" };
+    if (cityCoverageSearch) rankingArea = { uf, cidade: data.cidade, bairro: data.bairro };
     // Empty area keeps the existing national presence/referral/pioneer priorities
     // without inventing geographic relevance. Every mode now uses one page size.
     rankingArea ??= { uf: "", cidade: "", bairro: "" };
+    if (rankingArea.uf || rankingArea.cidade) {
+      rankingArea = { ...rankingArea, operational: true, modalidade: data.modalidade };
+      unified = await withOperationalCoverage(unified, rankingArea, targetMunicipality);
+    }
     return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
   });
 

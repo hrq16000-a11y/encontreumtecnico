@@ -143,11 +143,12 @@ function TechniciansPage() {
   }, []);
   const prioritizeRegion = search.prioridade === "regiao" && Boolean(search.uf || search.cidade.trim());
   const hasDeclaredLocation = Boolean(search.uf || search.cidade.trim());
+  const operationalArea = { uf: search.uf, cidade: search.cidade, bairro: search.bairro, operational: prioritizeRegion || Boolean(search.cidade.trim() && !search.bairro.trim() && !search.regiao.trim()), modalidade: search.modalidade };
   const regionalGroups = prioritizeRegion
-    ? groupTechniciansByDeclaredArea(technicians, { uf: search.uf, cidade: search.cidade, bairro: search.bairro })
+    ? groupTechniciansByDeclaredArea(technicians, operationalArea)
     : null;
   const localCount = regionalGroups?.local.length ?? technicians.length;
-  const alternativesCount = regionalGroups ? regionalGroups.sameState.length + regionalGroups.otherStates.length : 0;
+  const alternativesCount = regionalGroups ? regionalGroups.radius.length + regionalGroups.nearby.length + regionalGroups.remote.length + regionalGroups.sameState.length + regionalGroups.otherStates.length : 0;
   useEffect(() => {
     if (search.pagina !== 1 || catalogLoading) return;
     // Wait for the official municipality list before recording a known UF.
@@ -211,6 +212,13 @@ function TechniciansPage() {
     clearDirectoryPendingFilters();
     setFilterResetRevision(value => value + 1);
     void update({ cidade: "", bairro: "", regiao: "", prioridade: "" });
+  };
+
+  const considerRemote = () => {
+    // Explicit visitor opt-in. Preserve problem/category and requested area,
+    // but broaden the pool to professionals who actually declare remote support.
+    if (search.modalidade !== "remote") trackDiscoveryEvent("service_modality_selected", { modality: "remote" });
+    void update({ modalidade: "remote", prioridade: hasDeclaredLocation ? "regiao" : "nacional" });
   };
 
   const clearAllFilters = () => {
@@ -386,7 +394,7 @@ function TechniciansPage() {
                       categories={categories}
                       services={services}
                       localMatch={hasDeclaredLocation ? localMatchLabel(t, {
-                        uf: search.uf, cidade: search.cidade, bairro: search.bairro,
+                        ...operationalArea,
                       }) : null}
                     />
                   </li>
@@ -411,6 +419,10 @@ function TechniciansPage() {
                 title="Nenhum técnico encontrado com estes filtros"
                 description={search.modalidade ? "Nenhum perfil elegível declarou esta modalidade para os filtros escolhidos. Outros profissionais podem não ter informado a modalidade; isso não confirma cobertura ou disponibilidade." : "Ainda não encontramos um profissional com perfil ativo para esta pesquisa. Você pode registrar sua necessidade ou, se é profissional, criar seu perfil no portal novo. Cadastros antigos em conferência não são apresentados como técnicos disponíveis."}
               />
+              {search.modalidade !== "remote" && <button type="button" onClick={considerRemote}
+                className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Consultar suporte remoto declarado
+              </button>}
               {search.modalidade && <button type="button" onClick={() => void update({ modalidade: "" })}
                 className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 Ver todas as modalidades
@@ -478,13 +490,17 @@ function TechniciansPage() {
               <section aria-label="Atendimento declarado na localidade pesquisada" className="space-y-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-foreground">Atendimento declarado {search.cidade.trim() ? `em ${search.cidade}${search.uf ? `/${search.uf}` : ""}` : `no estado ${search.uf}`}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil associado" : "perfis associados"} por cidade-base ou cobertura informada; isso não garante disponibilidade.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil associado" : "perfis associados"} por cidade-base ou cobertura municipal/estadual declarada; isso não garante disponibilidade.</p>
                 </div>
                 {regionalGroups.local.length > 0 ? renderCards(regionalGroups.local) : (
                   <div role="status" className="rounded-2xl border border-primary/25 bg-accent/50 p-5 sm:p-6">
-                    <h3 className="text-base font-bold text-foreground">Ainda não há técnico com atendimento declarado {search.cidade.trim() ? "nesta cidade" : "neste estado"}</h3>
+                    <h3 className="text-base font-bold text-foreground">{search.cidade.trim() && technicians.every(t => t.search_coverage?.municipalityId === undefined) ? "Município não confirmado no catálogo IBGE" : `Ainda não há técnico com atendimento declarado ${search.cidade.trim() ? "nesta cidade" : "neste estado"}`}</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">Você pode alterar a cidade ou pedir ajuda. Opções de outras localidades ficam separadas e só aparecem ao abrir as alternativas.</p>
                     <div className="mt-4 flex flex-wrap gap-2">
+              {search.modalidade !== "remote" && <button type="button" onClick={considerRemote}
+                className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Consultar suporte remoto declarado
+              </button>}
               {search.uf && search.cidade.trim() && (
                 <button type="button" onClick={broadenToState}
                   className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -499,6 +515,27 @@ function TechniciansPage() {
                   </div>
                 )}
               </section>
+              {regionalGroups.radius.length > 0 && (
+                <details aria-label="Alternativas por raio declarado" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver opções pelo raio de deslocamento declarado</summary>
+                  <p className="text-sm text-muted-foreground">A distância em linha reta entre os centros municipais de referência do IBGE cabe no raio informado. Não é distância até você, trajeto rodoviário ou confirmação de atendimento nesta cidade.</p>
+                  {renderCards(regionalGroups.radius)}
+                </details>
+              )}
+              {regionalGroups.nearby.length > 0 && (
+                <details aria-label="Alternativas de municípios próximos" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver profissionais com cidade-base próxima</summary>
+                  <p className="text-sm text-muted-foreground">Municípios até 50 km entre centros de referência do IBGE. A proximidade não confirma cobertura, deslocamento, preço ou disponibilidade.</p>
+                  {renderCards(regionalGroups.nearby)}
+                </details>
+              )}
+              {regionalGroups.remote.length > 0 && (
+                <details aria-label="Alternativas de suporte remoto declarado" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver opções de suporte remoto de outras localidades</summary>
+                  <p className="text-sm text-muted-foreground">Estes profissionais declaram suporte remoto. Confirme se o problema permite essa modalidade e se o profissional pode atender; não é cobertura presencial.</p>
+                  {renderCards(regionalGroups.remote)}
+                </details>
+              )}
               {regionalGroups.sameState.length > 0 && (
                 <details aria-label="Alternativas de outros municípios do estado" className="space-y-3 border-t border-border pt-6">
                   <summary className="cursor-pointer font-bold text-primary">Ver opções de outras cidades de {search.uf}</summary>
