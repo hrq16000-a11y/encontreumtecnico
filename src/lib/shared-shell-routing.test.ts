@@ -7,7 +7,7 @@ describe("navigation shell route isolation", () => {
       expect(isStandaloneVisualRoute(route)).toBe(false);
   });
   it("does not wrap LP2 and Home2 with the original visual shell", () => {
-    for (const route of ["/home2", "/lp2", "/lp2/", "/lp2/galeria", "/lp2/entrar"])
+    for (const route of ["/lp3", "/lp3/", "/home2", "/lp2", "/lp2/", "/lp2/galeria", "/lp2/entrar"])
       expect(isStandaloneVisualRoute(route)).toBe(true);
     expect(isStandaloneVisualRoute("/lp20")).toBe(false);
   });
