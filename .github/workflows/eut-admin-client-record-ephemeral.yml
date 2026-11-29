@@ -5,6 +5,7 @@ on:
     paths:
       - 'docs/sql/eut-admin-client-records-proposal-20261129.sql'
       - 'docs/sql/eut-admin-client-unified-proposal-20261129.sql'
+      - 'docs/sql/eut-admin-client-link-proof-proposal-20261129.sql'
       - 'docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql'
       - 'docs/sql/tests/eut-admin-client-record-ephemeral-*.sql'
       - 'docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql'
@@ -108,3 +109,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql
       - name: Verify unified client list before and after A1.3 (disposable localhost only)
         run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-unified-assertions-20261129.sql
+      - name: Create synthetic Auth session fixture (no hosted credentials or token signing)
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-link-proof-schema-20261129.sql
+      - name: Install A1.5 proof proposal ONLY in disposable localhost PostgreSQL
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-link-proof-proposal-20261129.sql
+      - name: Verify exact proof, live session, ACL, expiry, restrictions and unchanged identities
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-link-proof-assertions-20261129.sql
