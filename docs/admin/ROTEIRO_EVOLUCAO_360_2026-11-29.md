@@ -162,3 +162,24 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - **NO-GO de ativação:** confirmar backup recuperável e janela/rollback (sem excluir fichas, ledger, provas/vínculos ou auditoria), staging integral ou prova equivalente de esquema, autorização específica do pacote A1.2→A1.3→A1.5→A1.6 exato de #585 e configuração server/client autorizada. Executar cada passo com preflight/pós-condição e parar em conflito. Manter flags desligadas até todos os gates; revalidar alias/rollback e publicar release isolada apenas após autorização e validação. Não executar SQL hospedado automaticamente, nem gerar registros de QA produtivos.
 - Vercel reconsultado pelo hostname: READY `ce86cf462ee5a3bff69336c58235069d5cd91179` / `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`, alias oficial, aliasError nulo. Frente H5G de acessibilidade/CEP/bairro mais recente que o READY citado na #585; não regredir a release. O registro H4C da planilha existente privada foi reconfirmado por metadados Drive (shared=false); integração segue pendente, sem ler/escrever células, sem novo documento ou transferência de PII.
 - Contagem executiva do roteiro: **A1 permanece aberta; A2–A12, B1–B2 ainda aguardam aceite integral (14 frentes contando A1, sem confundir micro-rodadas com fases)**. A1.8 já encerrada, A1.9 avançou na inspeção. O próximo recorte técnico é backup/paridade/ativação autorizada; partes independentes podem ser preparadas sem ultrapassar os gates e sem abandonar H4C. Nenhum deploy necessário para esta entrega documental e consulta read-only.
+
+
+## Reconciliação do histórico remoto de migrations — 29/11/2026
+
+- Projeto Supabase dedicado: `pqtzhctvjbfcunmrvxne` (PostgreSQL 17.11, ACTIVE_HEALTHY).
+- O histórico remoto contém **86 versões aplicadas**; `supabase/migrations` continha somente **6 arquivos**. Os seis arquivos existentes foram comparados com `supabase_migrations.schema_migrations.statements` e são idênticos.
+- O log do branch padrão `main` registrou `Remote migration versions not found in local migrations directory`. A divergência corresponde a **80 arquivos históricos ausentes**.
+- Foram recuperados os 80 corpos SQL da coluna `statements` do histórico remoto, sem executar SQL no banco. Dois arquivos continham literal de e-mail de bootstrap do proprietário; esse valor foi substituído por `owner@example.invalid` apenas na reconstrução pública para replay local/preview. A definição produtiva não foi alterada.
+- A varredura não encontrou telefone, chave/credencial ou UUID pessoal nos corpos recuperados. Nenhum dado de cliente foi consultado.
+- A1.2/A1.3/A1.5/A1.6 continuam como propostas em `docs/sql`; **nenhuma dessas quatro migrações foi aplicada**. O preflight de metadados permanece 209/209, mas não substitui backup.
+- A organização Supabase está no plano Free, sem backup diário automático. A implantação produtiva permanece bloqueada até existir backup lógico externo verificável e procedimento de recuperação. Não alterar histórico remoto com `migration repair` nem aplicar novas DDLs enquanto isso não for resolvido.
+
+### Próxima sequência
+
+1. Integrar a reconciliação histórica após CI e revisão dos 80 arquivos.
+2. Confirmar que o branch padrão deixa de apresentar `MIGRATIONS_FAILED`.
+3. Obter backup lógico externo do estado atual e guardar fora do banco.
+4. Criar migrations versionadas A1.2 → A1.3 → A1.5 → A1.6, testar em PostgreSQL 17/GoTrue isolado e aplicar sequencialmente após os gates.
+5. Manter as flags de runtime desligadas até a releitura pós-migração confirmar RPCs, ACL, RLS, constraints e auditoria.
+
+**Estado desta etapa:** reconstrução de arquivos em branch Git; nenhuma alteração no Supabase produtivo, dados, autenticação, configuração ou deployment.
