@@ -80,3 +80,8 @@ O portal permite atendimento presencial no endereço do cliente, suporte remoto 
 ## LP4 — reformulação visual e de navegação (29/11/2026)
 
 - Contrato permanente: [docs/LP4_HOME_EXPERIMENTAL.md](docs/LP4_HOME_EXPERIMENTAL.md). Direção autoral Console Técnico de Precisão, 10 micro-rodadas, inicialmente somente `/lp4`, `src/components/lp4/` e mídia própria. Home `/`, LP2 e LP3 congelada preservadas. LP4 pública para homologação após gates, `noindex, follow`, canonical próprio e fora do sitemap; promoção/indexação dependem de nova autorização. Reusar motores canônicos sem dados fictícios ou contato privado. Publicar somente release isolada, não promover main divergente. Frentes WhatsApp e admin demandas são backlog separado pós-LP4, sem integração automática ou mudanças de banco.
+
+## Pilar 1 — descoberta, triagem e funil oficial (29/11/2026)
+
+- Contrato permanente: [docs/CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md](docs/CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md). Reusar catálogo, cobertura declarada, motor de atendimento e CRM; ordenação antes da paginação; contato privado protegido e negociação direta sem leilão.
+- Modal oficial somente por ação explícita: em busca vazia apresentar alternativas e CTA contextual, nunca timer que roube foco. Manter isolamento nativo do fundo (`inert`), foco inicial/retorno, Tab/Shift+Tab/Escape, status acessíveis e preferência `prefers-reduced-motion`. Scope visual oficial sem alterações nas LPs congeladas. Validar fluxo crítico 390/768/1440 e registrar limites de QA real versus emulada; não confundir teste automatizado com certificação WCAG.
