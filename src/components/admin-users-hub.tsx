@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminAccountsManager } from "@/components/admin-accounts-manager";
+import { AdminClientRecordDialog, ADMIN_CLIENT_RECORDS_ENABLED } from "@/components/admin-client-record-dialog";
+import { manualClientId } from "@/lib/admin-client-record-client";
 
 const USER_TABS = [
   { key: "todos", label: "Todos" },
@@ -116,6 +118,7 @@ type UnifiedUser = {
   linked_registry_phone?: string | null; address?: Record<string, string | null>;
   linked_imports?: LinkedIdentity[]; linked_legacy_accounts?: LinkedIdentity[];
   profiles?: LinkedIdentity[];
+  origin?: string; revision?: number; archived?: boolean;
 };
 type UnifiedPage = {
   total: number; items: UnifiedUser[]; has_more: boolean;
@@ -134,6 +137,9 @@ function UnifiedUsersList({ role, openAccount }: {
   const [refresh, setRefresh] = useState(0);
   const [response, setResponse] = useState<UnifiedPage | null>(null);
   const [missingRpc, setMissingRpc] = useState(false);
+  const [clientEditor, setClientEditor] = useState<{ recordId: string | null } | null>(null);
+  const clientOpener = useRef<HTMLButtonElement | null>(null);
+  const listTitle = useRef<HTMLHeadingElement | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -158,7 +164,7 @@ function UnifiedUsersList({ role, openAccount }: {
           !Array.isArray(pageData.items) || typeof pageData.total !== "number" ||
           typeof pageData.has_more !== "boolean" ||
           !pageData.items.every((item: UnifiedUser) =>
-            typeof item.user_key === "string" && typeof item.name === "string" &&
+            typeof item.user_key === "string" && typeof item.record_key === "string" && typeof item.name === "string" &&
             (item.status === "ATIVO" || item.status === "SUSPENSO") &&
             Array.isArray(item.roles))) {
         setError(true); // Authorization/network errors must not silently downgrade the query.
@@ -197,12 +203,24 @@ function UnifiedUsersList({ role, openAccount }: {
     setCursors((current) => [...current.slice(0, page + 1), response.next_cursor!]);
     setPage((value) => value + 1);
   }
+  const clientAccess = ADMIN_CLIENT_RECORDS_ENABLED && role !== "tecnico" && !loading && !error && response !== null;
+  function openClient(recordId: string | null, button: HTMLButtonElement) {
+    clientOpener.current = button;
+    setClientEditor({ recordId });
+  }
+  function refreshAfterClient() {
+    setResponse(null); setCursors([null]); setPage(0); setRefresh((value) => value + 1);
+  }
   return <section aria-label="Consulta unificada de usuários" className="min-w-0 space-y-4">
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-      <h3 className="text-base font-bold text-foreground">Usuários e cadastros unificados</h3>
+      <h3 ref={listTitle} tabIndex={-1} className="text-base font-bold text-foreground">Usuários e cadastros unificados</h3>
       <p className="mt-1 text-sm text-muted-foreground">
         Consulte usuários e importados pela mesma busca. As edições utilizam os módulos administrativos existentes.
       </p>
+      {clientAccess && <button type="button" onClick={(event) => openClient(null, event.currentTarget)}
+        className="mt-3 min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
+        Adicionar cliente
+      </button>}
     </div>
     <form onSubmit={submitSearch} className="flex min-w-0 flex-wrap items-end gap-2">
       <label className="grid min-w-0 flex-1 basis-52 gap-1 text-sm font-semibold">
@@ -238,6 +256,7 @@ function UnifiedUsersList({ role, openAccount }: {
       <p className="rounded-lg border border-border p-4 text-sm">Nenhum usuário encontrado neste filtro.</p>}
     <ul className="grid min-w-0 gap-3">
       {response?.items.map((item) => {
+        const clientId = clientAccess ? manualClientId(item) : null;
         const technician = item.record_key.startsWith("registry:") ||
           item.record_key.startsWith("portal:");
         const history = item.record_key.startsWith("wp:") ||
@@ -253,7 +272,7 @@ function UnifiedUsersList({ role, openAccount }: {
             </div>
             <span className={"rounded-full border px-3 py-1 text-xs font-bold " +
               (item.status === "SUSPENSO" ? "border-destructive/40 text-destructive" : "border-border text-foreground")}>
-              {item.status}
+              {clientId && item.archived === true ? "ARQUIVADO" : item.status}
             </span>
           </div>
           <div className="mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2">
@@ -277,6 +296,10 @@ function UnifiedUsersList({ role, openAccount }: {
             </div>)}
           </details>}
           <div className="mt-3 flex flex-wrap gap-2">
+            {clientId && <button type="button" onClick={(event) => openClient(clientId, event.currentTarget)}
+              className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+              Editar ficha de cliente
+            </button>}
             {item.auth_user_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.auth_user_id) &&
               <button type="button" onClick={() => openAccount(item.auth_user_id!)}
                 className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
@@ -306,6 +329,13 @@ function UnifiedUsersList({ role, openAccount }: {
         Próxima
       </button>
     </div>
+    {clientEditor && <AdminClientRecordDialog key={clientEditor.recordId ?? "new"}
+      recordId={clientEditor.recordId} onClose={() => setClientEditor(null)}
+      onRefresh={refreshAfterClient} restoreFocus={() => {
+        const button = clientOpener.current;
+        if (button?.isConnected) button.focus();
+        else listTitle.current?.focus();
+      }} />}
   </section>;
 }
 
