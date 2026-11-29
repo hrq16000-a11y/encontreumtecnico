@@ -41,6 +41,10 @@ describe("unsent assistance wizard survives navigation and mobile reload", () =>
   it("isolates the experimental LP4 draft from official Home, contact and generic drafts", () => {
     saveAssistanceDraft("portal-lp4-geral", draft, sessionStorage);
     expect(readAssistanceDraft("portal-lp4-geral", sessionStorage)).toEqual(draft);
+    expect(readAssistanceDraft("portal-lp4-sintoma", sessionStorage)).toBeNull();
+    saveAssistanceDraft("portal-lp4-sintoma", { ...draft, problem: "Notebook não liga" }, sessionStorage);
+    expect(readAssistanceDraft("portal-lp4-sintoma", sessionStorage)?.problem).toBe("Notebook não liga");
+    expect(readAssistanceDraft("portal-lp4-geral", sessionStorage)).toEqual(draft);
     expect(readAssistanceDraft("portal-home-geral", sessionStorage)).toBeNull();
     expect(readAssistanceDraft("portal-contato-geral", sessionStorage)).toBeNull();
     expect(readAssistanceDraft(undefined, sessionStorage)).toBeNull();

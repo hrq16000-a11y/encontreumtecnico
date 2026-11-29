@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, BookOpenText, Laptop, MapPin, MonitorCog, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
+import { ArrowUpRight, Laptop, MonitorCog, Search, ShieldCheck, Truck } from "lucide-react";
 import { openFreeHelp } from "@/lib/free-search-help";
 import { Lp4Shell } from "./shell";
+import { Lp4SearchConsole } from "./search-console";
 
-/** R2: navigation and visual hierarchy only. R3 will replace the entry panel with the real search console. */
+/** R3: local discovery and contextual entry to the canonical service funnel. */
 export function Lp4Home() {
   return (
     <Lp4Shell>
@@ -14,19 +15,12 @@ export function Lp4Home() {
             <h1 id="lp4-title">Qual problema você precisa <span>resolver?</span></h1>
             <p className="lp4-lead">Encontre ajuda técnica para o seu equipamento, na sua região, com negociação direta e atendimento de acordo com a sua necessidade.</p>
             <div className="lp4-actions">
-              <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "" }} className="lp4-primary"><Search size={19} aria-hidden="true" /> Encontrar técnicos <ArrowUpRight size={18} aria-hidden="true" /></Link>
+              <a href="#lp4-busca" className="lp4-primary"><Search size={19} aria-hidden="true" /> Iniciar busca <ArrowUpRight size={18} aria-hidden="true" /></a>
               <button type="button" className="lp4-secondary" aria-haspopup="dialog" onClick={() => openFreeHelp({ draftScope: "portal-lp4-geral", placement: "lp4-hero" })}>Não sei qual técnico preciso</button>
             </div>
             <p className="lp4-trust"><ShieldCheck size={17} aria-hidden="true" /> Sem leilão de preços. Contatos protegidos.</p>
           </div>
-          <div className="lp4-console" aria-labelledby="lp4-console-title">
-            <div className="lp4-console-heading"><span>CONSOLE DE DESCOBERTA</span><span className="lp4-console-index" aria-hidden="true">01 / EUT</span></div>
-            <h2 id="lp4-console-title" className="lp4-console-title">Comece pelo que você sabe.</h2>
-            <p className="lp4-console-intro">Escolha um caminho para explorar o portal.</p>
-            <Link to="/servicos" className="lp4-entry"><span className="lp4-entry-icon"><Wrench size={21} aria-hidden="true" /></span><span><strong>Conheço o serviço</strong><small>Encontre a especialidade adequada.</small></span><ArrowUpRight size={19} aria-hidden="true" /></Link>
-            <Link to="/guias" className="lp4-entry"><span className="lp4-entry-icon"><BookOpenText size={21} aria-hidden="true" /></span><span><strong>Quero entender o problema</strong><small>Explore guias e orientações técnicas.</small></span><ArrowUpRight size={19} aria-hidden="true" /></Link>
-            <Link to="/cobertura" className="lp4-entry"><span className="lp4-entry-icon"><MapPin size={21} aria-hidden="true" /></span><span><strong>Estou buscando na minha região</strong><small>Consulte a cobertura do portal.</small></span><ArrowUpRight size={19} aria-hidden="true" /></Link>
-          </div>
+          <Lp4SearchConsole />
         </div>
       </section>
       <section className="lp4-container lp4-modalities" aria-labelledby="lp4-modalities-title">
