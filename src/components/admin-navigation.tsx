@@ -65,12 +65,20 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
   const [favorites, setFavorites] = useState<AdminSection[]>([]);
   const [recent, setRecent] = useState<AdminSection[]>([]);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
-  const root = useRef<HTMLElement | null>(null);
   const mobileMenuButton = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setMobileOpen(false);
     setModuleQuery("");
   }, [active]);
+  useEffect(() => {
+    const closeOnDesktop = () => {
+      if (window.innerWidth >= 1024) setMobileOpen(false);
+    };
+    closeOnDesktop();
+    window.addEventListener("resize", closeOnDesktop);
+    return () => window.removeEventListener("resize", closeOnDesktop);
+  }, []);
   useEffect(() => {
     try {
       setFavorites(
@@ -131,26 +139,55 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
   }, [collapsed, preferencesLoaded]);
   useEffect(() => {
     if (!mobileOpen) return;
-    function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target))
-        setMobileOpen(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && event.target instanceof Node) {
-        const menu = root.current?.querySelector("#eut-admin-navigation");
-        // A portal dialog (such as global search) owns its own Escape handling.
-        if (!menu?.contains(event.target) && event.target !== mobileMenuButton.current) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const drawer = drawerRef.current;
+    drawer?.querySelector<HTMLElement>("[data-admin-drawer-close]")?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!drawer || !(event.target instanceof Node) || !drawer.contains(event.target)) return;
+      if (event.key === "Escape") {
         event.preventDefault();
         setMobileOpen(false);
-        // The focused input/link is about to be hidden: return focus to its trigger.
-        mobileMenuButton.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(
+        drawer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => !element.closest("[hidden]") && element.getAttribute("aria-hidden") !== "true");
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        drawer.focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape);
+
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      if (window.innerWidth >= 1024) {
+        drawer?.querySelector<HTMLElement>("#eut-admin-navigation")?.focus();
+      } else {
+        mobileMenuButton.current?.focus();
+      }
     };
   }, [mobileOpen]);
 
@@ -228,44 +265,95 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
     );
   }
   return (
-    <aside ref={root} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-      <div className="rounded-2xl border border-border bg-card p-3 shadow-sm sm:p-4 lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-h-0 lg:flex-col">
-        <div className="hidden border-b border-border px-2 pb-4 lg:block">
-          <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-primary">
-            Central de comando
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">Módulos administrativos</p>
-        </div>
-        <button
-          ref={mobileMenuButton}
-          type="button"
-          aria-controls="eut-admin-navigation"
-          aria-expanded={mobileOpen}
-          onClick={() => setMobileOpen((value) => !value)}
-          className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground lg:hidden"
+    <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+      <button
+        ref={mobileMenuButton}
+        type="button"
+        aria-controls="eut-admin-navigation"
+        aria-expanded={mobileOpen}
+        onClick={() => setMobileOpen((value) => !value)}
+        className="mb-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground lg:hidden"
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          {mobileOpen ? (
+            <X className="h-5 w-5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5 shrink-0" aria-hidden="true" />
+          )}
+          Menu administrativo
+        </span>
+        <span className="max-w-[42%] truncate text-xs text-primary-foreground/90">
+          {active === "inicio"
+            ? "Início"
+            : ADMIN_SECTIONS.find((item) => item.key === active)?.label}
+        </span>
+      </button>
+
+      <div
+        className={
+          mobileOpen
+            ? "fixed inset-0 z-[40] lg:static lg:inset-auto lg:z-auto"
+            : "hidden lg:block"
+        }
+      >
+        {mobileOpen && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Fechar menu administrativo pelo fundo"
+            onClick={() => setMobileOpen(false)}
+            className="absolute inset-0 z-[0] bg-slate-950/55 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
+
+        <div
+          ref={drawerRef}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen ? true : undefined}
+          aria-labelledby={mobileOpen ? "eut-admin-mobile-drawer-title" : undefined}
+          tabIndex={mobileOpen ? -1 : undefined}
+          className={
+            mobileOpen
+              ? "fixed inset-y-0 left-0 z-[1] flex w-[min(22rem,88vw)] flex-col overflow-y-auto rounded-r-2xl border-r border-border bg-card p-4 shadow-2xl lg:static lg:max-h-[calc(100dvh-7rem)] lg:w-auto lg:rounded-2xl lg:border lg:p-3 lg:shadow-sm"
+              : "hidden lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-3 lg:shadow-sm"
+          }
         >
-          <span className="flex min-w-0 items-center gap-2">
-            {mobileOpen ? (
-              <X className="h-5 w-5 shrink-0" />
-            ) : (
-              <Menu className="h-5 w-5 shrink-0" />
-            )}
-            Menu administrativo
-          </span>
-          <span className="max-w-[42%] truncate text-xs text-primary-foreground/90">
-            {active === "inicio"
-              ? "Início"
-              : ADMIN_SECTIONS.find((item) => item.key === active)?.label}
-          </span>
-        </button>
-        <AdminGlobalSearch />
+          <div className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-3 lg:hidden">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-primary">
+                Central de comando
+              </p>
+              <h2 id="eut-admin-mobile-drawer-title" className="mt-1 text-sm font-bold text-foreground">
+                Menu administrativo
+              </h2>
+            </div>
+            <button
+              data-admin-drawer-close
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Fechar menu administrativo"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="hidden border-b border-border px-2 pb-4 lg:block">
+            <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-primary">
+              Central de comando
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">Módulos administrativos</p>
+          </div>
+
+          <AdminGlobalSearch />
         <nav
           id="eut-admin-navigation"
           aria-label="Menu administrativo"
           tabIndex={0}
           className={
-            "mt-3 min-w-0 gap-3 overscroll-contain pb-2 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:flex lg:flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-scroll " +
-            (mobileOpen ? "flex max-h-[65dvh] flex-col overflow-y-auto" : "hidden")
+            "mt-3 min-w-0 gap-3 overscroll-contain pb-2 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary " +
+            (mobileOpen ? "flex min-h-0 flex-col" : "hidden") +
+            " lg:flex lg:flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
           }
         >
           <div className="relative min-w-0">
@@ -352,10 +440,11 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
             </p>
           )}
         </nav>
-        <p className="mt-3 hidden border-t border-border px-2 pt-3 text-xs leading-5 text-muted-foreground lg:block">
-          Somente contas com autorização administrativa podem acessar os dados. A navegação não
-          concede permissões.
-        </p>
+          <p className="mt-3 hidden border-t border-border px-2 pt-3 text-xs leading-5 text-muted-foreground lg:block">
+            Somente contas com autorização administrativa podem acessar os dados. A navegação não
+            concede permissões.
+          </p>
+        </div>
       </div>
     </aside>
   );
