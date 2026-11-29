@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AnchorHTMLAttributes } from "react";
+import { createRef, type AnchorHTMLAttributes } from "react";
 import { saveUiTextDraft, readUiTextDraft } from "@/lib/unsent-ui-draft";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import type { Lp4Intent } from "./discovery";
-import { Lp4SearchConsole } from "./search-console";
+import { Lp4SearchConsole, type Lp4ConsoleHelp } from "./search-console";
 import type { RegionalPreviewRequest } from "./regional-preview";
 
 const fixture = vi.hoisted(() => ({ navigate: vi.fn(), help: vi.fn(), retry: vi.fn(), cityError: false, catalogError: false }));
@@ -30,8 +30,8 @@ vi.mock("@/hooks/use-municipalities", () => ({ useMunicipalities: (uf: string) =
 vi.mock("@/lib/free-search-help", () => ({ openFreeHelp: fixture.help }));
 
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); fixture.cityError = false; fixture.catalogError = false; });
-function Console({intent, onPreview, onPreviewReset}: {intent?: Lp4Intent | null; onPreview?: (request: RegionalPreviewRequest)=>void; onPreviewReset?: ()=>void} = {}) {
-  return <Lp4SearchConsole catalog={useActiveCategories()} serviceCatalog={useActiveServices()} intent={intent ?? null} {...(onPreview && {onPreview})} {...(onPreviewReset && {onPreviewReset})} />;
+function Console({intent, onPreview, onPreviewReset, helpRef}: {intent?: Lp4Intent | null; onPreview?: (request: RegionalPreviewRequest)=>void; onPreviewReset?: ()=>void; helpRef?: React.Ref<Lp4ConsoleHelp>} = {}) {
+  return <Lp4SearchConsole {...(helpRef && {helpRef})} catalog={useActiveCategories()} serviceCatalog={useActiveServices()} intent={intent ?? null} {...(onPreview && {onPreview})} {...(onPreviewReset && {onPreviewReset})} />;
 }
 function select(label: string, text: string) {
   const input = screen.getByRole("combobox", {name:label});
@@ -199,16 +199,16 @@ describe("LP4 real discovery console", () => {
     submit();
     expect(fixture.navigate).toHaveBeenCalledExactlyOnceWith({to:"/tecnicos",search:expect.objectContaining({especialidade:"computadores",servico:"",cidade:"São José dos Pinhais",uf:"PR",modalidade:"bench"})});
   });
-  it("opens existing help only after accepting a valid suggestion and confirmed locality; never infers modality", () => {
+  it("opens existing help after accepting a valid suggestion, even without locality; never infers modality", () => {
     render(<Console />);
     fireEvent.click(screen.getByRole("tab", {name:"Descrever sintoma"}));
     fireEvent.change(screen.getByLabelText("O que está acontecendo?"), {target:{value:"Notebook não liga"}});
     fireEvent.click(screen.getByRole("button", {name:"Analisar sintoma"}));
     fireEvent.click(screen.getByRole("button", {name:"Continuar com sugestão"}));
-    expect(fixture.help).not.toHaveBeenCalled();
+    expect(fixture.help).toHaveBeenCalledExactlyOnceWith({initialProblem:"Notebook não liga",categorySlug:"computadores",service:"Computadores e notebooks",draftScope:"portal-lp4-sintoma",placement:"lp4-console-sintoma"});
     local();
     fireEvent.click(screen.getByRole("button", {name:"Continuar com sugestão"}));
-    expect(fixture.help).toHaveBeenCalledExactlyOnceWith({city:"São José dos Pinhais",uf:"PR",initialProblem:"Notebook não liga",categorySlug:"computadores",service:"Computadores e notebooks",draftScope:"portal-lp4-sintoma",placement:"lp4-console-sintoma"});
+    expect(fixture.help).toHaveBeenLastCalledWith({city:"São José dos Pinhais",uf:"PR",initialProblem:"Notebook não liga",categorySlug:"computadores",service:"Computadores e notebooks",draftScope:"portal-lp4-sintoma",placement:"lp4-console-sintoma"});
   });
   it("clears stale suggestions on edit and makes undecidable text a manual path", () => {
     render(<Console />); local();
@@ -248,6 +248,32 @@ describe("LP4 real discovery console", () => {
     expect(input).toHaveFocus();
     fireEvent.click(screen.getByRole("button", {name:"Continuar com atendimento"}));
     expect(fixture.help).toHaveBeenCalledOnce();
+  });
+
+  it("opens contextual help from quick search and the hero without navigation or automatic locality", () => {
+    const ref = createRef<Lp4ConsoleHelp>();
+    render(<Console helpRef={ref} />);
+    select("Serviço ou especialidade","Reparo de notebook");
+    select("Estado (UF)","PR");
+    fireEvent.change(screen.getByLabelText("Modalidade de atendimento (opcional)"),{target:{value:"pickup_delivery"}});
+    fireEvent.click(screen.getByRole("button",{name:"Pedir ajuda com a busca"}));
+    expect(fixture.help).toHaveBeenCalledExactlyOnceWith({uf:"PR",categorySlug:"computadores",serviceSlug:"reparo-notebook",service:"Reparo de notebook",serviceModality:"pickup_delivery",draftScope:"portal-lp4-geral",placement:"lp4-console-busca"});
+    select("Município","Curitiba");
+    ref.current?.open();
+    expect(fixture.help).toHaveBeenLastCalledWith(expect.objectContaining({city:"Curitiba",uf:"PR",serviceSlug:"reparo-notebook",serviceModality:"pickup_delivery",placement:"lp4-hero"}));
+    expect(fixture.navigate).not.toHaveBeenCalled();
+  });
+  it("does not treat all, unconfirmed text, inactive catalogue or stale city as a service or location", () => {
+    const {rerender} = render(<Console />);
+    local(); select("Serviço ou especialidade","Todas as especialidades");
+    fireEvent.click(screen.getByRole("button",{name:"Pedir ajuda com a busca"}));
+    expect(fixture.help).toHaveBeenLastCalledWith({city:"São José dos Pinhais",uf:"PR",draftScope:"portal-lp4-geral",placement:"lp4-console-busca"});
+    select("Serviço ou especialidade","Reparo de notebook");
+    fixture.catalogError = true; rerender(<Console />);
+    select("Estado (UF)","SP");
+    fireEvent.change(screen.getByRole("combobox",{name:"Município"}),{target:{value:"Curitiba"}});
+    fireEvent.click(screen.getByRole("button",{name:"Pedir ajuda com a busca"}));
+    expect(fixture.help).toHaveBeenLastCalledWith({uf:"SP",draftScope:"portal-lp4-geral",placement:"lp4-console-busca"});
   });
 
 });

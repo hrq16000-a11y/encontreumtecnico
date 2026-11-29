@@ -11,7 +11,7 @@ export type AssistanceAttribution = {
 };
 const SOURCES = new Set(["google", "bing", "facebook", "instagram", "whatsapp", "youtube", "linkedin", "tiktok", "newsletter", "portal", "referral", "direct"]);
 const MEDIA = new Set(["cpc", "ppc", "organic", "social", "paid_social", "email", "referral", "display", "direct"]);
-const PLACEMENTS = new Set(["contextual-cta", "floating-help", "directory-results", "directory-empty", "problem-triage", "lp4-hero", "lp4-console-sintoma", "lp4-regional-preview"]);
+const PLACEMENTS = new Set(["contextual-cta", "floating-help", "directory-results", "directory-empty", "problem-triage", "lp4-hero", "lp4-console-sintoma", "lp4-console-busca", "lp4-regional-preview"]);
 const PUBLIC_PATH = /^\/(?:|home2|contato|tecnicos(?:\/[a-z0-9-]+)?|tecnico\/[a-z0-9-]+|servicos(?:\/[a-z0-9-]+)?|categorias\/[a-z0-9-]+|cidades\/[a-z0-9-]+\/[a-z0-9-]+|guias(?:\/[a-z0-9-]+)?|cobertura|como-funciona|faq|ecossistema|lp[234])$/i;
 
 export function normalizeAssistanceAttribution(raw: unknown): AssistanceAttribution {

@@ -1,5 +1,5 @@
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { LifeBuoy, X } from "lucide-react";
 import { useRouterState } from "@tanstack/react-router";
 import { showMobileQuickTabs } from "@/lib/navigation-safety";
@@ -14,7 +14,9 @@ import { contextualFreeHelp, type FreeHelpContext } from "@/lib/free-search-help
 /** Global guided service intake. Opens on explicit click or regional zero-results.
  * No free phone reveal, payment bypass or external WhatsApp jump.
  */
-export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean } = {}) {
+export type IntakeWrapper = (context: FreeHelpContext, renderFunnel: (context: FreeHelpContext) => ReactNode) => ReactNode;
+
+export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger?: boolean; wrapIntake?: IntakeWrapper } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const hasMobileHelpTab = showMobileQuickTabs(pathname);
   // The technician Wizard has its own sticky mobile navigation at the bottom.
@@ -114,7 +116,9 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
                 Carregando atendimento seguro…
               </div>
             }>
-              <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} onClose={() => setOpen(false)} />
+              {wrapIntake ? wrapIntake(context, intakeContext =>
+                <LazyAssistanceFunnel key={JSON.stringify(intakeContext)} context={intakeContext} onClose={() => setOpen(false)} />)
+                : <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} onClose={() => setOpen(false)} />}
             </Suspense>
             </div>
           </section>

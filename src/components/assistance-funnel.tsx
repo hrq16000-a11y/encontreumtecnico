@@ -34,6 +34,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const { area: suggested, loading: regionalLoading } = useRegionalSuggestion();
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
+  // LP4 pilot: a protocol in flight must remain protected even if the sheet
+  // closes or the page reloads before the INSERT acknowledgement.
+  const lp4Intake = context.draftScope === "portal-lp4-geral" || context.draftScope === "portal-lp4-sintoma";
   const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
   const [attribution] = useState(() => normalizeAssistanceAttribution(restored?.attribution ?? context.attribution ?? {sourcePath: context.sourcePath, placement: context.placement}));
   const [origin] = useState(() => assistanceDraftOrigin(context));
@@ -92,6 +95,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
   const submitLock = useRef(false);
+  const mountedIntake = useRef(true);
+  useEffect(() => { mountedIntake.current = true; return () => { mountedIntake.current = false; }; }, []);
+  const ownsDraft = () => !lp4Intake || mountedIntake.current ||
+    readAssistanceDraft(draftScope)?.requestId === requestId;
   const [uncertain, setUncertain] = useState(restored?.submissionUncertain === true);
   const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
   const [consent, setConsent] = useState(false);
@@ -108,10 +115,13 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     trackDiscoveryEvent("contact_funnel_step_completed", { step: stepNumber });
   }
   const cityEdited = useRef(Boolean(restored?.locationEdited || restored?.city || restored?.uf || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
-  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+  const latestDraft = useRef<AssistanceDraft>({ origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current });
+  latestDraft.current = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
   function preserve(patch: Partial<AssistanceDraft>) {
-    latestDraft.current = { ...latestDraft.current, ...patch };
+    if (!ownsDraft()) return;
+    const current = lp4Intake && !mountedIntake.current ? readAssistanceDraft(draftScope) : latestDraft.current;
+    if (!current) return;
+    latestDraft.current = { ...current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
     else saveAssistanceDraft(context.technicianId, latestDraft.current);
   }
@@ -120,10 +130,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain, service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
+    const draft = { origin, attribution, mode, step, name, email, whatsapp, requestId, submissionUncertain: uncertain || (lp4Intake && submitLock.current), service, when, problem, city, uf, neighborhood, locationSource, locationEdited: cityEdited.current };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent]);
+  }, [context.draftScope, context.technicianId, origin, attribution, mode, step, name, email, whatsapp, requestId, uncertain, service, when, problem, city, uf, neighborhood, locationSource, sent, lp4Intake]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim() || uf.trim()) return;
@@ -178,7 +188,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     });
     if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
     const lead = { id: requestId, ...payload };
-    submitLock.current = true; setSending(true);
+    submitLock.current = true;
+    if (lp4Intake) preserve({ submissionUncertain: true });
+    setSending(true);
     try {
       // Existing admin-only inbox. This does NOT create payment rights.
       const { error: requestError } = await supabase.from("contact_messages").insert(lead);
@@ -187,8 +199,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       trackDiscoveryEvent("contact_funnel_completed");
       trackDiscoveryEvent("request_created", { record_kind: "contact_message" });
       setSavedWhatsAppLead(lead);
-      if (context.draftScope) clearAssistanceDraft(context.draftScope);
-      else clearAssistanceDraft(context.technicianId);
+      if (ownsDraft()) clearAssistanceDraft(draftScope);
       setSent(true);
     } catch (failure) {
       const code = failure && typeof failure === "object" && "code" in failure && typeof failure.code === "string" ? failure.code : "";
@@ -197,6 +208,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
         setUncertain(true);
         setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
       } else if (/^23[0-9A-Z]{3}$/.test(code) || code === "42501") {
+        if (lp4Intake) preserve({ submissionUncertain: false });
         setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
       } else {
         preserve({submissionUncertain:true});
@@ -224,9 +236,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   useEffect(() => {
     const scroll = contentRef.current?.closest<HTMLElement>("[data-assistance-scroll]");
     if (scroll) scroll.scrollTop = 0;
-    if (previousStep.current !== step) headingRef.current?.focus({preventScroll:true});
+    if (previousStep.current !== step || lp4Intake) headingRef.current?.focus({preventScroll:true});
     previousStep.current = step;
-  }, [step, sent]);
+  }, [step, sent, lp4Intake]);
 
   if (sent) return (
     <div ref={contentRef} className="p-4 sm:p-5" role="status">
@@ -330,6 +342,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       {step === 2 && (
         <div className="mt-3 space-y-3">
           <h3 ref={headingRef} tabIndex={-1} className="text-lg font-extrabold text-foreground">Onde podemos ajudar e como falar com você?</h3>
+          {lp4Intake && <details className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold break-words">Revisar pedido · {service}</summary>
+            <p className="whitespace-pre-wrap break-words text-muted-foreground">{problem}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Prazo: {when}. {context.serviceModality && <>Preferência: {SERVICE_MODALITIES.find(item => item.code === context.serviceModality)?.label}. </>}Use Voltar ao problema para corrigir.</p>
+          </details>}
           <div className="rounded-xl border border-border bg-background p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, BookOpenText, MapPin, Search, Stethoscope } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useImperativeHandle, useState, type KeyboardEvent, type Ref } from "react";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import type { useActiveCategories } from "@/hooks/use-active-categories";
 import type { useActiveServices } from "@/hooks/use-active-services";
@@ -8,7 +8,7 @@ import { useMunicipalities } from "@/hooks/use-municipalities";
 import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
-import { openFreeHelp } from "@/lib/free-search-help";
+import { openFreeHelp, type FreeHelpContext } from "@/lib/free-search-help";
 import { SERVICE_MODALITIES, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
 import { getEnrichedServiceCategory } from "@/lib/service-catalog";
 import { analyzeLp4Problem, LP4_TRIAGE_MAX, LP4_TRIAGE_MIN, type Lp4Triage } from "./triage";
@@ -22,12 +22,15 @@ const INPUT = "lp4-search-input";
 const ALL = "Todas";
 type Tab = "quick" | "symptom";
 
-export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPreview, onPreviewReset}: {
+export type Lp4ConsoleHelp = { open: () => void };
+
+export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPreview, onPreviewReset, helpRef}: {
   catalog: ReturnType<typeof useActiveCategories>;
   serviceCatalog: ReturnType<typeof useActiveServices>;
   intent?: Lp4Intent | null;
   onPreview?: (request: RegionalPreviewRequest) => void;
   onPreviewReset?: () => void;
+  helpRef?: Ref<Lp4ConsoleHelp>;
 }) {
   const navigate = useNavigate();
   const { categories, loading: categoriesLoading, error: categoriesError } = catalog;
@@ -136,13 +139,31 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
     document.getElementById("lp4-tab-quick")?.focus();
   }
 
+  // Only confirmed selections travel in the CTA. Missing location is allowed
+  // for assistance (the existing wizard can suggest or let the visitor correct it).
+  function helpContext(placement: "lp4-hero" | "lp4-console-busca" | "lp4-console-sintoma"): FreeHelpContext {
+    const locality = city ? { city: city.name, uf: city.uf } : uf ? { uf } : {};
+    if (mode === "symptom" && problem.trim()) {
+      const example = !triage && catalogReady ? categories.find(item => item.slug === exampleCategory) : undefined;
+      return { ...locality, initialProblem: problem.trim(),
+        ...(suggestion ? {categorySlug: suggestion.category, service: suggestion.label} : example ? {categorySlug: example.slug, service: example.label} : {}),
+        draftScope: "portal-lp4-sintoma", placement };
+    }
+    const confirmed = mode === "quick" && selected && selected.especialidade !== ALL && catalogReady ? selected : null;
+    const confirmedLabel = confirmed ? choices.find(item => item.value === choice)?.label : undefined;
+    return { ...locality, ...(confirmed ? {
+        categorySlug: confirmed.especialidade,
+        ...(confirmed.servico ? {serviceSlug: confirmed.servico} : {}),
+        ...(confirmedLabel ? {service: confirmedLabel} : {}),
+      } : {}),
+      ...(mode === "quick" && modality ? {serviceModality: modality} : {}),
+      draftScope: "portal-lp4-geral", placement };
+  }
+
+  useImperativeHandle(helpRef, () => ({ open: () => openFreeHelp(helpContext("lp4-hero")) }));
+
   function submit(preview = false) {
     if (!ready) return;
-    if (!uf || !city) {
-      setError("Confirme o estado e um município da lista antes de continuar.");
-      document.getElementById(!uf ? "lp4-search-uf" : "lp4-search-city")?.focus();
-      return;
-    }
     if (mode === "symptom") {
       if (!problem.trim()) {
         setError("Descreva brevemente o que está acontecendo.");
@@ -150,10 +171,12 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
         return;
       }
       setError("");
-      const example = !triage && catalogReady ? categories.find(item => item.slug === exampleCategory) : undefined;
-      openFreeHelp({ city: city.name, uf: city.uf, initialProblem: problem.trim(),
-        ...(suggestion ? {categorySlug: suggestion.category, service: suggestion.label} : example ? {service: example.label} : {}),
-        draftScope: "portal-lp4-sintoma", placement: "lp4-console-sintoma" });
+      openFreeHelp(helpContext("lp4-console-sintoma"));
+      return;
+    }
+    if (!uf || !city) {
+      setError("Confirme o estado e um município da lista antes de continuar.");
+      document.getElementById(!uf ? "lp4-search-uf" : "lp4-search-city")?.focus();
       return;
     }
     if (!selected) {
@@ -256,6 +279,9 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
       </button>
       {mode === "quick" && onPreview && <button type="button" className="lp4-preview-trigger" disabled={!ready}
         onClick={() => submit(true)}>Ver prévia regional <ArrowRight size={16} aria-hidden="true" /></button>}
+      {mode === "quick" && <button type="button" className="lp4-search-text-button lp4-help-entry" disabled={!ready}
+        aria-haspopup="dialog" onClick={() => openFreeHelp(helpContext("lp4-console-busca"))}>Pedir ajuda com a busca</button>}
+      {mode === "symptom" && !city && <p className="lp4-field-note">Pode continuar sem município confirmado; confira a região no atendimento.</p>}
     </form>
     <div className="lp4-search-alternatives">
       <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }}>Diretório nacional</Link>
