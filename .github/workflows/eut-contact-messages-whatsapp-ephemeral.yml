@@ -1,0 +1,54 @@
+name: EUT contact messages WhatsApp ephemeral PostgreSQL gate
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/eut-contact-messages-whatsapp-proposal-20261129.sql'
+      - 'docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-*.sql'
+      - 'src/lib/assistance-intent.ts'
+      - 'src/components/assistance-funnel.tsx'
+      - '.github/workflows/eut-contact-messages-whatsapp-ephemeral.yml'
+permissions:
+  contents: read
+jobs:
+  contact-channel-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: eut_fixture
+          POSTGRES_PASSWORD: local_only_not_a_secret
+          POSTGRES_DB: eut_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eut_fixture -d eut_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: eut_fixture
+      PGPASSWORD: local_only_not_a_secret
+      PGDATABASE: eut_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL client
+        run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: Fixture and original checked-in migration
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-schema-20261129.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261109010936_0202e169-bab4-40ea-9a3a-344d485ef8da.sql
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          GRANT SELECT ON public.contact_messages TO anon;
+          SET ROLE anon;
+          INSERT INTO public.contact_messages(id,name,email,subject,message)
+          VALUES ('00000000-0000-4000-8000-000000000010','Cliente histórico sintético','historico@example.test','Atendimento','Descrição sintética do problema');
+          RESET ROLE;
+          SQL
+      - name: Execute proposal ONLY in disposable localhost database
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-contact-messages-whatsapp-proposal-20261129.sql
+      - name: Validate old and new contracts, RLS and exact protocol
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-assertions-20261129.sql

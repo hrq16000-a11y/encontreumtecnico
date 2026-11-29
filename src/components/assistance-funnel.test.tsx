@@ -69,6 +69,26 @@ describe("Localidade do atendimento guiado", () => {
     fireEvent.click(screen.getByRole("button",{name:/Continuar/}));
     expect(screen.getByRole("button",{name:"Usar minha localização"})).toBeTruthy();
   });
+  it("registra nome e WhatsApp sem e-mail, somente após autorização e confirmação", async () => {
+    const insert = vi.fn().mockResolvedValue({error:null});
+    const {supabase} = await import("@/integrations/supabase/client");
+    vi.mocked(supabase.from).mockReturnValue({insert} as never);
+    directoryMock.draft = {mode:"managed",step:2,name:"Cliente sintético",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+    expect(screen.queryByRole("textbox",{name:"E-mail para resposta"})).toBeNull();
+    expect(submit).toHaveProperty("disabled",true);
+    fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"41999991234"}});
+    expect(submit).toHaveProperty("disabled",true);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(submit).toHaveProperty("disabled",false);
+    expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+    fireEvent.click(submit);
+    await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeTruthy());
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0]?.[0]).toMatchObject({email:null,whatsapp_e164:"+5541999991234"});
+    expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeTruthy();
+  });
   it("não abre WhatsApp nem repete a gravação após conflito de protocolo", async () => {
     const insert = vi.fn().mockResolvedValue({error:{code:"23505"}});
     const {supabase} = await import("@/integrations/supabase/client");
@@ -225,6 +245,7 @@ describe("Localidade do atendimento guiado", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Seu nome" }), {
       target: { value: "Cliente de teste" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Usar ou adicionar e-mail/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "E-mail para resposta" }), {
       target: { value: "cliente@example.com" },
     });
@@ -251,6 +272,7 @@ describe("Localidade do atendimento guiado", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Seu nome" }), {
       target: { value: "Cliente sintético" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Usar ou adicionar e-mail/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "E-mail para resposta" }), {
       target: { value: "cliente-sintetico@example.com" },
     });
@@ -286,6 +308,7 @@ describe("Localidade do atendimento guiado", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Seu nome" }), {
       target: { value: "Cliente sintético" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /Usar ou adicionar e-mail/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "E-mail para resposta" }), {
       target: { value: "cliente-sintetico@example.com" },
     });
