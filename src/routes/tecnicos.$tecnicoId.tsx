@@ -45,6 +45,15 @@ export const Route = createFileRoute("/tecnicos/$tecnicoId")({
         { property: "og:type", content: "profile" },
         { name: "twitter:card", content: "summary_large_image" },
         { property: "og:url", content: canonical },
+        ...(name ? [{ "script:ld+json": {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Início", item: "https://www.encontreumtecnico.com.br/" },
+            { "@type": "ListItem", position: 2, name: "Técnicos", item: "https://www.encontreumtecnico.com.br/tecnicos" },
+            { "@type": "ListItem", position: 3, name, item: canonical },
+          ],
+        } }] : []),
         ...(!loaderData ? [{ name: "robots", content: "noindex, nofollow" }] : []),
       ],
       links: [{ rel: "canonical", href: canonical }],
