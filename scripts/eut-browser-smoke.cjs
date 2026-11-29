@@ -160,18 +160,35 @@ async function pilar1AssistanceViewport(page, width) {
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert(await toggle.evaluate(el => document.activeElement === el), "Location disclosure lost focus");
+  const unified = dialog.getByRole("combobox", { name: "Localidade" });
+  if (await unified.count()) {
+    assert.equal(await dialog.getByRole("combobox", { name: "Estado (UF)" }).count(), 0);
+    // Make an actual change even when approximate IP already selected Curitiba.
+    if (await unified.getAttribute("data-choice-value") === "4106902") {
+      await unified.fill("Florianopolis");
+      await dialog.getByText("Florianópolis/SC", {exact:true}).first().waitFor();
+      await unified.waitFor({state:"hidden"});
+      await toggle.click();
+    }
+    await unified.fill("Curitiba");
+    await unified.waitFor({state:"hidden"});
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-expanded") === "false");
+    assert(await toggle.evaluate(el => document.activeElement === el), "Auto-selection lost focus");
+  } else {
   const state = dialog.getByRole("combobox", { name: "Estado (UF)" });
-  await state.fill("Paraná");
-  await dialog.getByRole("option", {name: "Paraná (PR)", exact: true}).click();
-  const city = dialog.getByRole("combobox", { name: "Município" });
-  await city.fill("Curitiba");
-  await dialog.getByRole("option", { name: "Curitiba/PR", exact: true }).waitFor();
-  await city.press("ArrowDown");
-  await city.press("Enter");
-  assert.equal(await city.getAttribute("data-choice-value"), "4106902", "Municipality not selected by IBGE ID");
-  await toggle.click();
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert(await toggle.evaluate(el => document.activeElement === el), "Collapsed location lost focus");
+    await state.fill("Paraná");
+    await dialog.getByRole("option", {name: "Paraná (PR)", exact: true}).click();
+    const city = dialog.getByRole("combobox", { name: "Município" });
+    await city.fill("Curitiba");
+    await dialog.getByRole("option", { name: "Curitiba/PR", exact: true }).waitFor();
+    await city.press("ArrowDown");
+    await city.press("Enter");
+    assert.equal(await city.getAttribute("data-choice-value"), "4106902", "Municipality not selected by IBGE ID");
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert(await toggle.evaluate(el => document.activeElement === el), "Collapsed location lost focus");
+    }
   assert.equal(await dialog.getByRole("status").innerText(), "Curitiba/PR");
   assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "Consent must not be preselected");
   assert(await dialog.getByRole("button", { name: /Solicitar gestão/ }).isDisabled(), "Submit without consent/contact enabled");
@@ -231,42 +248,60 @@ async function publicMobileNeighborhoods(page) {
   await locationToggle.waitFor({ state: "visible" });
   if (await locationToggle.getAttribute("aria-expanded") !== "true") await locationToggle.click();
   await expandAdvancedFilters(page);
-  const state = page.getByRole("combobox", { name: "Estado (UF)" });
-  const city = page.locator("#filtro-cidade");
   const neighborhood = page.locator("#filtro-bairro");
-  await state.waitFor({ state: "visible" });
-  await city.waitFor({ state: "visible" });
-  for (const [field, name] of [
-    [state, "UF"], [city, "Município"], [neighborhood, "Bairro"],
-  ]) {
-    const box = await field.boundingBox();
-    assert(box && box.width >= 44, name + " is not touchable/visible");
-    console.log("MOBILE_TOUCH_TARGET", JSON.stringify({
-      name, width: box.width, height: box.height,
-      // A pre-release smoke against production measures touch height.
-      // The PR's source gate verifies the 44px correction before deploy.
-      needsHeightFix: box.height < 44,
-    }));
-  }
-  // Confirm a real UF choice instead of assuming a native select is still rendered.
-  async function chooseState(label, uf) {
-    await state.fill(label);
-    await page.locator('#filtro-uf-choices [data-option-value="' + uf + '"]').click();
-    await page.waitForFunction(expected =>
-      document.querySelector("#filtro-uf")?.getAttribute("data-choice-value") === expected, uf);
-  }
-  // A regional hint may already have selected PR. Make the actual transition explicit.
-  if (await state.getAttribute("data-choice-value") === "PR") await chooseState("Santa Catarina", "SC");
-  const previousCity = await city.elementHandle();
-  await chooseState("Paraná", "PR");
-  await page.waitForFunction(previous => !previous.isConnected, previousCity);
-  await previousCity.dispose();
-  // Wait for the official catalogue rather than silently exercising the manual fallback.
-  const officialCity = page.getByRole("combobox", { name: "Cidade" });
-  await officialCity.waitFor({ state: "visible" });
-  await officialCity.fill("São José dos Pinhais");
-  await page.locator("#filtro-cidade-choices").getByRole("option", { name: "São José dos Pinhais/PR", exact: true }).click();
-  await page.waitForFunction(() => new URL(location.href).searchParams.get("cidade") === "São José dos Pinhais");
+  const unified = page.getByRole("combobox", { name: "Localidade" });
+  if (await unified.count()) {
+    assert.equal(await page.getByRole("combobox", {name:"Estado (UF)"}).count(),0);
+    for (const [field,name] of [[unified,"Localidade"],[neighborhood,"Bairro"]]) {
+      const box = await field.boundingBox();
+      assert(box && box.width >= 44 && box.height >= 44, name + " is not touchable");
+    }
+    if (await unified.getAttribute("data-choice-value") === "4125506") {
+      await unified.fill("Curitiba");
+      await unified.waitFor({state:"hidden"});
+      await locationToggle.click();
+    }
+    await unified.fill("Sao Jose dos Pinhais");
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("cidade") === "São José dos Pinhais");
+    await unified.waitFor({state:"hidden"});
+    assert.equal(new URL(page.url()).searchParams.get("uf"),"PR");
+  } else {
+  const state = page.getByRole("combobox", { name: "Estado (UF)" });
+    const city = page.locator("#filtro-cidade");
+    await state.waitFor({ state: "visible" });
+    await city.waitFor({ state: "visible" });
+    for (const [field, name] of [
+      [state, "UF"], [city, "Município"], [neighborhood, "Bairro"],
+    ]) {
+      const box = await field.boundingBox();
+      assert(box && box.width >= 44, name + " is not touchable/visible");
+      console.log("MOBILE_TOUCH_TARGET", JSON.stringify({
+        name, width: box.width, height: box.height,
+        // A pre-release smoke against production measures touch height.
+        // The PR's source gate verifies the 44px correction before deploy.
+        needsHeightFix: box.height < 44,
+      }));
+    }
+    // Confirm a real UF choice instead of assuming a native select is still rendered.
+    async function chooseState(label, uf) {
+      await state.fill(label);
+      await page.locator('#filtro-uf-choices [data-option-value="' + uf + '"]').click();
+      await page.waitForFunction(expected =>
+        document.querySelector("#filtro-uf")?.getAttribute("data-choice-value") === expected, uf);
+    }
+    // A regional hint may already have selected PR. Make the actual transition explicit.
+    if (await state.getAttribute("data-choice-value") === "PR") await chooseState("Santa Catarina", "SC");
+    const previousCity = await city.elementHandle();
+    await chooseState("Paraná", "PR");
+    await page.waitForFunction(previous => !previous.isConnected, previousCity);
+    await previousCity.dispose();
+    // Wait for the official catalogue rather than silently exercising the manual fallback.
+    const officialCity = page.getByRole("combobox", { name: "Cidade" });
+    await officialCity.waitFor({ state: "visible" });
+    await officialCity.fill("São José dos Pinhais");
+    await page.locator("#filtro-cidade-choices").getByRole("option", { name: "São José dos Pinhais/PR", exact: true }).click();
+    await page.waitForFunction(() => new URL(location.href).searchParams.get("cidade") === "São José dos Pinhais");
+    }
   await expandAdvancedFilters(page);
   const suggestions = page.locator("#eut-bairro-diretorio");
   await suggestions.waitFor({ state: "attached", timeout: 20000 });

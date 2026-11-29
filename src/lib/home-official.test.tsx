@@ -4,7 +4,7 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { Route } from "@/routes/index";
 
-const mocked = vi.hoisted(() => ({navigate:vi.fn(), triage:vi.fn(), help:vi.fn()}));
+const mocked = vi.hoisted(() => ({navigate:vi.fn(), triage:vi.fn(), help:vi.fn(), regional: null as import("@/lib/regional-suggestion").RegionalSuggestion | null}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (route: unknown) => route,
   useNavigate: () => mocked.navigate,
@@ -16,14 +16,15 @@ vi.mock("@/hooks/use-active-categories", () => ({useActiveCategories: () => ({
   categories: [{slug:"computadores",label:"Informática",description:"Manutenção"}], loading:false, error:false,
 })}));
 vi.mock("@/hooks/use-active-services", () => ({useActiveServices: () => ({services:[],loading:false,error:false})}));
-vi.mock("@/hooks/use-regional-suggestion", () => ({useRegionalSuggestion: () => ({area:undefined})}));
-vi.mock("@/hooks/use-municipalities", () => ({useMunicipalities: (uf: string) => ({
-  cities: uf === "PR" ? [{id:4106902,name:"Curitiba",uf:"PR"}] : [], loading:false,error:false,retry:vi.fn(),
+vi.mock("@/hooks/use-regional-suggestion", () => ({useRegionalSuggestion: () => ({area:mocked.regional, loading:false})}));
+vi.mock("@/hooks/use-municipalities", () => ({normalizedCityText: (s:string) => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim(), useMunicipalities: (uf: string) => ({
+  cities: uf === "PR" ? [{id:4106902,name:"Curitiba",uf:"PR"}] : uf === "SC" ? [{id:4205407,name:"Florianópolis",uf:"SC"}] : [], loading:false,error:false,retry:vi.fn(),
 })}));
 vi.mock("@/lib/free-search-help", async importActual => ({
   ...await importActual<typeof import("@/lib/free-search-help")>(), openFreeHelp: mocked.help,
 }));
-vi.mock("@/components/manual-search-gps", () => ({ManualSearchGps: () => <button>Usar GPS</button>}));
+vi.mock("@/components/manual-search-gps", () => ({ManualSearchGps: () => <button>Usar GPS</button>, AutomaticSearchGps: () => <button>Usar GPS</button>}));
+vi.mock("@/hooks/use-national-municipalities", () => ({useNationalMunicipalities: () => ({items:[{id:4106902,name:"Curitiba",uf:"PR"},{id:4205407,name:"Florianópolis",uf:"SC"}],loading:false,error:false,retry:vi.fn()})}));
 vi.mock("@/components/page-placeholder", () => ({PageShell: ({children}: {children:ReactNode}) => <main>{children}</main>}));
 vi.mock("@/components/sponsored-public-slot", () => ({SponsoredPublicSlot: () => null}));
 vi.mock("@/components/adsense-public-unit", () => ({AdSensePublicUnit: () => null}));
@@ -31,7 +32,7 @@ vi.mock("@/components/home-public-proof", () => ({HomePublicProof: () => null}))
 vi.mock("@/components/home-regional-counts", () => ({HomeRegionalCounts: () => null}));
 
 const Home = Route.options?.component ?? (Route as unknown as {component:React.ComponentType}).component;
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); mocked.regional = null; vi.clearAllMocks(); });
 
 describe("Home oficial — console de busca", () => {
   it("abre com descrição livre, mantém a busca direta e preserva o relato ao alternar abas", async () => {
@@ -49,13 +50,25 @@ describe("Home oficial — console de busca", () => {
     expect(mocked.navigate).not.toHaveBeenCalled();
   });
 
+  it("detecta Curitiba automaticamente e muda cidade/UF numa única digitação", async () => {
+    mocked.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
+    render(<Home />);
+    await waitFor(() => expect(screen.getByText("Curitiba/PR",{exact:true})).toBeVisible());
+    expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Alterar localização"}));
+    fireEvent.change(screen.getByRole("combobox",{name:"Localidade"}),{target:{value:"Florianopolis"}});
+    await waitFor(() => expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull());
+    expect(screen.getByText("Florianópolis/SC",{exact:true})).toBeVisible();
+    expect(mocked.navigate).not.toHaveBeenCalled();
+  });
+
   it("mantém a localização corrigível e o FAQ contextual sem disparar pedidos", async () => {
     saveUiTextDraft("home",{city:"Curitiba",uf:"PR",source:"manual"});
     render(<Home />);
     await waitFor(() => expect(screen.getByText("Curitiba/PR",{exact:true})).toBeVisible());
     fireEvent.click(screen.getByRole("button",{name:"Alterar localização"}));
-    expect(screen.getByRole("combobox",{name:"Estado (UF)"})).toBeVisible();
-    expect(screen.getByRole("combobox",{name:"Cidade"})).toBeVisible();
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+    expect(screen.getByRole("combobox",{name:"Localidade"})).toHaveValue("Curitiba/PR");
     fireEvent.click(screen.getByRole("button",{name:"Perguntas frequentes"}));
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(screen.getByText("O que é o Encontre um Técnico?")).toBeVisible();

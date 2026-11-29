@@ -42,7 +42,7 @@
 
 ## Controle exclusivo de edição e busca local (28/11/2026)
 - Nunca editar main simultaneamente no Lovable e no GitHub. Em divergência, proteger ambos os SHAs, reconciliar a branch de sincronização por merge normal, preservar rascunhos escopados, testar e só então sincronizar a prévia. Sem reset/force push.
-- Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
+- Busca primária: serviço/especialidade + Encontrar agora e localidade compacta, visível e corrigível. Preferência explícita > contexto/sessão > IP aproximado > correção manual; GPS como último recurso, automaticamente somente com permissão vigente; nova autorização apenas sob clique e aviso de privacidade. Não presumir endereço, bairro ou cidade por operadora/DDD. Não apresentar perfis distantes como locais; alternativas abertas por escolha.
 - Ver contrato e registro: docs/RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md.
 
 - LP3 (`/lp3`) congelada: preservar `src/components/lp3/`, `src/routes/lp3.tsx` e assets próprios; ver `docs/LP3_HOME_CONGELADA.md`. Somente exceções expressas ou essenciais de segurança/legal.
@@ -50,3 +50,7 @@
 ## LP4 — reformulação visual e de navegação (29/11/2026)
 
 - Contrato permanente: [docs/LP4_HOME_EXPERIMENTAL.md](docs/LP4_HOME_EXPERIMENTAL.md). Direção autoral Console Técnico de Precisão, 10 micro-rodadas, inicialmente somente `/lp4`, `src/components/lp4/` e mídia própria. Home `/`, LP2 e LP3 congelada preservadas. LP4 pública para homologação após gates, `noindex, follow`, canonical próprio e fora do sitemap; promoção/indexação dependem de nova autorização. Reusar motores canônicos sem dados fictícios ou contato privado. Publicar somente release isolada, não promover main divergente. Frentes WhatsApp e admin demandas são backlog separado pós-LP4, sem integração automática ou mudanças de banco.
+
+## Norma universal de localização automática (29/11/2026)
+- Contrato obrigatório de todos os projetos e funis do ecossistema: [docs/CONTRATO_UNIVERSAL_LOCALIZACAO_AUTOMATICA.md](docs/CONTRATO_UNIVERSAL_LOCALIZACAO_AUTOMATICA.md).
+- Busca local por padrão, IP/geo/rede-operadora quando disponível e confiável, GPS como último recurso com permissão. Localidade única (cidade/UF associadas por IBGE), endereço/bairro detectados e preenchidos automaticamente quando confiáveis; reaproveitar uma única coleta; edição opcional com auto-seleção inequívoca. Nunca presumir endereço/bairro com base em IP, DDD ou operadora, nem contornar permissão. Sem nova integração paga ou mudança de banco não autorizada. LPs históricas congeladas.

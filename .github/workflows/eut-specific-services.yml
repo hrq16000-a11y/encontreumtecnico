@@ -47,7 +47,7 @@ jobs:
           for (const item of ['form.service_slugs.length === 0','_service_slugs: form.service_slugs','eut_publish_my_technician']) {
             if (!tech.includes(item)) throw Error('Technician form contract absent: '+item);
           }
-          for (const item of ['servico: fallback','uf: fallback','bairro: fallback','filtro-servico','filtro-uf','filtro-bairro']) {
+          for (const item of ['servico: fallback','uf: fallback','bairro: fallback','filtro-servico','filtro-cidade','filtro-bairro']) {
             if (!filter.includes(item)) throw Error('Search field absent: '+item);
           }
           for (const item of ['service_slugs','eq("status", "aprovado")','eq("state_uf", uf)','ilike("neighborhood"','eq("active", true)']) {

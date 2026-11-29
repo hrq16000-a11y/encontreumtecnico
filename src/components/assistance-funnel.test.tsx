@@ -34,6 +34,7 @@ vi.mock("@/hooks/use-municipalities", () => ({
     loading: false, error: false, retry: vi.fn(),
   }),
 }));
+vi.mock("@/hooks/use-national-municipalities", () => ({useNationalMunicipalities: () => ({items:[{id:4106902,name:"Curitiba",uf:"PR"},{id:4205407,name:"Florianópolis",uf:"SC"}],loading:false,error:false,retry:vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
 vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/assistance-draft")>(),
@@ -43,7 +44,7 @@ vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
 }));
 
 afterEach(() => {
-  cleanup();
+  cleanup(); sessionStorage.clear();
   directoryMock.draft = null;
   directoryMock.servicesLoading = false;
   directoryMock.regional = null;
@@ -52,6 +53,16 @@ afterEach(() => {
 });
 
 describe("Localidade do atendimento guiado", () => {
+  it("reaproveita uma localização já escolhida na Home sem perguntar novamente", async () => {
+    const { rememberServiceLocality } = await import("@/lib/service-locality");
+    rememberServiceLocality({city:"Florianópolis",uf:"SC",neighborhood:"Centro",source:"manual"});
+    directoryMock.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
+    directoryMock.draft = {mode:"managed",step:2,name:"",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("Florianópolis/SC")).toBeTruthy());
+    expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull();
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+  });
   it("preenche região por IP mesmo em rascunho anteriormente vazio", async () => {
     directoryMock.regional = {city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"};
     directoryMock.draft = {mode:"managed",step:2,name:"",email:"",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
@@ -116,8 +127,8 @@ describe("Localidade do atendimento guiado", () => {
     expect(readAssistanceDraft).toHaveBeenCalledWith("portal-contato-geral");
     await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
-    expect(screen.getByRole("combobox", { name: "Estado (UF)" })).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Município" }).getAttribute("data-choice-value")).toBe("4106902"));
+    expect(screen.queryByRole("combobox", { name: "Estado (UF)" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Localidade" }).getAttribute("data-choice-value")).toBe("4106902"));
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Voltar ao problema" }));
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Redes e Wi-Fi");
@@ -158,9 +169,8 @@ describe("Localidade do atendimento guiado", () => {
     render(<AssistanceFunnel context={{mode: "direct", service: "Redes e Wi-Fi", city: "Curitiba", uf: "PR"}} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByText("Florianópolis/SC")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Corrigir região" }));
-    const uf = screen.getByRole("combobox", {name: "Estado (UF)"}) as HTMLInputElement;
-    expect(uf.value).toBe("SC");
-    await waitFor(() => expect(screen.getByRole("combobox", {name: "Município"}).getAttribute("data-choice-value")).toBe("4205407"));
+    expect(screen.queryByRole("combobox", {name: "Estado (UF)"})).toBeNull();
+    await waitFor(() => expect(screen.getByRole("combobox", {name: "Localidade"}).getAttribute("data-choice-value")).toBe("4205407"));
     fireEvent.click(screen.getByRole("button", {name: "Voltar ao problema"}));
     expect((screen.getByRole("combobox", {name: "Tipo de serviço"}) as HTMLInputElement).value).toBe("Formatação de notebooks");
     expect((screen.getByRole("textbox", {name: /Qual problema/}) as HTMLTextAreaElement).value).toBe("Notebook reinicia durante o trabalho");
@@ -232,23 +242,11 @@ describe("Localidade do atendimento guiado", () => {
     await waitFor(() => expect(screen.getByText("Curitiba/PR")).toBeTruthy());
     expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
-    const state = screen.getByRole("combobox", { name: "Estado (UF)" }) as HTMLInputElement;
-    expect(state.value).toBe("PR");
-    const officialCity = screen.getByRole("combobox", { name: "Município" });
-    await waitFor(() => expect(officialCity.getAttribute("data-choice-value")).toBe("4106902"));
-    expect(screen.queryByRole("textbox", { name: "Cidade (opcional)" })).toBeNull();
-    fireEvent.change(state, { target: { value: "santa catarina" } });
-    expect(state.getAttribute("data-choice-value")).toBe("PR");
+    const officialCity = screen.getByRole("combobox", {name:"Localidade"});
     expect(officialCity.getAttribute("data-choice-value")).toBe("4106902");
-    fireEvent.keyDown(state, { key: "ArrowDown" });
-    fireEvent.keyDown(state, { key: "Enter" });
-    expect(state.getAttribute("data-choice-value")).toBe("SC");
-    expect(officialCity.getAttribute("data-choice-value")).toBe("");
-    fireEvent.change(officialCity, {
-      target: { value: "Flori" },
-    });
-    fireEvent.click(screen.getByRole("option", {name:"Florianópolis/SC"}));
-    expect(officialCity.getAttribute("data-choice-value")).toBe("4205407");
+    expect(screen.queryByRole("combobox",{name:"Estado (UF)"})).toBeNull();
+    fireEvent.change(officialCity,{target:{value:"Florianopolis"}});
+    await waitFor(() => expect(screen.queryByRole("combobox",{name:"Localidade"})).toBeNull());
     expect(screen.getByText("Florianópolis/SC")).toBeTruthy();
   });
 
@@ -363,8 +361,8 @@ describe("H3: funil contextual compacto", () => {
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
     fireEvent.click(screen.getByRole("button", {name:"Corrigir região"}));
-    expect((screen.getByRole("combobox", {name:"Estado (UF)"}) as HTMLInputElement).value).toBe("PR");
-    expect(screen.getByRole("combobox", {name:"Município"}).getAttribute("data-choice-value")).toBe("4106902");
+    expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
+    expect(screen.getByRole("combobox", {name:"Localidade"}).getAttribute("data-choice-value")).toBe("4106902");
     fireEvent.click(screen.getByRole("button", {name:"Ocultar edição"}));
     expect(screen.getByText("Curitiba/PR")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Voltar ao problema"}));
