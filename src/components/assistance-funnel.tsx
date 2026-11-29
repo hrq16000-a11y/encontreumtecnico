@@ -35,7 +35,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [step, setStep] = useState(restored?.step ?? (context.mode ? 1 : 0));
   const [name, setName] = useState(restored?.name ?? "");
   const [email, setEmail] = useState(restored?.email ?? "");
-  const [service, setService] = useState(restored ? restored.service : context.service || "");
+  const [service, setService] = useState(restored?.service || context.service || "");
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
@@ -58,11 +58,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     ? [{ value: service, label: service, detail: "Serviço selecionado anteriormente" }, ...catalogChoices]
     : catalogChoices;
   const changeService = (value: string) => { preserve({ service: value }); setService(value); };
-  const [problem, setProblem] = useState(restored ? restored.problem : context.initialProblem || "");
-  const [city, setCity] = useState(restored ? restored.city : context.city || "");
-  const [uf, setUf] = useState(restored ? restored.uf : context.uf || "");
+  const [problem, setProblem] = useState(restored?.problem || context.initialProblem || "");
+  const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
+  const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
-  const [neighborhood, setNeighborhood] = useState(restored ? restored.neighborhood : context.neighborhood || "");
+  const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
