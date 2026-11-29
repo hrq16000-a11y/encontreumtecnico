@@ -1,7 +1,9 @@
 // Real GoTrue-issued sessions + PostgREST + existing audited RPC, all on 127.0.0.1.
 // No hosted URL, credentials, technical records or private contacts are used.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { confirmedAdminTechnicianAction } from '../../../src/lib/admin-technician-action-confirmation.ts';
 
 const local = '.github/qa/eut-admin-346';
@@ -52,7 +54,7 @@ const signIn = async (email) => {
   const user = await json('/auth/v1/user', { token: result.data.access_token });
   if (user.status !== 200 || user.data?.email !== email)
     throw Error('GoTrue did not verify the authenticated account');
-  return result.data.access_token;
+  return result.data;
 };
 
 const nonce = randomUUID().slice(0, 8);
@@ -60,8 +62,10 @@ const adminEmail = `eut-admin-${nonce}@example.invalid`;
 const regularEmail = `eut-member-${nonce}@example.invalid`;
 const adminId = await createUser(adminEmail);
 const technicianId = await createUser(regularEmail);
-const adminToken = await signIn(adminEmail);
-const regularToken = await signIn(regularEmail);
+const adminSession = await signIn(adminEmail);
+const regularSession = await signIn(regularEmail);
+const adminToken = adminSession.access_token;
+const regularToken = regularSession.access_token;
 const recordId = randomUUID();
 
 for (const id of [adminId, technicianId, recordId])
@@ -148,3 +152,95 @@ if (auditDenied.status !== 200 || auditDenied.data?.length !== 0)
   throw Error('RLS exposed audit records to nonadmin');
 
 console.log('PASS: 2 GoTrue sessions; 5 real status transitions; 1 edit; 6 audit records; unauthorized/invalid actions denied; zero remote writes.');
+
+const visualPort = 4179;
+const visualUrl = `http://127.0.0.1:${visualPort}`;
+const artifactsDir = process.env.RUNNER_TEMP || "/tmp";
+mkdirSync(artifactsDir, { recursive: true });
+const visualServer = spawn("./node_modules/.bin/vite", [
+  "--config", ".github/qa/eut-admin-346/visual/vite.config.ts",
+  "--host", "127.0.0.1", "--port", String(visualPort), "--strictPort",
+], {
+  env: {
+    ...process.env,
+    VITE_QA_SUPABASE_URL: url,
+    VITE_QA_SUPABASE_ANON_KEY: anon,
+    VITE_QA_ACCESS_TOKEN: adminSession.access_token,
+    VITE_QA_REFRESH_TOKEN: adminSession.refresh_token,
+    VITE_QA_RECORD_ID: recordId,
+  },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let visualOutput = "";
+visualServer.stdout.on("data", (chunk) => { visualOutput += chunk.toString(); });
+visualServer.stderr.on("data", (chunk) => { visualOutput += chunk.toString(); });
+let browser;
+try {
+  let serverReady = false;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    if (visualServer.exitCode !== null) throw Error(`Isolated Vite exited: ${visualOutput.slice(-3000)}`);
+    try {
+      const response = await fetch(visualUrl, { signal: AbortSignal.timeout(1000) });
+      if (response.ok) { serverReady = true; break; }
+    } catch { /* server is still starting */ }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!serverReady) throw Error(`Isolated Vite did not start: ${visualOutput.slice(-3000)}`);
+
+  const { chromium } = await import("playwright");
+  browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  const externalSupabaseRequests = [];
+  await page.route("**/*", (route) => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.hostname === "127.0.0.1" || requestUrl.hostname === "localhost" ||
+        requestUrl.protocol === "data:" || requestUrl.protocol === "blob:") return route.continue();
+    return route.abort();
+  });
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname.endsWith(".supabase.co") ||
+        new URL(request.url()).hostname.endsWith(".supabase.in")) externalSupabaseRequests.push(request.url());
+  });
+  await page.goto(visualUrl, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__eutQaReady === true || Boolean(window.__eutQaError), null, { timeout: 20000 });
+  const browserAuthError = await page.evaluate(() => window.__eutQaError ?? null);
+  if (browserAuthError) throw Error(`Local browser session failed: ${browserAuthError}`);
+  await page.getByRole("tab", { name: "Histórico" }).click();
+  await page.getByText("Histórico de auditoria administrativa", { exact: true }).waitFor({ timeout: 15000 });
+  await page.getByText("Dados do perfil atualizados", { exact: true }).waitFor({ timeout: 15000 });
+  const eventCount = await page.getByText("Dados do perfil atualizados", { exact: true }).count();
+  if (eventCount !== 6) throw Error(`Expected 6 exact audit events in the 360 sheet, received ${eventCount}`);
+  await page.getByText(`Administrador · …${adminId.slice(-6)}`, { exact: true }).first().waitFor();
+  const pageText = await page.locator("body").innerText();
+  if (pageText.includes(adminEmail) || pageText.includes(regularEmail) || pageText.includes("EUT_local_qa_only_346"))
+    throw Error("Browser rendered synthetic account credentials or email");
+
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(250);
+    const metrics = await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      const rect = dialog?.getBoundingClientRect();
+      return {
+        viewport: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        dialogLeft: rect?.left ?? null,
+        dialogRight: rect?.right ?? null,
+        dialogWidth: rect?.width ?? null,
+      };
+    });
+    if (metrics.documentWidth > width + 1 || metrics.bodyWidth > width + 1 ||
+        metrics.dialogLeft === null || metrics.dialogRight === null ||
+        metrics.dialogLeft < -1 || metrics.dialogRight > width + 1)
+      throw Error(`360 sheet overflow at ${width}px: ${JSON.stringify(metrics)}`);
+    await page.screenshot({ path: join(artifactsDir, `eut-admin-360-${width}.png`), fullPage: true });
+  }
+  if (externalSupabaseRequests.length)
+    throw Error(`Responsive QA attempted remote Supabase requests: ${externalSupabaseRequests.join(", ")}`);
+  console.log("PASS: authenticated 360° audit history and responsive layout at 390/768/1440; local Supabase only; screenshots saved.");
+} finally {
+  if (browser) await browser.close();
+  visualServer.kill("SIGTERM");
+}
+
