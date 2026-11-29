@@ -23,3 +23,10 @@ Home oficial, diretório, área do cliente e funil público compartilham correç
 4. Abrir atendimento depois da busca não pergunta a localidade novamente; contexto preservado.
 5. Falha/negação do GPS permite continuidade honesta, sem dados falsos; navegação nacional é explícita.
 6. Sem regressão em acesso, dados privados, solicitações, SEO, LPs históricas, teclado e mobile.
+
+## Rodada 1/5 — complemento postal da localização automática
+
+- No campo único de correção, uma cidade ou um CEP completo são alternativas, nunca perguntas obrigatórias em sequência. Somente CEP com oito dígitos digitado voluntariamente dispara consulta ao ViaCEP (provedor já usado no cadastro profissional).
+- O CEP da resposta deve corresponder exatamente ao consultado, com município, UF e ID IBGE validados no catálogo canônico. Bairro distintivo retornado pelo provedor é pré-selecionado e reutilizado em sessão, busca e atendimento; CEP genérico não inventa bairro. Respostas obsoletas ou incompatíveis não substituem a região anterior.
+- A consulta descarta rua, complemento, número e CEP antes de persistir a localidade. A busca pública e o formulário de orientação não exigem endereço residencial completo. Se um fluxo privado de execução realmente precisar de rua/número, fontes válidas e consentimento específico devem ser implementados nesse fluxo, sem enviar endereço a URLs públicas.
+- Continua indisponível a detecção confiável de bairro/rua diretamente por IP/operadora ou GPS da integração atual. A etapa postal complementa a detecção e não simula precisão.

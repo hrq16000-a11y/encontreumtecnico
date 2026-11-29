@@ -270,7 +270,7 @@ function TechniciansPage() {
             <div id="localidade-busca-diretorio" hidden={!locationOpen}>
               {locationOpen && <div className="grid gap-3">
                 <SearchMunicipalityChoice unified key={`filtro-cidade-${search.uf}-${filterResetRevision}`} id="filtro-cidade" uf={search.uf} city={search.cidade}
-                  onChange={(cidade, uf) => { rememberServiceLocality({city:cidade,uf,neighborhood:"",source:"manual"}); void update({ cidade, uf, bairro: "", regiao: "", prioridade: "regiao" }); trackFilter("cidade", cidade); closeLocationEditor(); }} />
+                  onChange={(cidade, uf, _id, bairro = "") => { rememberServiceLocality({city:cidade,uf,neighborhood:bairro,source:"manual"}); void update({ cidade, uf, bairro, regiao: "", prioridade: "regiao" }); trackFilter("cidade", cidade); closeLocationEditor(); }} />
                 <ManualSearchGps onLocated={area => { rememberServiceLocality({...area,source:"gps"}); void update({cidade:area.city,uf:area.uf,bairro:area.neighborhood,regiao:"",prioridade:"regiao"}); closeLocationEditor(); }} />
                 <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); closeLocationEditor(); }}>Consultar todo o Brasil</button>
               </div>}

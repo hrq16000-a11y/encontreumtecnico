@@ -29,7 +29,7 @@ describe("Busca compacta: filtros e perfis com privacidade", () => {
   });
 
   it("mantém filtros montados e reinicia apenas rascunhos dependentes quando a cidade muda", () => {
-    expect(page).toContain('rememberServiceLocality({city:cidade,uf,neighborhood:"",source:"manual"})');
+    expect(page).toContain('rememberServiceLocality({city:cidade,uf,neighborhood:bairro,source:"manual"})');
     expect(page).toContain('key={`filtro-cidade-${search.uf}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-bairro-${search.uf}-${search.cidade}-${filterResetRevision}`}');
     expect(page).toContain('key={`filtro-regiao-${search.uf}-${search.cidade}-${filterResetRevision}`}');

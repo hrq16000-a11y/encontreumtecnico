@@ -8,7 +8,7 @@ import { UnifiedMunicipalityChoice } from "./unified-municipality-choice";
  * never presented as a verified municipality or used to persist an IBGE ID. */
 export function SearchMunicipalityChoice(props: {
   id: string; uf: string; city: string; unified?: boolean;
-  onChange: (city: string, uf: string) => void;
+  onChange: (city: string, uf: string, municipalityId?: number, neighborhood?: string) => void;
 }) {
   return props.unified ? <UnifiedMunicipalityChoice {...props} /> : <LegacyMunicipalityChoice {...props} />;
 }
