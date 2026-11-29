@@ -260,3 +260,16 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - PR #602 tentou publicar a release isolada E2.1, mas o deployment `dpl_395i2yTaiY1bBpf7wuMNKLsowDFg` foi **CANCELED** por build step ignorado; não promoveu produção nem Lovable. A branch de release contém uma alteração adicional de JSON-LD ainda não publicada.
 - PR #600 permanece uma correção isolada de teste smoke; não duplicar nem misturar com esta migração.
 - Esta PR #595 incorpora a main #601 por merge normal e preserva os 93 arquivos próprios da reconciliação. Nenhum deployment foi disparado por esta integração.
+
+
+## Correção de checkpoint — shell administrativo publicado (29/11/2026)
+
+A observação anterior de que o READY ainda envolvia o `AdminWorkspace` dentro do `PageShell` comercial está **superada** para a rota administrativa oficial.
+
+- No Production READY #477 (`c20a6145e3c93f9004406be08befc14f6c2e2ab3`), `src/routes/admin.tsx` usa `AdminShell` sempre que a rota não está embutida no contexto histórico LP2. `PageShell` permanece somente no contexto LP2, que deve continuar preservado.
+- `src/components/admin-shell.tsx` publicado contém topbar administrativa sticky de 60 px, identidade/avatar autenticados, link “Ver site”, logout real, skip-link e breadcrumbs; a área administrativa fica separada da navegação pública.
+- `AdminNavigation` já possui sidebar, busca/favoritos/recentes e drawer mobile acessível transportado pela #610. Não reconstruir esses componentes.
+- Smoke HTTP atual: `/`, `/tecnicos`, `/servicos`, `/admin`, `/area-cliente` e `/area-tecnico` retornaram 200 no domínio oficial. HTTP 200 confirma entrega da rota, não autenticação nem QA visual.
+- A inspeção de código foi feita diretamente no SHA de produção, não inferida pela main. Os arquivos de shell e navegação publicados devem ser preservados.
+
+**Pendência real desta frente:** homologação visual autenticada do painel em 390/768/1440, inclusive estado de sessão/roles e navegação, quando houver preview autenticado acessível. A limitação de SSO do preview e o cancelamento do preview da #616 não autorizam forçar configuração de build. Corrigir apenas diferenças observadas; não recriar shell, topbar, breadcrumbs ou drawer.
