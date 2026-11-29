@@ -26,15 +26,16 @@ vi.mock("@supabase/supabase-js", () => ({
     from: (table: string) => {
       let start = 0;
       let end = 99;
+      let municipalityName = "";
       const query = {
         select: () => query,
         eq: () => query,
-        ilike: () => query,
+        ilike: (field: string, value: string) => { if (table === "eut_ibge_municipalities" && field === "name") municipalityName = value.replace(/%/g, ""); return query; },
         order: () => query,
         limit: () => {
           if (table === "eut_ibge_municipalities") {
             state.catalogLookups++;
-            return Promise.resolve({ data: state.catalogValid ? [{ id: 4106902, name: "Curitiba", uf: "PR" }] : [], error: null });
+            return Promise.resolve({ data: state.catalogValid ? (municipalityName === "Tubarão" ? [{ id: 4218707, name: "Tubarão", uf: "SC" }] : [{ id: 4106902, name: "Curitiba", uf: "PR" }]) : [], error: null });
           }
           return Promise.resolve({ data: [], error: null });
         },
@@ -120,7 +121,7 @@ describe("ordenação regional automática do diretório", () => {
     expect(state.catalogLookups).toBe(1);
     const ranked = await listApprovedTechnicians({ data: query({ cidade: "Tubarão", uf: "SC", prioridade: "regiao" }) });
     expect(ranked[0]?.city).toBe("Tubarão");
-    expect(state.catalogLookups).toBe(1);
+    expect(state.catalogLookups).toBe(2);
   });
 
   it("prioriza os técnicos de páginas posteriores antes de paginar os resultados globais", async () => {

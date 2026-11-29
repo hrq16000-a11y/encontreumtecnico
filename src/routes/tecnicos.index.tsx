@@ -8,7 +8,9 @@ import { PageShell, EmptyState } from "../components/page-placeholder";
 import { SponsoredPublicSlot } from "@/components/sponsored-public-slot";
 import { useActiveCategories, categoryLabel } from "@/hooks/use-active-categories";
 import { useActiveServices, serviceLabel } from "@/hooks/use-active-services";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
+import { rememberServiceLocality } from "@/lib/service-locality";
+import { AutomaticSearchGps, ManualSearchGps } from "@/components/manual-search-gps";
 import { useMunicipalities } from "@/hooks/use-municipalities";
 import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { normalizeChoice } from "@/lib/searchable-options";
@@ -16,8 +18,7 @@ import { DebouncedTextFilter } from "@/components/debounced-text-filter";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/search-municipality-choice";
 import { clearDirectoryPendingFilters } from "@/lib/pending-search-filter";
-import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
-import { technicianSearchAfterUfChange } from "@/lib/technician-search-uf-transition";
+import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 import { directoryServiceChoices } from "@/lib/technician-directory-service-choices";
 import { neighborhoodCatalogFor, neighborhoodOptions } from "@/lib/neighborhood-sources";
 import { groupTechniciansByDeclaredArea, localMatchLabel } from "@/lib/technician-local-ranking";
@@ -26,7 +27,8 @@ import { canShowLegacyArchive } from "../lib/legacy-archive-filters";
 import { useEffect, useRef, useState } from "react";
 import { prepareSearchAnalytics, recordSearch } from "@/lib/search-analytics";
 import { discoveryAnalyticsAllowed, trackDiscoveryEvent } from "@/lib/discovery-analytics";
-import { openFreeHelp } from "@/lib/free-search-help";
+import { guideDraftScope, openFreeHelp } from "@/lib/free-search-help";
+import { directoryTriageProblem } from "@/lib/triage-draft";
 import { ChevronDown, ListFilter, Search, ShieldCheck, SlidersHorizontal, UserRoundCheck, LifeBuoy, X } from "lucide-react";
 
 /** Small contextual help inside *filtered directory results*, not a second blog.
@@ -114,9 +116,19 @@ function TechniciansPage() {
   const [consentRevision, setConsentRevision] = useState(0);
   const [filterResetRevision, setFilterResetRevision] = useState(0);
   const [locationOpen, setLocationOpen] = useState(false);
+  const locationToggleRef = useRef<HTMLButtonElement>(null);
+  function closeLocationEditor() { setLocationOpen(false); requestAnimationFrame(() => locationToggleRef.current?.focus({preventScroll:true})); }
   const autoLocationApplied = useRef(false);
-  const { area: regionalHint } = useRegionalSuggestion();
-  const { cities: hintMunicipalities } = useMunicipalities(regionalHint?.uf ?? "");
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const restoreResultsFocus = useRef(false);
+  useEffect(() => {
+    if (!search.modalidade && restoreResultsFocus.current) {
+      restoreResultsFocus.current = false;
+      resultsHeadingRef.current?.focus();
+    }
+  }, [search.modalidade]);
+  const { area: regionalHint, loading: locating } = useServiceLocality();
+  const { cities: hintMunicipalities, loading: validatingHint, error: hintError } = useMunicipalities(regionalHint?.uf ?? "");
   const { cities: analyticsMunicipalities, error: analyticsMunicipalitiesError } = useMunicipalities(search.uf);
   useEffect(() => {
     if (autoLocationApplied.current || search.uf || search.cidade || search.bairro || search.regiao ||
@@ -124,7 +136,7 @@ function TechniciansPage() {
     const city = hintMunicipalities.find(item => normalizeChoice(item.name) === normalizeChoice(regionalHint.city));
     if (!city) return;
     autoLocationApplied.current = true;
-    void navigate({ search: prev => ({ ...prev, cidade: city.name, uf: city.uf, prioridade: "regiao", pagina: 1 }), replace: true });
+    void navigate({ search: prev => ({ ...prev, cidade: city.name, uf: city.uf, bairro: regionalHint.neighborhood, prioridade: "regiao", pagina: 1 }), replace: true });
   }, [regionalHint, hintMunicipalities, search.uf, search.cidade, search.bairro, search.regiao, search.prioridade, search.pagina, navigate]);
   // Keep advanced controls mounted to preserve debounced drafts while collapsed.
   const [showAdvanced, setShowAdvanced] = useState(
@@ -142,11 +154,12 @@ function TechniciansPage() {
   }, []);
   const prioritizeRegion = search.prioridade === "regiao" && Boolean(search.uf || search.cidade.trim());
   const hasDeclaredLocation = Boolean(search.uf || search.cidade.trim());
+  const operationalArea = { uf: search.uf, cidade: search.cidade, bairro: search.bairro, operational: prioritizeRegion || Boolean(search.cidade.trim() && !search.bairro.trim() && !search.regiao.trim()), modalidade: search.modalidade };
   const regionalGroups = prioritizeRegion
-    ? groupTechniciansByDeclaredArea(technicians, { uf: search.uf, cidade: search.cidade, bairro: search.bairro })
+    ? groupTechniciansByDeclaredArea(technicians, operationalArea)
     : null;
   const localCount = regionalGroups?.local.length ?? technicians.length;
-  const alternativesCount = regionalGroups ? regionalGroups.sameState.length + regionalGroups.otherStates.length : 0;
+  const alternativesCount = regionalGroups ? regionalGroups.radius.length + regionalGroups.nearby.length + regionalGroups.remote.length + regionalGroups.sameState.length + regionalGroups.otherStates.length : 0;
   useEffect(() => {
     if (search.pagina !== 1 || catalogLoading) return;
     // Wait for the official municipality list before recording a known UF.
@@ -172,18 +185,16 @@ function TechniciansPage() {
   const helpContext = { city: search.cidade, uf: search.uf, neighborhood: search.bairro,
     placement: "directory-results" };
 
-  useEffect(() => {
-    if (technicians.length > 0 || !searchArea || search.pagina > 1) return;
-    // One contextual invitation per browser tab; never nag on every filter.
-    const popup = window.setTimeout(() => {
-      try {
-        if (sessionStorage.getItem("eut-free-help-invite") === "seen") return;
-        sessionStorage.setItem("eut-free-help-invite", "seen");
-      } catch { /* Session storage unavailable: the button remains available. */ }
-      openFreeHelp({ ...helpContext, placement: "directory-empty" });
-    }, 850);
-    return () => window.clearTimeout(popup);
-  }, [technicians.length, searchArea, search.cidade, search.uf, search.bairro, search.servico, search.pagina]);
+  function openDirectoryHelp(placement = "directory-results") {
+    const initialProblem = directoryTriageProblem(search);
+    const scope = initialProblem ? guideDraftScope(search.especialidade) : undefined;
+    openFreeHelp({ ...helpContext, placement,
+      ...(initialProblem ? { initialProblem, mode: "managed" as const } : {}),
+      ...(scope ? { draftScope: scope } : {}),
+    });
+  }
+
+  // Empty results offer explicit help below; never steal focus while visitors refine filters.
 
   const specialty = categories.some((c) => c.slug === search.especialidade)
     ? search.especialidade
@@ -203,17 +214,24 @@ function TechniciansPage() {
     void update({ cidade: "", bairro: "", regiao: "", prioridade: "" });
   };
 
+  const considerRemote = () => {
+    // Explicit visitor opt-in. Preserve problem/category and requested area,
+    // but broaden the pool to professionals who actually declare remote support.
+    if (search.modalidade !== "remote") trackDiscoveryEvent("service_modality_selected", { modality: "remote" });
+    void update({ modalidade: "remote", prioridade: hasDeclaredLocation ? "regiao" : "nacional" });
+  };
+
   const clearAllFilters = () => {
     // Cancel pending same-tab drafts before remounting the debounced fields.
     // Otherwise a stale keystroke may repopulate a cleared search.
     clearDirectoryPendingFilters();
     setFilterResetRevision(value => value + 1);
-    update({ especialidade: "Todas", servico: "", uf: "", cidade: "", bairro: "", regiao: "", prioridade: "", modalidade: "" });
+    update({ especialidade: "Todas", servico: "", bairro: "", regiao: "", modalidade: "" });
   };
 
   return (
     <PageShell>
-      <section className="mx-auto max-w-6xl px-4 pb-12 pt-6 sm:pt-8">
+      <section className="eut-discovery-surface mx-auto max-w-6xl px-4 pb-12 pt-6 sm:pt-8">
         <div className="relative isolate overflow-hidden rounded-[28px] border border-brand-glow/20 bg-gradient-to-br from-brand-navy via-[#173d61] to-brand-navy px-5 py-7 text-brand-navy-foreground shadow-soft sm:px-8 sm:py-9">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-32 h-72 w-72 rounded-full bg-brand-glow/15 blur-3xl" />
           <span className="relative inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-brand-glow"><ListFilter className="h-4 w-4" aria-hidden="true" /> Diretório de profissionais</span>
@@ -245,25 +263,21 @@ function TechniciansPage() {
             {catalogLoading && <p role="status" className="text-xs text-muted-foreground">Carregando especialidades…</p>}
             {catalogError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar as especialidades. Você pode buscar por cidade.</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">{searchArea ? `Buscando em ${searchArea}` : "Localidade não informada"}</span>
-              <button type="button" aria-expanded={locationOpen} aria-controls="localidade-busca-diretorio"
+              <span className="text-sm font-medium text-foreground">{searchArea ? `Buscando em ${searchArea}` : locating ? "Identificando sua região…" : search.prioridade === "nacional" ? "Todo o Brasil (escolhido)" : "Região ainda não detectada"}</span>
+              <button type="button" ref={locationToggleRef} aria-expanded={locationOpen} aria-controls="localidade-busca-diretorio"
                 onClick={() => setLocationOpen(value => !value)} className="min-h-11 px-3 text-sm font-bold text-primary underline underline-offset-4">{locationOpen ? "Fechar localização" : "Alterar localização"}</button>
             </div>
-            <div id="localidade-busca-diretorio" className={locationOpen ? "grid gap-3 sm:grid-cols-2" : "hidden"}>
-          <div>
-            <label htmlFor="filtro-uf" className="text-xs font-medium text-muted-foreground">Estado (UF)</label>
-            <SearchableChoice id="filtro-uf" className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" value={search.uf} clearOnEdit={false}
-              options={[{value: "", label: "Todos os estados"}, ...BRAZIL_STATES.map(uf => ({value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf}))]}
-              onChange={(value) => { if (value !== search.uf) update(technicianSearchAfterUfChange(value, search.prioridade)); trackFilter("uf", value); }} />
-          </div>
-          <SearchMunicipalityChoice
-            key={`filtro-cidade-${search.uf}-${filterResetRevision}`}
-            id="filtro-cidade"
-            uf={search.uf} city={search.cidade}
-            onChange={(cidade, uf) => { update({ cidade, uf, bairro: "", regiao: "", prioridade: cidade && uf ? "regiao" : "" }); trackFilter("cidade", cidade); }}
-          />
-            <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); setLocationOpen(false); }}>Consultar todo o Brasil</button>
+            <div id="localidade-busca-diretorio" hidden={!locationOpen}>
+              {locationOpen && <div className="grid gap-3">
+                <SearchMunicipalityChoice unified key={`filtro-cidade-${search.uf}-${filterResetRevision}`} id="filtro-cidade" uf={search.uf} city={search.cidade}
+                  onChange={(cidade, uf, _id, bairro = "") => { rememberServiceLocality({city:cidade,uf,neighborhood:bairro,source:"manual"}); void update({ cidade, uf, bairro, regiao: "", prioridade: "regiao" }); trackFilter("cidade", cidade); closeLocationEditor(); }} />
+                <ManualSearchGps onLocated={area => { rememberServiceLocality({...area,source:"gps"}); void update({cidade:area.city,uf:area.uf,bairro:area.neighborhood,regiao:"",prioridade:"regiao"}); closeLocationEditor(); }} />
+                <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); closeLocationEditor(); }}>Consultar todo o Brasil</button>
+              </div>}
             </div>
+            {!searchArea && !locating && !validatingHint && (!regionalHint || hintError || (hintMunicipalities.length > 0 && !hintMunicipalities.some(item => normalizeChoice(item.name) === normalizeChoice(regionalHint.city)))) && !locationOpen && search.prioridade !== "nacional" && <AutomaticSearchGps onLocated={area => {
+              rememberServiceLocality({...area,source:"gps"}); void update({cidade:area.city,uf:area.uf,bairro:area.neighborhood,regiao:"",prioridade:"regiao"});
+            }} />}
           </div>
           <div className="mt-3">
             <label htmlFor="filtro-modalidade" className="text-xs font-semibold text-muted-foreground">Modalidade de atendimento (opcional)</label>
@@ -353,13 +367,13 @@ function TechniciansPage() {
           </div>
         </section>
         <SponsoredPublicSlot slotKey="search.top" routePath="/tecnicos" />
-        <div aria-live="polite" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-gradient-to-r from-brand-navy via-[#173d61] to-brand-navy px-5 py-4 text-brand-navy-foreground shadow-sm">
+        <div aria-live="polite" aria-atomic="true" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-gradient-to-r from-brand-navy via-[#173d61] to-brand-navy px-5 py-4 text-brand-navy-foreground shadow-sm">
           <div className="flex items-center gap-3">
             <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-brand-glow">
               <UserRoundCheck className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="text-lg font-extrabold text-white">{localCount} {localCount === 1 ? "profissional" : "profissionais"} {regionalGroups ? "associados à localidade nesta página" : "nesta página"}</h2>
+              <h2 ref={resultsHeadingRef} tabIndex={-1} className="text-lg font-extrabold text-white">{localCount} {localCount === 1 ? "profissional" : "profissionais"} {regionalGroups ? (localCount === 1 ? "associado à localidade nesta página" : "associados à localidade nesta página") : "nesta página"}</h2>
               <p className="text-xs text-white/80">{searchArea || "Em todo o Brasil"} · {regionalGroups ? `${alternativesCount} ${alternativesCount === 1 ? "alternativa de outra localidade" : "alternativas de outras localidades"} em seções separadas` : "Perfis públicos declarados"}</p>
             </div>
           </div>
@@ -376,7 +390,7 @@ function TechniciansPage() {
                       categories={categories}
                       services={services}
                       localMatch={hasDeclaredLocation ? localMatchLabel(t, {
-                        uf: search.uf, cidade: search.cidade, bairro: search.bairro,
+                        ...operationalArea,
                       }) : null}
                     />
                   </li>
@@ -401,7 +415,11 @@ function TechniciansPage() {
                 title="Nenhum técnico encontrado com estes filtros"
                 description={search.modalidade ? "Nenhum perfil elegível declarou esta modalidade para os filtros escolhidos. Outros profissionais podem não ter informado a modalidade; isso não confirma cobertura ou disponibilidade." : "Ainda não encontramos um profissional com perfil ativo para esta pesquisa. Você pode registrar sua necessidade ou, se é profissional, criar seu perfil no portal novo. Cadastros antigos em conferência não são apresentados como técnicos disponíveis."}
               />
-              {search.modalidade && <button type="button" onClick={() => void update({ modalidade: "" })}
+              {search.modalidade !== "remote" && <button type="button" onClick={considerRemote}
+                className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Consultar suporte remoto declarado
+              </button>}
+              {search.modalidade && <button type="button" onClick={() => { restoreResultsFocus.current = true; void update({ modalidade: "" }); }}
                 className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                 Ver todas as modalidades
               </button>}
@@ -418,7 +436,7 @@ function TechniciansPage() {
                     <h2 className="mt-2 text-xl font-bold text-white">Não encontrou técnico{searchArea ? " em " + searchArea : " para sua necessidade"}?</h2>
                     <p className="mt-2 max-w-xl text-sm text-white/85">Conte o que você precisa. Recebemos seu pedido de ajuda sem cobrar. Não há promessa de disponibilidade nem liberação de contato privado.</p>
                   </div>
-                  <button type="button" onClick={() => openFreeHelp(helpContext)}
+                  <button type="button" onClick={() => openDirectoryHelp()}
                     className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-white/90">
                     <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Pedir ajuda grátis
                   </button>
@@ -468,20 +486,24 @@ function TechniciansPage() {
               <section aria-label="Atendimento declarado na localidade pesquisada" className="space-y-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-foreground">Atendimento declarado {search.cidade.trim() ? `em ${search.cidade}${search.uf ? `/${search.uf}` : ""}` : `no estado ${search.uf}`}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil associado" : "perfis associados"} por cidade-base ou cobertura informada; isso não garante disponibilidade.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{localCount} {localCount === 1 ? "perfil associado" : "perfis associados"} por cidade-base ou cobertura municipal/estadual declarada; isso não garante disponibilidade.</p>
                 </div>
                 {regionalGroups.local.length > 0 ? renderCards(regionalGroups.local) : (
                   <div role="status" className="rounded-2xl border border-primary/25 bg-accent/50 p-5 sm:p-6">
-                    <h3 className="text-base font-bold text-foreground">Ainda não há técnico com atendimento declarado {search.cidade.trim() ? "nesta cidade" : "neste estado"}</h3>
+                    <h3 className="text-base font-bold text-foreground">{search.cidade.trim() && technicians.every(t => t.search_coverage?.municipalityId === undefined) ? "Município não confirmado no catálogo IBGE" : `Ainda não há técnico com atendimento declarado ${search.cidade.trim() ? "nesta cidade" : "neste estado"}`}</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">Você pode alterar a cidade ou pedir ajuda. Opções de outras localidades ficam separadas e só aparecem ao abrir as alternativas.</p>
                     <div className="mt-4 flex flex-wrap gap-2">
+              {search.modalidade !== "remote" && <button type="button" onClick={considerRemote}
+                className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Consultar suporte remoto declarado
+              </button>}
               {search.uf && search.cidade.trim() && (
                 <button type="button" onClick={broadenToState}
                   className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   Ampliar busca para todo o estado ({search.uf})
                 </button>
               )}
-                    <button type="button" onClick={() => openFreeHelp(helpContext)}
+                    <button type="button" onClick={() => openDirectoryHelp()}
                       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90">
                       <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Pedir ajuda para minha região
                     </button>
@@ -489,6 +511,27 @@ function TechniciansPage() {
                   </div>
                 )}
               </section>
+              {regionalGroups.radius.length > 0 && (
+                <details aria-label="Alternativas por raio declarado" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver opções pelo raio de deslocamento declarado</summary>
+                  <p className="text-sm text-muted-foreground">A distância em linha reta entre os centros municipais de referência do IBGE cabe no raio informado. Não é distância até você, trajeto rodoviário ou confirmação de atendimento nesta cidade.</p>
+                  {renderCards(regionalGroups.radius)}
+                </details>
+              )}
+              {regionalGroups.nearby.length > 0 && (
+                <details aria-label="Alternativas de municípios próximos" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver profissionais com cidade-base próxima</summary>
+                  <p className="text-sm text-muted-foreground">Municípios até 50 km entre centros de referência do IBGE. A proximidade não confirma cobertura, deslocamento, preço ou disponibilidade.</p>
+                  {renderCards(regionalGroups.nearby)}
+                </details>
+              )}
+              {regionalGroups.remote.length > 0 && (
+                <details aria-label="Alternativas de suporte remoto declarado" className="space-y-3 border-t border-border pt-6">
+                  <summary className="cursor-pointer font-bold text-primary">Ver opções de suporte remoto de outras localidades</summary>
+                  <p className="text-sm text-muted-foreground">Estes profissionais declaram suporte remoto. Confirme se o problema permite essa modalidade e se o profissional pode atender; não é cobertura presencial.</p>
+                  {renderCards(regionalGroups.remote)}
+                </details>
+              )}
               {regionalGroups.sameState.length > 0 && (
                 <details aria-label="Alternativas de outros municípios do estado" className="space-y-3 border-t border-border pt-6">
                   <summary className="cursor-pointer font-bold text-primary">Ver opções de outras cidades de {search.uf}</summary>

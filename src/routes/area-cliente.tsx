@@ -14,7 +14,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { LegacyAccountActivation } from "@/components/legacy-account-activation";
 import { CustomerLocationButton } from "@/components/customer-location-button";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { UnifiedMunicipalityChoice } from "@/components/unified-municipality-choice";
+import { rememberServiceLocality } from "@/lib/service-locality";
+import { placeKey } from "@/lib/location-labels";
+import { useServiceLocality } from "@/hooks/use-service-locality";
 import { ClientTechnicianPicker } from "@/components/client-technician-picker";
 import { SelectedTechnicianLoginHint } from "@/components/selected-technician-login-hint";
 import { consumeTriageDraft } from "@/lib/triage-draft";
@@ -73,7 +76,9 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
   const ownRows = accountScopedRows(rows, rowsOwnerId, roles.includes("cliente") ? user?.id : null);
   const { categories, loading: catalogLoading, error: catalogError } = useActiveCategories();
   const [form, setForm] = useState({ title: "", description: "", category: "", city: "", region: "" });
-  const { area: regionalHint } = useRegionalSuggestion();
+  const { area: regionalHint, loading: locating } = useServiceLocality();
+  const [locationEditor, setLocationEditor] = useState(false);
+  const localityUf = regionalHint && placeKey(regionalHint.city) === placeKey(form.city) ? regionalHint.uf : "";
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<ClientRequestStep>(1);
@@ -496,7 +501,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                 </h3>
                 <p className="mt-2 text-sm text-muted-foreground">
                   {step === 1 ? "Descreva o que aconteceu e selecione uma categoria. Não informe telefone ou endereço completo." :
-                    step === 2 ? "Preencha cidade e região aproximada. O GPS é opcional e solicita sua permissão." :
+                    step === 2 ? "Sua região é preenchida automaticamente quando disponível. Confira apenas se precisar corrigir." :
                     step === 3 ? (regionalRequest ? "Ninguém será avisado automaticamente. O pedido permanece no seu histórico privado." : "Você pode guardar o pedido só para você, ou compartilhar com o técnico selecionado mediante autorização.") :
                     "O pedido será salvo primeiro na sua área. Só será enviado ao técnico escolhido se você autorizar."}
                 </p>
@@ -527,15 +532,19 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
               )}
               {step === 2 && (
                 <div className="grid gap-4">
-                  {regionalHint && <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
-                    <strong className="text-foreground">Cidade sugerida: {regionalHint.city}/{regionalHint.uf}.</strong>
-                    {" "}Estimativa aproximada, não sua localização exata. Confira antes de enviar.
-                  </p>}
-                  <CustomerLocationButton onLocated={(area, source) => {
-                    // Automatic hints never override a city the client typed.
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+                    <p className="text-xs text-muted-foreground">Região do atendimento</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="text-foreground">{form.city ? form.city + (localityUf ? "/" + localityUf : "") + (form.region ? " · " + form.region : "") : locating ? "Identificando sua região…" : "Região ainda não detectada"}</strong>
+                      <button type="button" className="min-h-11 text-sm font-semibold text-primary underline" aria-expanded={locationEditor} onClick={() => setLocationEditor(value => !value)}>{locationEditor ? "Ocultar edição" : "Corrigir região"}</button>
+                    </div>
+                    {form.city && <p className="text-xs text-muted-foreground">Localidade reaproveitada. Corrija somente se o atendimento for em outro lugar.</p>}
+                  </div>
+                  {(!locating && !form.city.trim() || locationEditor) && <CustomerLocationButton autoIfGranted={!form.city.trim() && !locating && !locationEditor} onLocated={(area, source) => {
                     const nextForm = source === "automatic" && form.city.trim() ? form :
                       { ...form, city: area.city, region: area.neighborhood };
                     if (nextForm !== form) {
+                      rememberServiceLocality({...area,source:"gps"});
                       saveLiveDraft(nextForm, step);
                       setForm(nextForm);
                       if (clientRequestCityChanged(form.city, nextForm.city)) {
@@ -544,17 +553,21 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                       }
                       setShareNow(false);
                     }
-                  }} />
-                  <label className="text-sm font-medium text-foreground">Cidade do atendimento
-                    <input maxLength={80} className={input} value={form.city}
-                      autoComplete="address-level2" placeholder="Ex.: Curitiba"
-                      onChange={(e) => updateRequestField("city", e.target.value)} />
-                  </label>
-                  <label className="text-sm font-medium text-foreground">Bairro ou região aproximada (opcional)
-                    <input maxLength={120} className={input} value={form.region}
-                      autoComplete="address-level3" placeholder="Ex.: Centro"
-                      onChange={(e) => updateRequestField("region", e.target.value)} />
-                  </label>
+                  }} />}
+                  {locationEditor && <>
+                    <UnifiedMunicipalityChoice id="cliente-localidade" city={form.city} uf={localityUf}
+                      onChange={(city,uf,_id,bairro) => {
+                        const nextForm = {...form, city, region: bairro ?? (placeKey(city) === placeKey(form.city) ? form.region : "")};
+                        rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        if (bairro !== undefined) setLocationEditor(false);
+                        saveLiveDraft(nextForm,step); setForm(nextForm); setShareNow(false);
+                      }} />
+                    <label className="text-sm font-medium text-foreground">Bairro ou região aproximada (opcional)
+                      <input maxLength={80} className={input} value={form.region}
+                        autoComplete="address-level3" placeholder="Somente se necessário"
+                        onChange={(e) => updateRequestField("region", e.target.value)} />
+                    </label>
+                  </>}
                   <p className="text-xs text-muted-foreground">
                     Não precisamos do número da sua casa. A localização exata do GPS
                     não é armazenada nem compartilhada pelo portal.

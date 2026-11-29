@@ -2,6 +2,13 @@ name: EUT regional IP hint, privacy and smooth arrival
 on:
   pull_request:
     paths:
+      - 'src/lib/postal-locality.ts'
+      - 'src/lib/postal-locality.test.ts'
+      - 'src/components/unified-municipality-choice.test.tsx'
+      - 'src/lib/service-locality.ts'
+      - 'src/hooks/use-service-locality.ts'
+      - 'src/components/unified-municipality-choice.tsx'
+      - 'src/hooks/use-national-municipalities.ts'
       - 'src/lib/regional-suggestion.ts'
       - 'src/lib/regional-hint.functions.ts'
       - 'src/hooks/use-regional-suggestion.ts'
@@ -28,7 +35,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Coarse-region unit tests and GPS priority
-        run: bunx vitest run src/lib/regional-suggestion.test.ts src/lib/neighborhood-sources.test.ts
+        run: bunx vitest run src/lib/regional-suggestion.test.ts src/lib/neighborhood-sources.test.ts src/lib/service-locality.test.ts src/lib/postal-locality.test.ts src/components/unified-municipality-choice.test.tsx src/lib/home-official.test.tsx src/components/assistance-funnel.test.tsx
       - name: Privacy and no implicit GPS prompts
         run: |
           node --input-type=module <<'NODE'
@@ -43,9 +50,9 @@ jobs:
             if((server+'\n'+hook).includes(prohibited))throw Error('Unsafe location data access '+prohibited);
           }
           if(!cache.includes('sessionStorage')||!cache.includes('6 * 60 * 60 * 1000')||
-             !page.includes('useRegionalSuggestion()')||!page.includes('cityEditedByUser.current')||
-             !page.includes('<SearchMunicipalityChoice')||page.includes('CustomerLocationButton')||
-             !readFileSync('src/components/manual-search-gps.tsx','utf8').includes('autoIfGranted={false}'))
+             !page.includes('useServiceLocality()')||!readFileSync('src/hooks/use-service-locality.ts','utf8').includes('useRegionalSuggestion()')||!page.includes('cityEditedByUser.current')||
+             !page.includes('<SearchMunicipalityChoice unified')||page.includes('CustomerLocationButton')||
+             !readFileSync('src/components/manual-search-gps.tsx','utf8').includes('autoIfGranted={false}')||!readFileSync('src/components/customer-location-button.tsx','utf8').includes('permission.state === "granted"'))
             throw Error('Private six-hour coarse hint, silent suggestion or manual city correction missing');
           NODE
       - name: No WordPress live dependency

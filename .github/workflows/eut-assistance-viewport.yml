@@ -1,0 +1,33 @@
+name: EUT assistance viewport and virtual keyboard
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/eut-assistance-viewport.yml'
+      - 'scripts/eut-assistance-viewport-smoke.cjs'
+      - 'src/hooks/use-assistance-viewport*'
+      - 'src/components/free-search-help*'
+      - 'src/components/assistance-funnel*'
+      - 'src/styles.css'
+permissions:
+  contents: read
+jobs:
+  keyboard-viewport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked application dependencies
+        run: bun install --frozen-lockfile
+      - name: Install isolated Chromium test runner
+        run: |
+          mkdir -p "$RUNNER_TEMP/eut-keyboard"
+          cd "$RUNNER_TEMP/eut-keyboard"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install chromium
+      - name: Render actual viewport hook and stylesheet at 390 / 768 / 1440 px
+        run: NODE_PATH="$RUNNER_TEMP/eut-keyboard/node_modules" node scripts/eut-assistance-viewport-smoke.cjs

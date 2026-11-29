@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PublicSeoDirectory, PublicProfileConnections } from "./public-seo-discovery";
 import type { GraphProfile } from "@/lib/public-seo-graph";
 
@@ -31,6 +31,21 @@ describe("Diretórios públicos de cidades e categorias", () => {
     expect(screen.getByText("Quais serviços encontro em Curitiba/PR?")).toBeTruthy();
     expect(container.querySelector('[aria-current="page"]')?.textContent).toBe("Curitiba/PR");
     expect(container.querySelector('a[href^="tel:"], a[href^="mailto:"], a[href*="wa.me"]')).toBeNull();
+  });
+
+  it("abre Pedir ajuda na própria página e mantém href como fallback SSR", () => {
+    render(<PublicSeoDirectory heading="Técnicos em Curitiba/PR" summary="Perfis públicos" profiles={profiles} />);
+    const link = screen.getByRole("link", { name: "Pedir ajuda" });
+    expect(link.getAttribute("href")).toBe("/contato");
+    expect(link.getAttribute("aria-haspopup")).toBe("dialog");
+    const listener = vi.fn();
+    window.addEventListener("eut-open-free-help", listener);
+    try {
+      expect(fireEvent.click(link)).toBe(false);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0]?.[0].detail.mode).toBe("managed");
+      expect(document.activeElement).toBe(link);
+    } finally { window.removeEventListener("eut-open-free-help", listener); }
   });
 
   it("mostra foto pública ou iniciais nos perfis relacionados, preservando os links e a privacidade", () => {

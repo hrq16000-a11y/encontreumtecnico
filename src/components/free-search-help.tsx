@@ -9,15 +9,19 @@ import { showMobileQuickTabs } from "@/lib/navigation-safety";
 const LazyAssistanceFunnel = lazy(() =>
   import("./assistance-funnel").then(({ AssistanceFunnel }) => ({ default: AssistanceFunnel })),
 );
-import { contextualFreeHelp, type FreeHelpContext } from "@/lib/free-search-help";
+import type { FreeHelpContext } from "@/lib/free-search-help";
+import { resolvePublicHelpContext } from "@/lib/public-help-context";
+import { useAssistanceViewport } from "@/hooks/use-assistance-viewport";
+import { isolateAssistanceBackground, assistanceTabStops, restoreAssistanceFocus } from "@/lib/assistance-dialog-accessibility";
 
-/** Global guided service intake. Opens on explicit click or regional zero-results.
+/** Global guided service intake. Opens on explicit request, including contextual zero-results CTAs.
  * No free phone reveal, payment bypass or external WhatsApp jump.
  */
 export type IntakeWrapper = (context: FreeHelpContext, renderFunnel: (context: FreeHelpContext) => ReactNode) => ReactNode;
 
 export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger?: boolean; wrapIntake?: IntakeWrapper } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const match = useRouterState({ select: (state) => state.matches?.[state.matches.length - 1] });
   const hasMobileHelpTab = showMobileQuickTabs(pathname);
   // The technician Wizard has its own sticky mobile navigation at the bottom.
   // Keep the help dialog/event intact, but do not float a second CTA above it.
@@ -27,6 +31,10 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
   const [context, setContext] = useState<FreeHelpContext>({});
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Historical LPs keep their existing presentation and draft scopes.
+  const keyboardAware = !/^\/lp[234](?:\/|$)/.test(pathname);
+  useAssistanceViewport(open && keyboardAware, overlayRef);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const trackedOpen = useRef(false);
@@ -39,26 +47,35 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
   }, [open]);
   useEffect(() => {
     const onRequest = (event: Event) => {
-      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       const detail = (event as CustomEvent<FreeHelpContext>).detail;
       const explicit = detail && typeof detail === "object" ? detail : {};
-      setContext(contextualFreeHelp(explicit, pathname, window.location.search));
+      setContext(resolvePublicHelpContext(explicit, pathname, window.location.search, match));
       setOpen(true);
     };
     window.addEventListener("eut-open-free-help", onRequest);
     return () => window.removeEventListener("eut-open-free-help", onRequest);
-  }, [pathname]);
+  }, [pathname, match]);
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
+    const restoreBackground = keyboardAware && overlayRef.current ? isolateAssistanceBackground(overlayRef.current) : undefined;
+    const guardFocus = (event: FocusEvent) => {
+      const dialog = dialogRef.current;
+      if (dialog && !dialog.contains(event.target as Node)) (closeRef.current ?? dialog).focus({ preventScroll: true });
+    };
+    if (keyboardAware) document.addEventListener("focusin", guardFocus);
     const key = (event: KeyboardEvent) => {
+      if (keyboardAware && (event.defaultPrevented || event.isComposing)) return;
       if (event.key === "Escape") { setOpen(false); return; }
       if (event.key !== "Tab" || !dialogRef.current) return;
       const dialog = dialogRef.current;
       // Recalculate on each Tab: the lazy wizard changes its controls between steps.
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      const focusable = keyboardAware ? assistanceTabStops(dialog) : Array.from(dialog.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
       )).filter(element =>
         element.tabIndex >= 0 && !element.closest("[hidden], [inert]") &&
@@ -82,33 +99,36 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", key);
-      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
-      else triggerRef.current?.focus();
+      document.removeEventListener("focusin", guardFocus);
+      restoreBackground?.();
+      if (keyboardAware) restoreAssistanceFocus(returnFocusRef.current, triggerRef.current);
+      else if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus({ preventScroll: true });
+      else triggerRef.current?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, keyboardAware]);
   // Mobile quick tabs expose help without a floating button covering results.
   // Preserve the floating action on pages without tabs and on desktop.
   return (
     <>
       {showTrigger && !inAdmin && <button type="button" ref={triggerRef} aria-haspopup="dialog"
         aria-expanded={open} aria-controls="eut-free-help-dialog"
-        onClick={() => { returnFocusRef.current = triggerRef.current; setContext(contextualFreeHelp({ placement: "floating-help" }, pathname, window.location.search)); setOpen(true); }}
+        onClick={() => { returnFocusRef.current = triggerRef.current; setContext(resolvePublicHelpContext({ placement: "floating-help" }, pathname, window.location.search, match)); setOpen(true); }}
         className={"fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 min-h-12 items-center gap-2 rounded-full border border-white/30 bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-[0_14px_42px_-14px_rgba(7,28,57,.7)] transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none md:bottom-24 md:right-6 " + (hasMobileHelpTab || hasMobileTechnicianWizard ? "hidden md:inline-flex" : "inline-flex")}>
         <LifeBuoy className="h-5 w-5" aria-hidden="true" /> Preciso de ajuda
       </button>}
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/65 backdrop-blur-[3px] sm:items-center sm:p-4"
+        <div ref={overlayRef} className={"fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/65 backdrop-blur-[3px] sm:items-center sm:p-4" + (keyboardAware ? " eut-assistance-viewport" : "")}
           onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section id="eut-free-help-dialog" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
             aria-labelledby="eut-help-title"
             className="flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-2xl">
-            <div className="relative shrink-0 bg-gradient-to-r from-brand-navy to-primary px-4 py-3 text-white sm:px-5">
+            <div data-assistance-header className="relative shrink-0 bg-gradient-to-r from-brand-navy to-primary px-4 py-3 text-white sm:px-5">
               <button type="button" ref={closeRef} onClick={() => setOpen(false)}
                 aria-label="Fechar atendimento" className="absolute right-3 top-2 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
               <h2 id="eut-help-title" className="pr-12 text-lg font-extrabold leading-tight text-white">Solicitar atendimento</h2>
-              <p className="mt-1 pr-12 text-xs text-white/90">Descreva o problema; a equipe orientará você.</p>
+              <p data-assistance-subtitle className="mt-1 pr-12 text-xs text-white/90">Descreva o problema; a equipe orientará você.</p>
             </div>
             <div className="min-h-0 overflow-y-auto overscroll-contain" data-assistance-scroll>
             <Suspense fallback={
