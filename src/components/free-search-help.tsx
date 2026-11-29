@@ -9,13 +9,14 @@ import { showMobileQuickTabs } from "@/lib/navigation-safety";
 const LazyAssistanceFunnel = lazy(() =>
   import("./assistance-funnel").then(({ AssistanceFunnel }) => ({ default: AssistanceFunnel })),
 );
-import { type FreeHelpContext } from "@/lib/free-search-help";
+import { contextualFreeHelp, type FreeHelpContext } from "@/lib/free-search-help";
 
 /** Global guided service intake. Opens on explicit click or regional zero-results.
  * No free phone reveal, payment bypass or external WhatsApp jump.
  */
 export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean } = {}) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const compact = !/^\/lp[234](?:\/|$)/.test(pathname);
   const hasMobileHelpTab = showMobileQuickTabs(pathname);
   // The technician Wizard has its own sticky mobile navigation at the bottom.
   // Keep the help dialog/event intact, but do not float a second CTA above it.
@@ -39,12 +40,13 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
     const onRequest = (event: Event) => {
       returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const detail = (event as CustomEvent<FreeHelpContext>).detail;
-      setContext(detail && typeof detail === "object" ? detail : {});
+      const explicit = detail && typeof detail === "object" ? detail : {};
+      setContext(compact ? contextualFreeHelp(explicit, pathname, window.location.search) : explicit);
       setOpen(true);
     };
     window.addEventListener("eut-open-free-help", onRequest);
     return () => window.removeEventListener("eut-open-free-help", onRequest);
-  }, []);
+  }, [pathname, compact]);
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
@@ -89,7 +91,7 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
     <>
       {showTrigger && !inAdmin && <button type="button" ref={triggerRef} aria-haspopup="dialog"
         aria-expanded={open} aria-controls="eut-free-help-dialog"
-        onClick={() => { returnFocusRef.current = triggerRef.current; setContext({}); setOpen(true); }}
+        onClick={() => { returnFocusRef.current = triggerRef.current; setContext(compact ? contextualFreeHelp({ placement: "floating-help" }, pathname, window.location.search) : {}); setOpen(true); }}
         className={"fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-40 min-h-12 items-center gap-2 rounded-full border border-white/30 bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-[0_14px_42px_-14px_rgba(7,28,57,.7)] transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none md:bottom-24 md:right-6 " + (hasMobileHelpTab || hasMobileTechnicianWizard ? "hidden md:inline-flex" : "inline-flex")}>
         <LifeBuoy className="h-5 w-5" aria-hidden="true" /> Preciso de ajuda
       </button>}
@@ -98,22 +100,27 @@ export function FreeSearchHelp({ showTrigger = true }: { showTrigger?: boolean }
           onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
           <section id="eut-free-help-dialog" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
             aria-labelledby="eut-help-title"
-            className="max-h-[94dvh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-3xl">
-            <div className="relative bg-gradient-to-r from-brand-navy to-primary p-5 text-white sm:p-6">
+            className={"max-h-[94dvh] w-full overflow-y-auto rounded-t-3xl border border-border bg-card shadow-2xl sm:max-w-xl sm:rounded-3xl " + (compact ? "overscroll-contain" : "")}>
+            <div className={compact ? "sticky top-0 z-20 bg-brand-navy px-4 py-3 text-white sm:px-6" : "relative bg-gradient-to-r from-brand-navy to-primary p-5 text-white sm:p-6"}>
               <button type="button" ref={closeRef} onClick={() => setOpen(false)}
-                aria-label="Fechar atendimento" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                aria-label="Fechar atendimento" className={"absolute right-4 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white " + (compact ? "top-2" : "top-4")}>
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
-              <span className="text-xs font-bold uppercase tracking-widest text-white/85">Atendimento inteligente</span>
-              <h2 id="eut-help-title" className="mt-2 pr-10 text-2xl font-black text-white">Precisou de um técnico? Encontrou o caminho.</h2>
-              <p className="mt-2 text-sm text-white/85">Escolha acesso direto ou suporte da equipe. Sem divulgação de telefones privados.</p>
+              {compact ? <>
+                <h2 id="eut-help-title" className="pr-14 text-lg font-bold text-white">Solicitar atendimento</h2>
+                <p className="pr-14 text-xs text-white/85">Sem cobrança nesta etapa.</p>
+              </> : <>
+                <span className="text-xs font-bold uppercase tracking-widest text-white/85">Atendimento inteligente</span>
+                <h2 id="eut-help-title" className="mt-2 pr-10 text-2xl font-black text-white">Precisou de um técnico? Encontrou o caminho.</h2>
+                <p className="mt-2 text-sm text-white/85">Escolha acesso direto ou suporte da equipe. Sem divulgação de telefones privados.</p>
+              </>}
             </div>
             <Suspense fallback={
               <div role="status" aria-live="polite" className="px-5 py-8 text-sm text-muted-foreground">
                 Carregando atendimento seguro…
               </div>
             }>
-              <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} onClose={() => setOpen(false)} />
+              <LazyAssistanceFunnel key={JSON.stringify(context)} context={context} compact={compact} onClose={() => setOpen(false)} />
             </Suspense>
           </section>
         </div>

@@ -112,6 +112,34 @@ describe("Funil flutuante de atendimento", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fechar atendimento" }));
     expect(document.activeElement).toBe(mobileHelp);
   });
+  it("devolve foco ao CTA contextual que abriu o atendimento após Escape", () => {
+    render(<><button type="button" onClick={() => openFreeHelp({ city: "Curitiba" })}>Ajuda contextual</button><FreeSearchHelp /></>);
+    const opener = screen.getByRole("button", { name: "Ajuda contextual" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Fechar atendimento" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("usa o botão flutuante quando o CTA contextual é removido", () => {
+    routeState.pathname = "/tecnicos/tecnico-exemplo";
+    const contextual = <button type="button" onClick={() => openFreeHelp({ city: "Curitiba" })}>Ajuda contextual removível</button>;
+    const { rerender } = render(<><div>{contextual}</div><FreeSearchHelp /></>);
+    const opener = screen.getByRole("button", { name: "Ajuda contextual removível" });
+    const fallback = screen.getByRole("button", { name: /preciso de ajuda/i });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    rerender(<><div /><FreeSearchHelp /></>);
+    expect(opener.isConnected).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar atendimento" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(fallback);
+  });
+
   it("recebe contexto regional do fluxo sem resultados", async () => {
     render(<FreeSearchHelp />);
     act(() => openFreeHelp({ city: "Curitiba", uf: "PR", service: "redes" }));
@@ -135,5 +163,25 @@ describe("Funil flutuante de atendimento", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     expect((input as HTMLTextAreaElement).value).toBe("Problema descrito, não perder");
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("H3: entrada contextual e preservação das LPs", () => {
+  it("leva a região da pesquisa para o CTA flutuante", async () => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/tecnicos?cidade=Curitiba&uf=PR");
+      render(<FreeSearchHelp />);
+      fireEvent.click(screen.getByRole("button", {name:/preciso de ajuda/i}));
+      expect((await screen.findByTestId("guided-funnel")).textContent).toContain("Curitiba");
+      expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
+    } finally { window.history.replaceState(null, "", original); }
+  });
+  it.each(["/lp2","/lp3","/lp4"])("mantém a apresentação existente em %s", async pathname => {
+    routeState.pathname = pathname;
+    render(<FreeSearchHelp />);
+    act(() => openFreeHelp({city:"Curitiba"}));
+    expect(screen.getByRole("heading", {name:/Precisou de um técnico/})).toBeTruthy();
+    expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
   });
 });

@@ -260,3 +260,29 @@ describe("Localidade do atendimento guiado", () => {
     });
   });
 });
+
+describe("H3: funil contextual compacto", () => {
+  it("aproveita serviço canônico e localidade IBGE, permite edição e move o foco para a etapa", async () => {
+    render(<AssistanceFunnel compact context={{mode:"managed", categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks", city:"Curitiba", uf:"PR", serviceModality:"remote", initialProblem:"Notebook reinicia durante o trabalho"}} onClose={vi.fn()} />);
+    expect((screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement).value).toBe("Formatação de notebooks");
+    expect(screen.getByText("Suporte remoto")).toBeTruthy();
+    expect((screen.getByRole("textbox", {name:/Qual problema/}) as HTMLTextAreaElement).value).toBe("Notebook reinicia durante o trabalho");
+    fireEvent.click(screen.getByRole("button", {name:/Continuar/}));
+    expect(document.activeElement).toBe(screen.getByRole("heading", {name:/Onde podemos ajudar/}));
+    expect(screen.getByText("Curitiba/PR")).toBeTruthy();
+    expect(screen.queryByRole("combobox", {name:"Estado (UF)"})).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Alterar localidade"}));
+    expect((screen.getByRole("combobox", {name:"Estado (UF)"}) as HTMLInputElement).value).toBe("PR");
+    expect((screen.getByRole("combobox", {name:"Município selecionado"}) as HTMLSelectElement).value).toBe("4106902");
+    fireEvent.click(screen.getByRole("button", {name:"Confirmar localidade"}));
+    expect(screen.getByText("Curitiba/PR")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name:"Voltar ao problema"}));
+    expect(document.activeElement).toBe(screen.getByRole("heading", {name:"O que você precisa?"}));
+  });
+
+  it("não preenche serviço inativo ou município sem correspondência oficial", () => {
+    render(<AssistanceFunnel compact context={{mode:"managed", categorySlug:"inexistente", serviceSlug:"inexistente", city:"Cidade inventada", uf:"PR"}} onClose={vi.fn()} />);
+    expect((screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", {name:/Continuar/})).toHaveProperty("disabled", true);
+  });
+});
