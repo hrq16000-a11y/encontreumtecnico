@@ -55,6 +55,30 @@ export function extractDeclaredLocation(description: string): { city: string; re
   };
 }
 
+/** Additional spelling and symptom vocabulary for the opt-in direct search.
+ * Keys are existing catalogue slugs, not a second list of selectable services.
+ * The legacy triage contract remains unchanged (including frozen LP consumers).
+ */
+const DISCOVERY_SYNONYMS: Partial<Record<(typeof CATALOG_CATEGORIES)[number], readonly string[]>> = {
+  computadores: ["computadores", "notebooks", "laptops", "pcs", "microcomputador"],
+  software: ["recuperar arquivos", "recuperacao de dados", "arquivos apagados", "perdi meus arquivos"],
+  redes: ["wi fi", "redes", "rede empresarial", "rede local", "roteadores"],
+  impressoras: ["impressoras", "nao imprime", "imprimir", "puxa papel", "papel atolado"],
+  cftv: ["camera", "gravador de cameras", "seguranca eletronica"],
+  climatizacao: ["ar condicionado", "ar condicionados"],
+  comunicacoes: ["interfones", "ramais"],
+};
+
+/** Keep every matching category so a mixed symptom can show alternatives. */
+export function discoverySignalCategories(description: string): string[] {
+  const words = normalized(description).replace(/[-‐‑–—]/g, " ");
+  return CATALOG_CATEGORIES.filter(category =>
+    [...SIGNALS[category], ...(DISCOVERY_SYNONYMS[category] ?? [])].some(signal =>
+      new RegExp("(^|[^a-z0-9])" + normalized(signal).replace(/[-‐‑–—]/g, " ") + "([^a-z0-9]|$)").test(words),
+    ),
+  );
+}
+
 export function triageLocally(description: string): LocalTriage {
   const words = normalized(description);
   const ranked = CATALOG_CATEGORIES.map((category, order) => ({

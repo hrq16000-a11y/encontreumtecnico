@@ -10,7 +10,7 @@ import { useActiveCategories, categoryLabel } from "@/hooks/use-active-categorie
 import { useActiveServices, serviceLabel } from "@/hooks/use-active-services";
 import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
 import { useMunicipalities } from "@/hooks/use-municipalities";
-import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
+import { discoveryChoices, rankDiscoverySuggestions, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { normalizeChoice } from "@/lib/searchable-options";
 import { DebouncedTextFilter } from "@/components/debounced-text-filter";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
@@ -234,7 +234,8 @@ function TechniciansPage() {
             <label htmlFor="filtro-especialidade" className="text-xs font-semibold text-muted-foreground">Serviço ou especialidade</label>
             <SearchableChoice id="filtro-especialidade" value={search.servico ? "service:" + search.servico : specialty === "Todas" ? "" : specialty}
               options={[{ value: "", label: "Todas as categorias" }, ...choices]} clearOnEdit={false}
-              placeholder="Ex.: câmeras, notebook, Wi-Fi"
+              rankOptions={(options, query) => rankDiscoverySuggestions(options, query, categories, services)}
+              placeholder="Ex.: meu notebook não liga"
               onChange={value => {
                 const label = choices.find(option => option.value === value)?.label ?? "";
                 const selection = resolveDiscoveryChoice(choices, label, value, categories, services);
