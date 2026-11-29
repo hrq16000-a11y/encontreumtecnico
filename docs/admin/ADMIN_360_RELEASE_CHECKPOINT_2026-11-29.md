@@ -189,3 +189,13 @@ A main no início desta conciliação era `8da70b12e1f320080b36f026814bd87385bef
 Para o ciclo específico A1.8/triagem/Admin 360°, quatro frentes imediatas permanecem: (1) ativação segura A1.9; (2) H4C/Sheets; (3) homologação visual autenticada e ajustes residuais do shell já publicado; (4) consolidação funcional Admin 360° e QA/publicação seletiva. A1.8 e triagem H4B não devem ser reimplementadas.
 
 A contagem de sete rodadas principais do checkpoint de crescimento (P2, P3, E2, E3, E4, P4 e continuidade R1) pertence ao roadmap maior e não deve ser somada às quatro frentes imediatas nem tratada como duplicação desta ordem.
+
+
+## Sincronização final após a conciliação documental (29/11/2026, 23:09 UTC)
+
+- A main recebeu três adendos documentais posteriores ao checkpoint `8da70b12e1f320080b36f026814bd87385bef6ef`: correção do shell Admin 360, atualização histórica H4B da triagem e preflight A1.9/coordenação.
+- **#595:** merge de sincronização `23d007390155721b381abfab658b6daa6563bc86`, preservando os 98+ linhas adicionais do roteiro da candidata e acrescentando a correção de shell da main. Comparação no instante do merge: 20 à frente / 0 atrás. Guardian SUCCESS; CI, P0 e OTP local seguem em execução nos runs `46321671072`, `46321671063` e `46321671081`.
+- **#555:** merge de sincronização `c957b4b43f2c4fe8926bc253f59fc4442784b821`; 10 à frente / 0 atrás. Guardian SUCCESS (`46321671444`). O último CI/friendly error pages verde é o HEAD anterior; o último merge foi documental e não mudou o adaptador, Apps Script ou servidor.
+- As branches continuam Draft e não foram integradas à main. #595 permanece NO-GO para cutover sem backup/restore e paridade; #555 permanece desativada sem OAuth, retenção/corte temporal e piloto sintético.
+- A sincronização preservou a linha de código, os arquivos funcionais e os históricos das duas candidatas. O próximo avanço deve aguardar os gates que foram disparados, não repetir a conciliação Git.
+- A triagem H4B e o shell AdminShell foram confirmados na Production READY #477 por inspeção de código. A triagem pública permanece sem necessidade de reconstrução; a homologação visual autenticada do Admin 360 continua pendente.
