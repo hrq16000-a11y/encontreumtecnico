@@ -201,6 +201,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
   const [pageSize, setPageSize] = useState<PageSize>(LIST_SIZE);
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
+  const lastReturnRevision = useRef(returnRevision);
   const [response, setResponse] = useState<UnifiedPage | null>(null);
   const [missingRpc, setMissingRpc] = useState(false);
   const [clientEditor, setClientEditor] = useState<{ recordId: string | null } | null>(null);
@@ -217,6 +218,18 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     setLoading(true);
     setResponse(null); // Never expose actions for a stale filtered page.
     setError(false);
+    // Reopening after an administrative operation must not reuse a boundary
+    // derived from the previous ordering or membership of the directory.
+    if (lastReturnRevision.current !== returnRevision) {
+      lastReturnRevision.current = returnRevision;
+      setEditingRegistryKey(null);
+      setSavedMessage(null);
+      if (page !== 0 || cursors.length !== 1) {
+        setCursors([null]);
+        setPage(0);
+        return;
+      }
+    }
     const cursor = cursors[page] ?? null;
     void Promise.resolve(adminDb.rpc("eut_admin_users_unified_360", {
       _search: search, _state: state, _role: role, _limit: pageSize,
@@ -343,7 +356,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <p>Ordenação: nome A–Z (lista completa)</p>
       {search && <p className="min-w-0 break-all">Busca aplicada: <strong>{search}</strong></p>}
-      <button type="button" disabled={loading} onClick={() => { clearPage(); setRefresh((value) => value + 1); }}
+      <button type="button" disabled={loading} onClick={() => { firstPage(); setRefresh((value) => value + 1); }}
         className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold disabled:opacity-40">Atualizar lista</button>
     </div>
     {savedMessage && <p role="status" className="rounded-lg border border-border p-3 text-sm">{savedMessage}</p>}
@@ -354,7 +367,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     </p>
     {error && <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
       Não foi possível confirmar a consulta administrativa. A sessão e as permissões permanecem protegidas.
-      <button type="button" onClick={() => setRefresh((value) => value + 1)}
+      <button type="button" onClick={() => { firstPage(); setRefresh((value) => value + 1); }}
         className="ml-3 min-h-10 rounded-lg border border-input px-3 font-semibold">Tentar novamente</button>
     </div>}
     {!error && !loading && response?.items.length === 0 &&
@@ -455,9 +468,8 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
                 recordKey={editableRegistryKey} name={item.name}
                 onCancel={() => setEditingRegistryKey(null)}
                 onSaved={(message) => {
-                  setEditingRegistryKey(null);
+                  firstPage();
                   setSavedMessage(message);
-                  setResponse(null);
                   setRefresh((value) => value + 1);
                 }} />
             </Suspense>}
