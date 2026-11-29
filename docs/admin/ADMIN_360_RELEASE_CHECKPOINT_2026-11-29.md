@@ -49,9 +49,9 @@ Os gates de CI e de controle administrativo da candidata foram aprovados. A veri
 - As variáveis de ativação `EUT_ADMIN_CLIENTS` não estão configuradas no projeto Vercel.
 - Portanto, a A1.8 não pode ser declarada operacional em produção.
 
-A PR #595 permanece em Draft, com trabalho de reconciliação do histórico de migrations e baselines SQL. Sua base registrada ainda é `9ccaa66ea4b649a8a978e070fde532f3deab74e4`, anterior à `main` atual. Reconciliar a base antes de qualquer integração.
+A PR #595 permanece em Draft para concluir o histórico de migrations e baselines SQL. A base histórica registrada era `9ccaa66ea4b649a8a978e070fde532f3deab74e4`, mas a branch já foi reconciliada por merge de dois pais com a `main` vigente `79d2e8cab2e987570bb3c1ea484dae34065b8622` (HEAD `a2aa03753fc29e1782fedd7f3bb0af75fc519efd`, 15 commits à frente e zero atrás). CI, P0 e OTP local passaram; não há pendência de alinhamento Git.
 
-**Bloqueio de segurança:** não foi localizado um backup completo e restaurável nas fontes conectadas consultadas. A autorização para preparar a migração não substitui a evidência de backup, procedimento de restauração e compatibilidade com o banco produtivo. Não aplicar DDL, ativar flags ou expor telas dependentes até que esses gates sejam satisfeitos.
+**Bloqueio de segurança:** projeto oficial Supabase `Encontre um Técnico Admin`, ref `pqtzhctvjbfcunmrvxne`, conexão `Encontre1Tecnico`, região `sa-east-1`, PostgreSQL 17.11; organização no plano Free. A leitura atual confirmou 86 migrations registradas e a branch de desenvolvimento `main` em `MIGRATIONS_FAILED`. Não foi comprovado backup lógico externo restaurável nem teste de restauração. O pacote alcança objetos de `auth`, `storage`, funções, triggers, FKs e RLS; dump parcial de `public` não basta. Não executar `db push`, `migration repair`, reset de branch, DDL, escrita ou ativação produtiva.
 
 ## Google Sheets / CRM — ativação pendente
 
@@ -75,8 +75,8 @@ O Supabase permanece como fonte primária de verdade; o Sheets é uma projeção
 
 ## Próximas ações objetivas
 
-1. Obter e verificar um backup restaurável do Supabase produtivo; documentar restauração e rollback.
-2. Reconciliar a PR #595 com a `main` vigente e validar o replay em banco descartável, sem tocar no banco produtivo.
+1. Obter um backup lógico externo restaurável do projeto `pqtzhctvjbfcunmrvxne` e documentar restauração/rollback; confirmar que o backup cobre `auth`, `storage`, funções, triggers, FKs e RLS.
+2. Comparar integralmente os cinco baselines com os objetos produtivos e revalidar o replay em banco descartável; a reconciliação Git da #595 já está concluída.
 3. Só então planejar a ativação A1.8, com diff de DDL, dependências, autorização de execução e QA autenticado isolado.
 4. Configurar o Apps Script e o token de pull em canais seguros; aprovar retenção e corte temporal; testar sincronização sintética e idempotente.
 5. Confirmar persistência, painel administrativo e sincronização com a planilha antes de declarar a integração operacional.
