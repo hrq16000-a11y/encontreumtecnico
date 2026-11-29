@@ -3,6 +3,7 @@ import { Lp4Shell } from "./shell";
 import { Lp4SearchConsole, type Lp4ConsoleHelp } from "./search-console";
 import { Lp4Discovery, type Lp4Intent } from "./discovery";
 import { Lp4Modalities } from "./modalities";
+import { Lp4Knowledge } from "./knowledge";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { useCallback, useRef, useState } from "react";
@@ -47,6 +48,7 @@ export function Lp4Home() {
       {preview && <Lp4RegionalPreview key={JSON.stringify(preview.filters)} request={preview} categories={catalog.categories} />}
       <Lp4Discovery categories={catalog.categories} loading={catalog.loading} error={catalog.error} onChoose={choose} />
       <Lp4Modalities onChoose={choose} />
+      <Lp4Knowledge />
     </Lp4Shell>
   );
 }

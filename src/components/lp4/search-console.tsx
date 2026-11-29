@@ -10,7 +10,7 @@ import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { openFreeHelp, type FreeHelpContext } from "@/lib/free-search-help";
 import { SERVICE_MODALITIES, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
-import { getEnrichedServiceCategory } from "@/lib/service-catalog";
+import { lp4GuideFor } from "./knowledge";
 import { analyzeLp4Problem, LP4_TRIAGE_MAX, LP4_TRIAGE_MIN, type Lp4Triage } from "./triage";
 import type { Lp4Intent } from "./discovery";
 import type { RegionalPreviewRequest } from "./regional-preview";
@@ -55,6 +55,7 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
   const catalogReady = !categoriesLoading && !categoriesError;
   const suggestion = triage?.kind === "known" && catalogReady &&
     categories.some(item => item.slug === triage.category && item.label === triage.label) ? triage : null;
+  const relatedGuide = suggestion ? lp4GuideFor(suggestion.category) : null;
   const triageUnavailable = triage?.kind === "unavailable" || (triage?.kind === "known" && !suggestion);
 
   const selected = choice === ALL ? { especialidade: ALL, servico: "" }
@@ -239,7 +240,8 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
             </div>
             {suggestion && <div className="lp4-triage-actions">
               <button type="button" className="lp4-search-text-button" onClick={useSuggestedCategory}>Usar categoria na busca <ArrowRight size={15} aria-hidden="true" /></button>
-              {getEnrichedServiceCategory(suggestion.category) && <Link to="/servicos/$categoria" params={{categoria: suggestion.category}}>Conhecer a especialidade</Link>}
+              {relatedGuide && <Link to="/servicos/$categoria" params={{categoria: relatedGuide.category.slug}} className="lp4-triage-guide" target="_blank" rel="noopener noreferrer"><BookOpenText size={16} aria-hidden="true" /><span>Guia da especialidade: {relatedGuide.guide.title} (nova aba)</span></Link>}
+              <a href="#lp4-custos">Entender os custos do atendimento</a>
               <button type="button" className="lp4-search-text-button" onClick={() => { setTriage(null); setExampleCategory(""); document.getElementById("lp4-problem")?.focus(); }}>Descartar sugestão</button>
             </div>}
           </div>}
