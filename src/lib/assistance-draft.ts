@@ -1,10 +1,32 @@
 import type { AssistanceMode } from "./assistance-intent";
+import type { FreeHelpContext } from "./free-search-help";
+
+type DraftOrigin = Pick<FreeHelpContext, "mode" | "service" | "initialProblem" | "city" | "uf" | "neighborhood">;
+const originFields = ["mode", "service", "initialProblem", "city", "uf", "neighborhood"] as const;
+
+/** Compare the opening intent, not fields the visitor subsequently edited. */
+export function assistanceDraftOrigin(context: FreeHelpContext): DraftOrigin {
+  const { mode, service, initialProblem, city, uf, neighborhood } = context;
+  return { ...(mode ? { mode } : {}), ...(service ? { service } : {}), ...(initialProblem ? { initialProblem } : {}), ...(city ? { city } : {}), ...(uf ? { uf } : {}), ...(neighborhood ? { neighborhood } : {}) };
+}
+
+export function matchingAssistanceDraft(draft: AssistanceDraft | null, context: FreeHelpContext): AssistanceDraft | null {
+  if (!draft) return null;
+  const origin = assistanceDraftOrigin(context);
+  if (draft.origin) return originFields.every(field => (draft.origin?.[field] || "") === (origin[field] || "")) ? draft : null;
+  // Legacy drafts have no opening intent. Resume scoped drafts, but do not
+  // let an unrelated generic draft override an explicitly supplied context.
+  if (context.draftScope || context.technicianId) return draft;
+  const legacy = { ...draft, initialProblem: draft.problem };
+  return originFields.every(field => !origin[field] || !legacy[field] || origin[field] === legacy[field]) ? draft : null;
+}
 
 /** A reload-safe draft for the PUBLIC intake wizard only.
  * One tab, 45-minute TTL, scoped to a public technician ID, portal-help intent or service category.
  * Never stores passwords, GPS coordinates, payment data or the consent flag.
  */
 export type AssistanceDraft = {
+  origin?: DraftOrigin;
   mode: AssistanceMode | null;
   step: number;
   name: string;
@@ -45,6 +67,7 @@ export function readAssistanceDraft(scope?: string, storage?: Storage, now = Dat
         obj.step < 0 || obj.step > 2 ||
         fields.some(field => typeof obj[field] !== "string")) return null;
     return {
+      ...(obj.origin && typeof obj.origin === "object" && originFields.every(field => obj.origin?.[field] === undefined || typeof obj.origin?.[field] === "string") ? { origin: assistanceDraftOrigin(obj.origin) } : {}),
       mode: obj.mode as AssistanceMode | null,
       step: obj.step,
       name: String(obj.name).slice(0, 100),

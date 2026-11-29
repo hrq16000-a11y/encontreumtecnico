@@ -14,7 +14,7 @@ import type { ChoiceOption } from "@/lib/searchable-options";
 import { MunicipalityPicker } from "@/components/municipality-picker";
 import { placeKey } from "@/lib/location-labels";
 import type { FreeHelpContext } from "@/lib/free-search-help";
-import { clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "@/lib/assistance-draft";
+import { assistanceDraftOrigin, matchingAssistanceDraft, clearAssistanceDraft, readAssistanceDraft, saveAssistanceDraft, type AssistanceDraft } from "@/lib/assistance-draft";
 
 const input = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const services = ["Computadores e notebooks", "Redes e Wi-Fi", "CFTV e segurança", "Impressoras", "Sistemas e software", "Climatização", "Automação", "Comunicações e telefonia", "Outro serviço"];
@@ -30,7 +30,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const { area: suggested } = useRegionalSuggestion();
   // Resume only the draft keyed to this intent (portal, category, technician or legacy general).
   const draftScope = context.draftScope ?? context.technicianId;
-  const [restored] = useState(() => readAssistanceDraft(draftScope));
+  const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
+  const [origin] = useState(() => assistanceDraftOrigin(context));
   const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? null);
   const [step, setStep] = useState(restored?.step ?? (context.mode ? 1 : 0));
   const [name, setName] = useState(restored?.name ?? "");
@@ -69,8 +70,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [savedWhatsAppLead, setSavedWhatsAppLead] = useState<SavedAssistanceLead | null>(null);
   const [error, setError] = useState("");
   const cityEdited = useRef(Boolean(restored || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ mode, step, name, email, service, when, problem, city, uf, neighborhood });
-  latestDraft.current = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+  const latestDraft = useRef<AssistanceDraft>({ origin, mode, step, name, email, service, when, problem, city, uf, neighborhood });
+  latestDraft.current = { origin, mode, step, name, email, service, when, problem, city, uf, neighborhood };
   function preserve(patch: Partial<AssistanceDraft>) {
     latestDraft.current = { ...latestDraft.current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -81,10 +82,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+    const draft = { origin, mode, step, name, email, service, when, problem, city, uf, neighborhood };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, mode, step, name, email, service, when, problem, city, uf, neighborhood, sent]);
+  }, [context.draftScope, context.technicianId, origin, mode, step, name, email, service, when, problem, city, uf, neighborhood, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim()) return;
