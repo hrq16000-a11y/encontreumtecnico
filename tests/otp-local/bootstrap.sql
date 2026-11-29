@@ -3,8 +3,8 @@
 \set ON_ERROR_STOP on
 DO $otp_bootstrap$
 BEGIN
-  IF to_regclass('eut_migration') IS NULL
-     OR to_regclass('eut_moderation') IS NULL
+  IF to_regnamespace('eut_migration') IS NULL
+     OR to_regnamespace('eut_moderation') IS NULL
      OR to_regclass('eut_moderation.blocked_accounts') IS NULL
      OR to_regclass('eut_moderation.blocked_phones') IS NULL
      OR to_regclass('public.eut_technician_private_contacts') IS NULL

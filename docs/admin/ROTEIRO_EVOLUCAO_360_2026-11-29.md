@@ -219,3 +219,10 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - A leitura read-only do catálogo produtivo confirmou que `formatacao` pertence à categoria `software`, e que o serviço de Wi-Fi é `configuracao-wifi` na categoria `redes`. O fixture antigo usava `informatica`/`wifi`, valores de um catálogo simplificado e incompatíveis com o contrato canônico.
 - O teste local P0 foi ajustado para `software + formatacao` e `software/redes + formatacao/configuracao-wifi`. O bootstrap semeia somente esses slugs canônicos com `ON CONFLICT DO NOTHING`, sem criar categorias/tabelas artificiais nem alterar registros existentes.
 - A correção é exclusivamente de fixture local; nenhuma taxonomia, perfil ou dado produtivo foi alterado.
+
+
+### Correção do assert de schemas no bootstrap OTP — 29/11/2026
+
+- O replay das 90 migrations terminou sem erro e a asserção chegou ao bootstrap.
+- O bootstrap falhou porque usava `to_regclass()` para testar nomes de schemas; essa função procura relações, não namespaces. Corrigido para `to_regnamespace()`. As verificações de tabelas e RPCs permanecem inalteradas.
+- É uma correção exclusiva do teste local; não indica falha de migration nem alteração no Supabase produtivo.
