@@ -156,7 +156,7 @@ async function pilar1AssistanceViewport(page, width) {
   await service.press("Enter");
   assert.equal(await service.getAttribute("data-choice-value"), "Redes e Wi-Fi");
   await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
-  const toggle = dialog.getByRole("button", { name: /Corrigir região|Informar cidade|Ocultar edição/ });
+  const toggle = dialog.getByRole("button", { name: /Corrigir região|Corrigir localização|Informar cidade|Ocultar edição/ });
   await toggle.click();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert(await toggle.evaluate(el => document.activeElement === el), "Location disclosure lost focus");
