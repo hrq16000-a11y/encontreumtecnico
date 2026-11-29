@@ -12,6 +12,8 @@ import { useActiveServices } from "@/hooks/use-active-services";
 import { assistanceDirectoryFilters } from "@/lib/assistance-directory-filters";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
 import type { ChoiceOption } from "@/lib/searchable-options";
+import { normalizedCityText, useMunicipalities } from "@/hooks/use-municipalities";
+import { SERVICE_MODALITIES } from "@/lib/service-modality-contract";
 import { MunicipalityPicker } from "@/components/municipality-picker";
 import { placeKey } from "@/lib/location-labels";
 import type { FreeHelpContext } from "@/lib/free-search-help";
@@ -23,7 +25,7 @@ const timeChoices = ["Hoje / urgente", "Amanhã", "Nos próximos dias", "Sem urg
 const stateNames: Record<string, string> = {"AC":"Acre", "AL":"Alagoas", "AP":"Amapá", "AM":"Amazonas", "BA":"Bahia", "CE":"Ceará", "DF":"Distrito Federal", "ES":"Espírito Santo", "GO":"Goiás", "MA":"Maranhão", "MT":"Mato Grosso", "MS":"Mato Grosso do Sul", "MG":"Minas Gerais", "PA":"Pará", "PB":"Paraíba", "PR":"Paraná", "PE":"Pernambuco", "PI":"Piauí", "RJ":"Rio de Janeiro", "RN":"Rio Grande do Norte", "RS":"Rio Grande do Sul", "RO":"Rondônia", "RR":"Roraima", "SC":"Santa Catarina", "SP":"São Paulo", "SE":"Sergipe", "TO":"Tocantins"};
 const stateChoices: ChoiceOption[] = [{ value: "", label: "Não informado" }, ...BRAZIL_STATES.map(value => ({ value, label: stateNames[value] + " (" + value + ")", displayLabel: value, keywords: value }))];
 
-export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContext; onClose: () => void }) {
+export function AssistanceFunnel({ context, onClose, compact = false }: { context: FreeHelpContext; onClose: () => void; compact?: boolean }) {
   const { categories } = useActiveCategories();
   const { services: activeServices } = useActiveServices();
   const navigate = useNavigate();
@@ -38,6 +40,16 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [name, setName] = useState(restored?.name ?? "");
   const [email, setEmail] = useState(restored?.email ?? "");
   const [service, setService] = useState(restored?.service || context.service || "");
+  const serviceEdited = useRef(Boolean(restored || context.service));
+  useEffect(() => {
+    if (serviceEdited.current || service) return;
+    const category = categories.find(item => item.slug === context.categorySlug);
+    const specific = activeServices.find(item => item.slug === context.serviceSlug &&
+      categories.some(parent => parent.slug === item.category_slug) &&
+      (!context.categorySlug || context.categorySlug === item.category_slug));
+    const label = specific?.label ?? category?.label;
+    if (label) setService(label);
+  }, [context.categorySlug, context.serviceSlug, categories, activeServices, service]);
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
@@ -59,12 +71,28 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const serviceChoices = service && !catalogChoices.some(option => option.value === service)
     ? [{ value: service, label: service, detail: "Serviço selecionado anteriormente" }, ...catalogChoices]
     : catalogChoices;
-  const changeService = (value: string) => { preserve({ service: value }); setService(value); };
+  const changeService = (value: string) => { serviceEdited.current = true; preserve({ service: value }); setService(value); };
   const [problem, setProblem] = useState(restored ? restored.problem : context.initialProblem || "");
   const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
   const [neighborhood, setNeighborhood] = useState(restored?.city || restored?.uf ? restored.neighborhood : context.neighborhood || "");
+  const [locationEditing, setLocationEditing] = useState(false);
+  const { cities: officialCities } = useMunicipalities(compact ? uf : "");
+  useEffect(() => {
+    if (!compact || cityIbgeId || !city || !uf) return;
+    const found = officialCities.find(item => item.uf === uf && normalizedCityText(item.name) === normalizedCityText(city));
+    if (found) {
+      setCityIbgeId(found.id);
+      setCity(found.name);
+    }
+  }, [compact, officialCities, city, uf, cityIbgeId]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (compact && previousStep.current !== step) headingRef.current?.focus();
+    previousStep.current = step;
+  }, [step, compact]);
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -145,7 +173,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       to: "/tecnicos",
       search: { ...filters, cidade: citySearch, uf: ufSearch,
         bairro: cityIbgeId ? neighborhood.trim().slice(0, 80) : "", regiao: "",
-        prioridade: citySearch && ufSearch ? "regiao" : "" },
+        prioridade: citySearch && ufSearch ? "regiao" : "", ...(context.serviceModality ? { modalidade: context.serviceModality } : {}) },
     });
   }
 
@@ -186,16 +214,22 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     </div>
   );
 
+  const problemField = <label className="block text-sm font-semibold text-foreground">Qual problema está acontecendo?
+    <textarea className={input} minLength={10} maxLength={1400} rows={3} value={problem}
+      onChange={e => {preserve({problem:e.target.value});setProblem(e.target.value)}} placeholder="Ex.: O computador não conecta ao Wi-Fi. Não coloque telefones nem endereços completos." />
+  </label>;
+  const actions = compact ? "sticky bottom-0 z-10 -mx-4 flex gap-3 border-t border-border bg-card px-4 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 sm:-mx-6 sm:px-6" : "flex gap-3";
+
   return (
-    <div className="p-5 sm:p-7">
+    <div className={compact ? "p-4 sm:px-6" : "p-5 sm:p-7"}>
       <p className="text-xs font-bold uppercase tracking-widest text-primary">Atendimento guiado · Etapa {step + 1} de 3</p>
       <div aria-label="Progresso da solicitação" className="mt-2 flex gap-1.5">
         {[0, 1, 2].map(i => <span key={i} aria-hidden="true" className={"h-1.5 flex-1 rounded-full " + (i <= step ? "bg-primary" : "bg-muted")} />)}
       </div>
 
       {step === 0 && (
-        <div className="mt-5 space-y-3">
-          <h3 className="text-xl font-extrabold text-foreground">Como você prefere encontrar seu técnico?</h3>
+        <div className={compact ? "mt-3 space-y-2" : "mt-5 space-y-3"}>
+          <h3 ref={headingRef} tabIndex={compact ? -1 : undefined} className="text-xl font-extrabold text-foreground">Como você prefere encontrar seu técnico?</h3>
           <p className="text-sm text-muted-foreground">Escolha a modalidade. Você poderá revisar tudo antes de enviar.</p>
           <button type="button" onClick={() => { trackStep(1); preserve({mode:"direct",step:1}); setMode("direct"); setStep(1); }}
             className="flex min-h-24 w-full items-start gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-left transition-colors hover:bg-primary/10">
@@ -215,8 +249,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       )}
 
       {step === 1 && (
-        <div className="mt-5 space-y-4">
-          <h3 className="text-xl font-extrabold text-foreground">O que você precisa?</h3>
+        <div className={compact ? "mt-3 space-y-3" : "mt-5 space-y-4"}>
+          <h3 ref={headingRef} tabIndex={compact ? -1 : undefined} className="text-xl font-extrabold text-foreground">O que você precisa?</h3>
+          {compact && problemField}
           {context.technicianName && <p className="rounded-xl bg-primary/10 p-3 text-sm font-semibold text-primary">Profissional selecionado: {context.technicianName}. A equipe receberá sua preferência, sem compartilhar telefones privados.</p>}
           <div className="min-w-0">
             <label htmlFor={fieldId + "-service"} className="block text-sm font-semibold text-foreground">Tipo de serviço</label>
@@ -229,16 +264,16 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             <SearchableChoice id={fieldId + "-when"} className={input} value={when} options={timeChoices}
               clearOnEdit={false} onChange={value => { preserve({when:value}); setWhen(value); }} />
           </div>
-          <label className="block text-sm font-semibold text-foreground">Qual problema está acontecendo?
-            <textarea className={input} minLength={10} maxLength={1400} rows={3} value={problem}
-              onChange={e => {preserve({problem:e.target.value});setProblem(e.target.value)}} placeholder="Ex.: O computador não conecta ao Wi-Fi. Não coloque telefones nem endereços completos." />
-          </label>
+          {!compact && problemField}
+          {compact && context.serviceModality && <p className="text-xs text-muted-foreground">
+            Preferência na busca: <strong>{SERVICE_MODALITIES.find(item => item.code === context.serviceModality)?.label}</strong>. Confirme a viabilidade com o profissional.
+          </p>}
           <p className="rounded-xl bg-accent/60 p-3 text-xs text-muted-foreground"><MapPin className="mr-1 inline h-4 w-4" aria-hidden="true" />
-            {city.trim() ? <>Região sugerida: <strong>{city}{uf ? "/" + uf : ""}</strong>. Você poderá corrigir na próxima etapa.</> :
+            {city.trim() ? <>{compact && cityIbgeId && context.city ? "Região da busca: " : "Região sugerida: "}<strong>{city}{uf ? "/" + uf : ""}</strong>. Você poderá corrigir na próxima etapa.</> :
               <>A localização aproximada será usada quando disponível; não é obrigatório informar endereço.</>}
           </p>
           <p className="text-xs text-muted-foreground">Não compartilhe senhas, CPF, número completo de cartão ou dados sensíveis.</p>
-          <div className="flex gap-3">
+          <div className={actions}>
             <button type="button" onClick={() => {preserve({step:0});setStep(0)}} aria-label="Voltar à modalidade" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={!service.trim() || problem.trim().length < 10}
               onClick={() => {trackStep(2);preserve({step:2});setStep(2)}} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50">
@@ -249,8 +284,17 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       )}
 
       {step === 2 && (
-        <div className="mt-5 space-y-4">
-          <h3 className="text-xl font-extrabold text-foreground">Onde podemos ajudar e como responder?</h3>
+        <div className={compact ? "mt-3 space-y-3" : "mt-5 space-y-4"}>
+          <h3 ref={headingRef} tabIndex={compact ? -1 : undefined} className="text-xl font-extrabold text-foreground">Onde podemos ajudar e como responder?</h3>
+          {compact && cityIbgeId && !locationEditing ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground">{context.city ? "Localidade informada" : "Localidade sugerida"} · Município IBGE</p>
+                <p className="text-sm font-bold text-foreground">{city}/{uf}{neighborhood ? " · " + neighborhood : ""}</p>
+              </div>
+              <button type="button" onClick={() => setLocationEditing(true)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-primary underline">Alterar localidade</button>
+            </div>
+          ) : <>
           <p className="text-xs leading-5 text-muted-foreground">UF e município são sugeridos pela região aproximada. Confirme a cidade na lista oficial ou continue sem informar localidade; GPS não é necessário.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="min-w-0">
@@ -281,6 +325,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               <input className={input} value={neighborhood} maxLength={80} onChange={e => {preserve({neighborhood:e.target.value});setNeighborhood(e.target.value)}} placeholder="Só se souber" autoComplete="address-level3" />
             </label>
           </div>
+          {compact && cityIbgeId && locationEditing && <button type="button" onClick={() => setLocationEditing(false)} className="min-h-11 text-sm font-semibold text-primary underline">Confirmar localidade</button>}
+          </>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-foreground">Seu nome
               <input className={input} required minLength={2} maxLength={100} value={name} onChange={e => {preserve({name:e.target.value});setName(e.target.value)}} autoComplete="name" />
@@ -298,7 +344,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             Nenhum telefone privado de técnico será liberado por este pedido. Nada será cobrado nesta etapa. O rascunho fica somente nesta aba por até 45 minutos e é apagado após o envio confirmado.
           </p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex gap-3">
+          <div className={actions}>
             <button type="button" onClick={() => {preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || !consent || name.trim().length < 2 || !email.includes("@")}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">

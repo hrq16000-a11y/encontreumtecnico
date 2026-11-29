@@ -165,3 +165,23 @@ describe("Funil flutuante de atendimento", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });
+
+describe("H3: entrada contextual e preservação das LPs", () => {
+  it("leva a região da pesquisa para o CTA flutuante", async () => {
+    const original = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/tecnicos?cidade=Curitiba&uf=PR");
+      render(<FreeSearchHelp />);
+      fireEvent.click(screen.getByRole("button", {name:/preciso de ajuda/i}));
+      expect((await screen.findByTestId("guided-funnel")).textContent).toContain("Curitiba");
+      expect(screen.getByRole("heading", {name:"Solicitar atendimento"})).toBeTruthy();
+    } finally { window.history.replaceState(null, "", original); }
+  });
+  it.each(["/lp2","/lp3","/lp4"])("mantém a apresentação existente em %s", async pathname => {
+    routeState.pathname = pathname;
+    render(<FreeSearchHelp />);
+    act(() => openFreeHelp({city:"Curitiba"}));
+    expect(screen.getByRole("heading", {name:/Precisou de um técnico/})).toBeTruthy();
+    expect(await screen.findByTestId("guided-funnel")).toBeTruthy();
+  });
+});
