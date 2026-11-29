@@ -13,6 +13,7 @@ import { getServiceProfessionContext } from "@/lib/service-profession-context";
 import { listApprovedTechnicians } from "@/lib/technicians.functions";
 import { SITE } from "@/lib/public-sitemap";
 import { buildGuideArticleSchema } from "@/lib/guide-article-schema";
+import { buildGuideFaqSchema } from "@/lib/guide-faq-schema";
 
 export const Route = createFileRoute("/servicos/$categoria")({
   loader: async ({ params }) => {
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/servicos/$categoria")({
       links: [{ rel: "canonical", href: SITE + "/servicos" }],
     };
     const { category, guide } = entry;
+    const faqSchema = buildGuideFaqSchema(guide.slug, canonical);
     const title = category.name + ": profissionais e orientações para contratar | Encontre um Técnico";
     const description = category.description + " Compare perfis aprovados por especialidade e região e prepare o pedido de atendimento.";
     return {
@@ -52,23 +54,25 @@ export const Route = createFileRoute("/servicos/$categoria")({
         { property: "og:image", content: SITE + getGuideArtwork(guide.categorySlug).src },
         { "script:ld+json": {
           "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          "@id": canonical,
-          name: category.name + " — Encontre um Técnico",
-          description,
-          inLanguage: "pt-BR",
-          url: canonical,
-          isPartOf: { "@type": "WebSite", name: "Encontre um Técnico", url: SITE },
-          about: { "@type": "Service", name: category.name },
-          hasPart: buildGuideArticleSchema(guide, canonical, SITE + getGuideArtwork(guide.categorySlug).src),
-          breadcrumb: {
-            "@type": "BreadcrumbList",
-            itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Início", item: SITE + "/" },
-              { "@type": "ListItem", position: 2, name: "Especialidades", item: SITE + "/servicos" },
-              { "@type": "ListItem", position: 3, name: category.name, item: canonical },
-            ],
-          },
+          "@graph": [{
+            "@type": "CollectionPage",
+            "@id": canonical,
+            name: category.name + " — Encontre um Técnico",
+            description,
+            inLanguage: "pt-BR",
+            url: canonical,
+            isPartOf: { "@type": "WebSite", name: "Encontre um Técnico", url: SITE },
+            about: { "@type": "Service", name: category.name },
+            hasPart: buildGuideArticleSchema(guide, canonical, SITE + getGuideArtwork(guide.categorySlug).src),
+            breadcrumb: {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Início", item: SITE + "/" },
+                { "@type": "ListItem", position: 2, name: "Especialidades", item: SITE + "/servicos" },
+                { "@type": "ListItem", position: 3, name: category.name, item: canonical },
+              ],
+            },
+          }, ...(faqSchema ? [faqSchema] : [])],
         } },
       ],
       links: [{ rel: "canonical", href: canonical }],
