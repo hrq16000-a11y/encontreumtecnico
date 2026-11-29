@@ -22,6 +22,11 @@ describe("navigation draft for non-sensitive search fields", () => {
     expect(readUiTextDraft("problem", sessionStorage)).toBeNull();
     expect(readUiTextDraft("lp3-home", sessionStorage)?.["city"]).toBe("Curitiba");
   });
+  it("keeps LP4 canonical search separate from all prior Homes", () => {
+    saveUiTextDraft("lp4-search", {specialty:"redes", uf:"PR", municipality:"4106902"}, sessionStorage);
+    expect(readUiTextDraft("lp4-search", sessionStorage)).toEqual({specialty:"redes", uf:"PR", municipality:"4106902"});
+    for (const slot of ["home", "lp3-home", "lp2-home", "problem"] as const) expect(readUiTextDraft(slot, sessionStorage)).toBeNull();
+  });
   it("never stores huge data and expires after 45 minutes", () => {
     expect(saveUiTextDraft("problem", { description: "a".repeat(4000) }, sessionStorage)).toBe(false);
     saveUiTextDraft("problem", { description: "Meu notebook não liga" }, sessionStorage, 100000);

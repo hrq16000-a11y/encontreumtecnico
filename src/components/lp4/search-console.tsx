@@ -1,0 +1,153 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ArrowRight, BookOpenText, MapPin, Search, Stethoscope } from "lucide-react";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { SearchableChoice } from "@/components/ui/searchable-choice";
+import { useActiveCategories } from "@/hooks/use-active-categories";
+import { useActiveServices } from "@/hooks/use-active-services";
+import { useMunicipalities } from "@/hooks/use-municipalities";
+import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
+import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
+import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
+import { openFreeHelp } from "@/lib/free-search-help";
+
+const stateOptions = BRAZIL_STATES.map(uf => ({
+  value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf, keywords: uf,
+}));
+const INPUT = "lp4-search-input";
+const ALL = "Todas";
+type Tab = "quick" | "symptom";
+
+export function Lp4SearchConsole() {
+  const navigate = useNavigate();
+  const { categories, loading: categoriesLoading, error: categoriesError } = useActiveCategories();
+  const { services, loading: servicesLoading, error: servicesError } = useActiveServices();
+  const [mode, setMode] = useState<Tab>("quick");
+  const [choice, setChoice] = useState("");
+  const [uf, setUf] = useState("");
+  const [cityId, setCityId] = useState("");
+  // Free text stays in memory here; only the existing, explicitly opened
+  // assistance wizard handles its own private, isolated unsent draft.
+  const [problem, setProblem] = useState("");
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  const { cities, loading: cityLoading, error: cityError, retry } = useMunicipalities(uf);
+  const choices = discoveryChoices(categories, services);
+  const city = cities.find(item => String(item.id) === cityId && item.uf === uf);
+
+  useEffect(() => {
+    const draft = readUiTextDraft("lp4-search");
+    if (draft) {
+      const storedUf = draft["uf"] ?? "";
+      setUf(stateOptions.some(item => item.value === storedUf) ? storedUf : "");
+      setCityId(draft["municipality"] ?? "");
+      setChoice(draft["specialty"] ?? "");
+    }
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (ready) saveUiTextDraft("lp4-search", { specialty: choice, uf, municipality: cityId });
+  }, [ready, choice, uf, cityId]);
+
+  function chooseMode(next: Tab) {
+    setMode(next);
+    setError("");
+  }
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? "quick" : event.key === "End" ? "symptom" : mode === "quick" ? "symptom" : "quick";
+    chooseMode(next);
+    document.getElementById("lp4-tab-" + next)?.focus();
+  }
+  function changeUf(next: string) {
+    if (next !== uf) { setUf(next); setCityId(""); }
+    setError("");
+  }
+
+  function submit() {
+    if (!ready) return;
+    if (!uf || !city) {
+      setError("Confirme o estado e um município da lista antes de continuar.");
+      document.getElementById(!uf ? "lp4-search-uf" : "lp4-search-city")?.focus();
+      return;
+    }
+    if (mode === "symptom") {
+      if (!problem.trim()) {
+        setError("Descreva brevemente o que está acontecendo.");
+        document.getElementById("lp4-problem")?.focus();
+        return;
+      }
+      setError("");
+      openFreeHelp({ city: city.name, uf: city.uf, initialProblem: problem.trim(),
+        draftScope: "portal-lp4-sintoma", placement: "lp4-console-sintoma" });
+      return;
+    }
+    const selected = choice === ALL ? { especialidade: ALL, servico: "" }
+      : choice ? resolveDiscoveryChoice(choices, "", choice, categories, services) : null;
+    if (!selected || (choice !== ALL && !choices.some(item => item.value === choice))) {
+      setError("Confirme um serviço ou especialidade da lista, ou selecione todas.");
+      document.getElementById("lp4-search-service")?.focus();
+      return;
+    }
+    setError("");
+    void navigate({ to: "/tecnicos", search: { ...selected, cidade: city.name, uf: city.uf,
+      bairro: "", regiao: "", prioridade: "regiao", pagina: 1 } });
+  }
+
+  return <section className="lp4-console lp4-search-console" id="lp4-busca" aria-labelledby="lp4-console-title">
+    <div className="lp4-console-heading"><span>CONSOLE DE DESCOBERTA</span><span className="lp4-console-index" aria-hidden="true">01 / EUT</span></div>
+    <h2 id="lp4-console-title" className="lp4-console-title">Encontre a solução certa.</h2>
+    <p className="lp4-console-intro">Escolha como começar. Você poderá revisar tudo antes de solicitar atendimento.</p>
+    <div className="lp4-search-tabs" role="tablist" aria-label="Forma de descoberta">
+      <button type="button" id="lp4-tab-quick" role="tab" aria-selected={mode === "quick"} aria-controls="lp4-panel-quick"
+        tabIndex={mode === "quick" ? 0 : -1} onKeyDown={onTabKey} onClick={() => chooseMode("quick")}><Search size={16} aria-hidden="true" /> Busca rápida</button>
+      <button type="button" id="lp4-tab-symptom" role="tab" aria-selected={mode === "symptom"} aria-controls="lp4-panel-symptom"
+        tabIndex={mode === "symptom" ? 0 : -1} onKeyDown={onTabKey} onClick={() => chooseMode("symptom")}><Stethoscope size={16} aria-hidden="true" /> Descrever sintoma</button>
+    </div>
+    <form className="lp4-search-form" onSubmit={event => { event.preventDefault(); submit(); }}>
+      <div id="lp4-panel-quick" role="tabpanel" aria-labelledby="lp4-tab-quick" hidden={mode !== "quick"}>
+        {mode === "quick" && <>
+          <label htmlFor="lp4-search-service">Serviço ou especialidade</label>
+          <SearchableChoice id="lp4-search-service" value={choice} options={[{value: ALL, label: "Todas as especialidades"}, ...choices]}
+            className={INPUT} placeholder="Ex.: redes, notebook, impressora" onChange={value => { setChoice(value); setError(""); }} />
+          {(categoriesLoading || servicesLoading) && <p role="status" className="lp4-field-note">Carregando o catálogo…</p>}
+          {(categoriesError || servicesError) && <p role="status" className="lp4-field-note">Parte do catálogo está indisponível. Consulte todas as especialidades ou tente novamente mais tarde.</p>}
+        </>}
+      </div>
+      <div id="lp4-panel-symptom" role="tabpanel" aria-labelledby="lp4-tab-symptom" hidden={mode !== "symptom"}>
+        {mode === "symptom" && <>
+          <label htmlFor="lp4-problem">O que está acontecendo?</label>
+          <textarea id="lp4-problem" className="lp4-search-input lp4-problem" rows={3} maxLength={1000} value={problem}
+            onChange={event => { setProblem(event.target.value); setError(""); }} placeholder="Ex.: meu notebook não liga" />
+          <p className="lp4-field-note">Não informe senhas, telefones ou endereço completo. A descrição segue somente para o atendimento que você abrir.</p>
+        </>}
+      </div>
+      <div className="lp4-search-location">
+        <div>
+          <label htmlFor="lp4-search-uf">Estado (UF)</label>
+          <SearchableChoice id="lp4-search-uf" value={uf} options={stateOptions} onChange={changeUf} className={INPUT} placeholder="Selecione" />
+        </div>
+        <div>
+          <label htmlFor="lp4-search-city">Município</label>
+          {uf ? <SearchableChoice key={uf} id="lp4-search-city" value={cityId}
+            options={cities.map(item => ({ value: String(item.id), label: `${item.name}/${item.uf}`, displayLabel: item.name, keywords: item.name }))}
+            className={INPUT} placeholder={cityLoading ? "Carregando…" : "Digite a cidade"} onChange={value => { setCityId(value); setError(""); }} />
+            : <input className={INPUT} id="lp4-search-city" disabled placeholder="Escolha a UF" />}
+        </div>
+      </div>
+      {cityLoading && <p role="status" className="lp4-field-note">Carregando municípios oficiais…</p>}
+      {cityError && <div role="alert" className="lp4-field-note">Lista de municípios indisponível. <button type="button" className="lp4-search-text-button" onClick={retry}>Tentar novamente</button></div>}
+      {uf && !cityLoading && !cityError && cities.length === 0 && <p role="status" className="lp4-field-note">A lista está vazia. Consulte o diretório nacional ou tente outra UF.</p>}
+      {city && <p className="lp4-location-confirmed"><MapPin size={15} aria-hidden="true" /> Município selecionado: <strong>{city.name}/{city.uf}</strong></p>}
+      {error && <p role="alert" className="lp4-search-error">{error}</p>}
+      <button className="lp4-primary lp4-search-submit" type="submit" disabled={!ready}
+        aria-haspopup={mode === "symptom" ? "dialog" : undefined}>
+        {mode === "quick" ? <><Search size={19} aria-hidden="true" /> Encontrar agora</> : "Continuar com atendimento"}<ArrowRight size={18} aria-hidden="true" />
+      </button>
+    </form>
+    <div className="lp4-search-alternatives">
+      <Link to="/tecnicos" search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }}>Diretório nacional</Link>
+      <Link to="/guias"><BookOpenText size={15} aria-hidden="true" /> Guias técnicos</Link>
+    </div>
+  </section>;
+}
