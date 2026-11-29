@@ -12,13 +12,14 @@ import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 import { adminPageRange, cleanAdminSearch } from "@/lib/admin-technician-pagination";
 import type { PreparedEdit } from "@/lib/admin-technician-crud-intent";
 import { adminTechnicianChangePayload } from "@/lib/admin-technician-rpc-payload";
+import { confirmedServiceModalityDeclaration } from "@/lib/service-modality-contract";
 import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
 import { Check, Pencil, RotateCcw, ShieldAlert, UserRoundX, X } from "lucide-react";
 
 type Technician = Pick<Tables<"technicians">,
   "id" | "status" | "display_name" | "bio" | "region" | "city" | "state_uf" |
   "specialties" | "avatar_path" | "created_at" | "updated_at" | "neighborhood" |
-  "coverage_city_ids" | "service_slugs" | "service_radius_km">;
+  "coverage_city_ids" | "service_slugs" | "service_radius_km" | "service_modalities">;
 type Status = Technician["status"];
 type Action = "editar" | "aprovar" | "suspender" | "reativar" | "rejeitar" | "revisar";
 const db = supabase as unknown as SupabaseClient;
@@ -97,7 +98,7 @@ export function AdminTechnicianManager({
     void (async () => {
       const [from, to] = selectedTechnicianId ? [0, 0] : adminPageRange(page);
       let query = supabase.from("technicians")
-        .select("id,status,display_name,bio,region,city,state_uf,specialties,avatar_path,created_at,updated_at,neighborhood,coverage_city_ids,service_slugs,service_radius_km", { count: "exact" });
+        .select("id,status,display_name,bio,region,city,state_uf,specialties,avatar_path,created_at,updated_at,neighborhood,coverage_city_ids,service_slugs,service_radius_km,service_modalities", { count: "exact" });
       if (selectedTechnicianId) {
         // A selected technician is independent from status tabs and stale search filters.
         // The database RLS still decides whether the signed-in admin may read this id.
@@ -270,10 +271,22 @@ export function AdminTechnicianManager({
     if (data?.ok !== true || data?.technician_id !== edit.technicianId || !data?.updated_at) {
       throw new Error("resposta");
     }
+    if (edit.changes.serviceModalities !== undefined) {
+      try {
+        const { data: persisted, error: readError } = await db.from("technicians")
+          .select("id,updated_at,service_modalities").eq("id", edit.technicianId).maybeSingle();
+        if (readError || persisted?.id !== edit.technicianId || persisted.updated_at !== data.updated_at ||
+            !confirmedServiceModalityDeclaration(persisted.service_modalities, edit.changes.serviceModalities))
+          throw new Error("resposta");
+      } catch {
+        setReload(value => value + 1); onUpdated?.();
+        throw new Error("resposta");
+      }
+    }
     setAdvanced(null);
     setReload((value) => value + 1);
     onUpdated?.();
-    setFeedback("Alterações de cidade, categorias, serviços e contato confirmadas no banco com auditoria.");
+    setFeedback("Alterações de cidade, categorias, serviços, modalidades e contato confirmadas no banco com auditoria.");
   }
   const filtered = rows ?? [];
   const pages = Math.max(1, Math.ceil(total / 25));

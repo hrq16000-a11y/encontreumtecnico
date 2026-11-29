@@ -1,3 +1,4 @@
+import { readServiceModalityDeclaration, confirmedServiceModalityDeclaration } from "./service-modality-contract";
 import { describe, expect, it } from "vitest";
 import { declaredServiceModalities, serviceModalityMatch, publicServiceModalitySummary, suggestServiceModality } from "./service-modality-contract";
 
@@ -34,5 +35,19 @@ describe("apresentação e orientação inicial", () => {
     expect(suggestServiceModality("software", "Preciso atualizar, mas não está com internet")).not.toMatch(/remoto pode ser uma opção/);
     expect(suggestServiceModality("software", "Preciso configurar, o equipamento está conectado à tomada")).not.toMatch(/remoto pode ser uma opção/);
     expect(suggestServiceModality("cftv", "Preciso instalar câmeras")).toMatch(/presencial/);
+  });
+});
+
+
+describe("snapshot administrativo estrito", () => {
+  it("distingue indisponível, não informado, limpeza e declaração", () => {
+    expect(readServiceModalityDeclaration(undefined)).toBeUndefined();
+    expect(readServiceModalityDeclaration(["remote", "fake"])).toBeUndefined();
+    expect(readServiceModalityDeclaration(["remote", "remote"])).toBeUndefined();
+    expect(readServiceModalityDeclaration(null)).toBeNull();
+    expect(readServiceModalityDeclaration([])).toEqual([]);
+    expect(confirmedServiceModalityDeclaration(null, [])).toBe(false);
+    expect(confirmedServiceModalityDeclaration(["remote", "onsite"], ["onsite", "remote"])).toBe(true);
+    expect(confirmedServiceModalityDeclaration(["remote", "fake"], ["remote"])).toBe(false);
   });
 });

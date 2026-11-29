@@ -13,6 +13,8 @@ import {
 } from "@/lib/admin-technician-crud-intent";
 import { dddFromBrazilPhone, verifiedBaseCity } from "@/lib/admin-technician-geo";
 import { unchangedSinceValidatedPreview } from "@/lib/admin-technician-rpc-payload";
+import { ServiceModalityFields } from "./service-modality-fields";
+import { confirmedServiceModalityDeclaration, readServiceModalityDeclaration, publicServiceModalitySummary, type ServiceModality } from "@/lib/service-modality-contract";
 import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 
 export type AdminTechnicianAdvancedRecord = Pick<
@@ -28,6 +30,7 @@ export type AdminTechnicianAdvancedRecord = Pick<
   | "service_slugs"
   | "coverage_city_ids"
   | "service_radius_km"
+  | "service_modalities"
 >;
 
 type Preview = {
@@ -78,6 +81,8 @@ export function AdminTechnicianComprehensiveDraft({
   const [neighborhood, setNeighborhood] = useState(technician.neighborhood ?? "");
   const [categories, setCategories] = useState<string[]>(technician.specialties ?? []);
   const [services, setServices] = useState<string[]>(technician.service_slugs ?? []);
+  const modalityBaseline = readServiceModalityDeclaration(technician.service_modalities);
+  const [modalities, setModalities] = useState<ServiceModality[]>(modalityBaseline ?? []);
   const [reason, setReason] = useState("");
   const [phoneMode, setPhoneMode] = useState<"keep" | "replace" | "remove">("keep");
   const [phoneInput, setPhoneInput] = useState("");
@@ -85,6 +90,7 @@ export function AdminTechnicianComprehensiveDraft({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [prepared, setPrepared] = useState<PreparedEdit | null>(null);
   const [saving, setSaving] = useState(false);
+  const [requiresReload, setRequiresReload] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isArchived, setIsArchived] = useState<boolean | null>(null);
 
@@ -223,6 +229,8 @@ export function AdminTechnicianComprehensiveDraft({
       categorySlugs: categories,
       serviceSlugs: services,
       phone,
+      ...(modalityBaseline !== undefined && !confirmedServiceModalityDeclaration(modalities,
+        modalityBaseline ?? []) ? { serviceModalities: modalities } : {}),
     };
   }
 
@@ -241,7 +249,7 @@ export function AdminTechnicianComprehensiveDraft({
 
   function previewChanges(event: FormEvent) {
     event.preventDefault();
-    if (loading || loadError) return;
+    if (loading || loadError || requiresReload) return;
     setPrepared(null);
     setSaveError(null);
     const result = validatedDraft();
@@ -266,7 +274,7 @@ export function AdminTechnicianComprehensiveDraft({
   }
 
   async function savePrepared() {
-    if (!prepared || !preview || saving) return;
+    if (!prepared || !preview || saving || requiresReload) return;
     // Every field is revalidated and compared with the exact preview before a
     // sensitive RPC, even if a future UI control forgets to reset the preview.
     const latest = validatedDraft();
@@ -289,14 +297,19 @@ export function AdminTechnicianComprehensiveDraft({
       // Do not echo raw PostgREST errors: they can contain private payload fields.
       setSaveError(error instanceof Error && error.message === "conflito"
         ? "O cadastro mudou em outra sessão. Feche e reabra a ficha antes de tentar novamente."
-        : "Não foi possível salvar. Nenhuma conclusão foi confirmada; confira permissões e tente novamente.");
+        : error instanceof Error && error.message === "resposta"
+          ? "O banco não confirmou as modalidades na releitura. Feche e reabra a ficha antes de repetir."
+          : "Não foi possível salvar. Nenhuma conclusão foi confirmada; confira permissões e tente novamente.");
+      if (error instanceof Error && ["conflito", "resposta"].includes(error.message)) {
+        setPrepared(null); setPreview(null); setRequiresReload(true);
+      }
     } finally {
       setSaving(false);
     }
   }
 
   async function archiveOrRestore() {
-    if (saving || isArchived === null) return;
+    if (saving || requiresReload || isArchived === null) return;
     const action = isArchived ? "restore" : "archive";
     const gate = prepareReversibleArchive({
       technicianId: technician.id,
@@ -600,6 +613,10 @@ export function AdminTechnicianComprehensiveDraft({
               </div>
             )}
           </fieldset>
+          <p className="text-xs text-muted-foreground">Registre somente modalidades confirmadas pelo profissional.</p>
+          {modalityBaseline === undefined ? <p role="status" className="text-xs text-muted-foreground">Modalidades indisponíveis; serão preservadas sem alteração.</p> :
+            <ServiceModalityFields value={modalities} disabled={saving}
+              onChange={value => { setModalities(value); setPreview(null); }} />}
           <fieldset className="space-y-3 rounded-lg border border-border p-3">
             <legend className="font-semibold">Contato privado — sem exposição pública</legend>
             <p className="text-xs text-muted-foreground">
@@ -677,6 +694,11 @@ export function AdminTechnicianComprehensiveDraft({
                 categorias · {preview.services} serviços.
               </p>
               <p>
+                {prepared?.changes.serviceModalities !== undefined
+                  ? publicServiceModalitySummary(prepared.changes.serviceModalities)
+                  : "Modalidades: manter declaração atual."}
+              </p>
+              <p>
                 {preview.phoneChanged
                   ? `Contato proposto para alteração${preview.phoneLast4 ? ` (final ${preview.phoneLast4})` : ""}.`
                   : "Contato preservado."}
@@ -687,7 +709,7 @@ export function AdminTechnicianComprehensiveDraft({
           {saveError && <p role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{saveError}</p>}
           <button
             type="submit"
-            disabled={loading || Boolean(loadError) || saving}
+            disabled={loading || Boolean(loadError) || saving || requiresReload}
             className="min-h-12 w-full rounded-lg border border-input px-5 text-sm font-bold text-foreground disabled:opacity-40 sm:w-auto"
           >
             Validar alterações
@@ -699,7 +721,7 @@ export function AdminTechnicianComprehensiveDraft({
             onClick={() => void savePrepared()}
           >{saving ? "Gravando…" : "Confirmar e salvar no banco"}</button>}
           {isArchived !== null && !prepared && <button type="button"
-            disabled={saving || reason.trim().length < 8}
+            disabled={saving || requiresReload || reason.trim().length < 8}
             className="mt-3 min-h-12 w-full rounded-lg border border-amber-500/40 px-5 text-sm font-bold text-foreground disabled:opacity-40 sm:ml-2 sm:mt-0 sm:w-auto"
             onClick={() => void archiveOrRestore()}
           >{saving ? "Registrando…" : isArchived ? "Restaurar para revisão" : "Arquivar técnico"}</button>}

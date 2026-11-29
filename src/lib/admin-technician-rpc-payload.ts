@@ -15,6 +15,7 @@ export function adminTechnicianChangePayload(edit: PreparedEdit) {
     neighborhood: changes.neighborhood,
     category_slugs: changes.categorySlugs,
     service_slugs: changes.serviceSlugs,
+    ...(changes.serviceModalities !== undefined ? { service_modalities: changes.serviceModalities } : {}),
     phone_action: changes.phone.kind,
     // A contact replacement never activates a paid contact or clears a block.
     ...(changes.phone.kind === "replace"
