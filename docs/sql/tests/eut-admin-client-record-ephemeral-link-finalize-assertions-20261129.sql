@@ -67,7 +67,7 @@ BEGIN
  BEGIN PERFORM public.eut_admin_client_link_finalize(req,pa,ra,1,b,true);
    RAISE EXCEPTION 'Wrong account linked'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.eut_admin_client_link_finalize(req,pa,ra,2,a,true);
-   RAISE EXCEPTION 'Wrong revision linked'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+   RAISE EXCEPTION 'Wrong revision linked'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  BEGIN PERFORM public.eut_admin_client_link_finalize(req,pa,ra,1,a,false);
    RAISE EXCEPTION 'Unconfirmed admin link'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 

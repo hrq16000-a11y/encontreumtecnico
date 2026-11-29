@@ -105,7 +105,7 @@ BEGIN
     OR readback->>'email'<>'fixture-contact@example.invalid' OR readback->>'phone'<>'+5541999890101'
     OR readback->>'city'<>'Curitiba' OR readback->>'uf'<>'PR' THEN RAISE EXCEPTION 'Persisted fields / exact reread'; END IF;
   BEGIN PERFORM public.eut_admin_client_record_command(gen_random_uuid(),'update',id,1,draft,'Correção administrativa');
-    RAISE EXCEPTION 'Stale revision accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+    RAISE EXCEPTION 'Stale revision accepted'; EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   BEGIN PERFORM public.eut_admin_client_record_command(gen_random_uuid(),'update',other,1,fields,'Correção administrativa');
     RAISE EXCEPTION 'Manual duplicate accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
 
