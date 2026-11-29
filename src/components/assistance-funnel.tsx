@@ -199,7 +199,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       trackDiscoveryEvent("contact_funnel_completed");
       trackDiscoveryEvent("request_created", { record_kind: "contact_message" });
       setSavedWhatsAppLead(lead);
-      if (ownsDraft()) clearAssistanceDraft(draftScope);
+      if (ownsDraft()) {
+        if (context.draftScope) clearAssistanceDraft(context.draftScope);
+        else clearAssistanceDraft(context.technicianId);
+      }
       setSent(true);
     } catch (failure) {
       const code = failure && typeof failure === "object" && "code" in failure && typeof failure.code === "string" ? failure.code : "";
