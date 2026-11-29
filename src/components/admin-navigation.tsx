@@ -302,7 +302,7 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
             tabIndex={-1}
             aria-label="Fechar menu administrativo pelo fundo"
             onClick={() => setMobileOpen(false)}
-            className="absolute inset-0 z-[70] bg-slate-950/55 backdrop-blur-[1px] lg:hidden"
+            className="absolute inset-0 z-[0] bg-slate-950/55 backdrop-blur-[1px] lg:hidden"
           />
         )}
 
@@ -314,7 +314,7 @@ export function AdminNavigation({ active }: { active: AdminSection }) {
           tabIndex={mobileOpen ? -1 : undefined}
           className={
             mobileOpen
-              ? "fixed inset-y-0 left-0 z-[41] flex w-[min(22rem,88vw)] flex-col overflow-y-auto rounded-r-2xl border-r border-border bg-card p-4 shadow-2xl lg:static lg:max-h-[calc(100dvh-7rem)] lg:w-auto lg:rounded-2xl lg:border lg:p-3 lg:shadow-sm"
+              ? "fixed inset-y-0 left-0 z-[1] flex w-[min(22rem,88vw)] flex-col overflow-y-auto rounded-r-2xl border-r border-border bg-card p-4 shadow-2xl lg:static lg:max-h-[calc(100dvh-7rem)] lg:w-auto lg:rounded-2xl lg:border lg:p-3 lg:shadow-sm"
               : "hidden lg:flex lg:max-h-[calc(100dvh-7rem)] lg:min-h-0 lg:flex-col lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-3 lg:shadow-sm"
           }
         >
