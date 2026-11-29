@@ -36,6 +36,19 @@ describe("Sitemap dinâmico com técnicos publicados", () => {
     expect(xml).toContain(SITE + "/servicos/software</loc>");
     expect(xml).toContain(SITE + "/servicos/climatizacao</loc>");
   });
+  it("publica lastmod editorial somente nas oito categorias enriquecidas", () => {
+    const xml = buildPublicSitemapXml([]);
+    expect(ENRICHED_CATEGORY_PATHS).toHaveLength(8);
+    for (const path of ENRICHED_CATEGORY_PATHS) {
+      expect(xml).toContain(`<url><loc>${SITE}${path}</loc><lastmod>2026-11-11</lastmod></url>`);
+    }
+    expect(xml.match(/<lastmod>/g)).toHaveLength(8);
+    for (const path of [...PUBLIC_PATHS, ...GUIDE_PATHS]) {
+      expect(xml).toContain(`<url><loc>${SITE}${path}</loc></url>`);
+    }
+    expect(buildPublicSitemapXml([], [], [], { includeStatic: false })).not.toContain("<lastmod>");
+    expect(buildPublicSitemapXml([], [], [], { includeStatic: false })).not.toContain("<url>");
+  });
   it("declara fonte moderada, paginação, 503 e sem cache", () => {
     const handler = readFileSync("src/routes/sitemap[.]xml.ts", "utf8");
     const graph = readFileSync("src/lib/public-seo-graph.functions.ts", "utf8");
