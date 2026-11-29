@@ -19,3 +19,33 @@ export function serviceModalityMatch(input: unknown, requested: ServiceModality)
   if (!declared.length) return "unknown";
   return declared.includes(requested) ? "declared" : "not_declared";
 }
+
+/** Public labels come only from allowlisted declarations, never from biography text. */
+export function publicServiceModalitySummary(input: unknown): string {
+  const declared = declaredServiceModalities(input);
+  if (!declared.length) return "Modalidades não informadas. Confirme com o profissional.";
+  const labels = SERVICE_MODALITIES.filter(({ code }) => declared.includes(code))
+    .map(({ code, label }) => code === "bench" ? "Reparo em bancada (logística a combinar)" : label);
+  return "Modalidades declaradas: " + labels.join(" · ") + ". Confirme disponibilidade.";
+}
+
+/** Conservative initial guidance, separate from any professional's declared offer. */
+export function suggestServiceModality(category: string, description: string): string {
+  const problem = description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(nao liga|nao da sinal|sem energia|sem imagem|nao carrega|quebrad[oa]|queimad[oa])\b/.test(problem)) {
+    return "Avaliação presencial no endereço do cliente ou coleta, reparo em bancada e entrega, quando aplicável.";
+  }
+  if (["cftv", "eletrica", "climatizacao", "automacao"].includes(category) ||
+      /\b(sem internet|sem conexao|internet caiu|internet cai|rede caiu)\b/.test(problem)) {
+    return "Avaliação presencial no endereço do cliente.";
+  }
+  if (/\b(suporte remoto|acesso remoto|configurar|atualizar|software|lento|lentidao)\b/.test(problem) &&
+      /\b(com internet|tem internet|internet funciona(?:ndo)?|conectad[oa] (?:a|na) internet|acesso remoto disponivel)\b/.test(problem) &&
+      !/\b(nao funciona|nao conecta|nao ha|nao tem|nao esta|nao consigo|sem acesso|sem conexao|sem internet|internet instavel)\b/.test(problem)) {
+    return "Suporte remoto pode ser uma opção inicial, mediante avaliação e conexão disponível; visita presencial se necessário.";
+  }
+  if (["computadores", "impressoras"].includes(category)) {
+    return "Avaliação presencial no endereço do cliente ou coleta e entrega, conforme o problema.";
+  }
+  return "Confirme com o profissional a modalidade adequada ao problema; ainda não há informação suficiente para sugerir atendimento remoto.";
+}
