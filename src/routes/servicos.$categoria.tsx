@@ -12,6 +12,7 @@ import { getEnrichedServiceCategory } from "@/lib/service-catalog";
 import { getServiceProfessionContext } from "@/lib/service-profession-context";
 import { listApprovedTechnicians } from "@/lib/technicians.functions";
 import { SITE } from "@/lib/public-sitemap";
+import { buildGuideArticleSchema } from "@/lib/guide-article-schema";
 
 export const Route = createFileRoute("/servicos/$categoria")({
   loader: async ({ params }) => {
@@ -58,6 +59,7 @@ export const Route = createFileRoute("/servicos/$categoria")({
           url: canonical,
           isPartOf: { "@type": "WebSite", name: "Encontre um Técnico", url: SITE },
           about: { "@type": "Service", name: category.name },
+          hasPart: buildGuideArticleSchema(guide, canonical, SITE + getGuideArtwork(guide.categorySlug).src),
           breadcrumb: {
             "@type": "BreadcrumbList",
             itemListElement: [
@@ -211,6 +213,10 @@ function ServiceCategoryPage() {
           <div className="max-w-4xl">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">Informação prática dentro da especialidade</p>
             <h2 className="mt-3 text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">{guide.title}</h2>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Publicado em <time dateTime={guide.publishedAt}>{guide.publishedAt.split("-").reverse().join("/")}</time>
+              {guide.updatedAt !== guide.publishedAt && <> · Atualizado em <time dateTime={guide.updatedAt}>{guide.updatedAt.split("-").reverse().join("/")}</time></>}
+            </p>
             <p className="mt-4 text-base leading-7 text-muted-foreground">{guide.introduction}</p>
           </div>
           <figure className="mt-6 overflow-hidden rounded-2xl border border-border bg-brand-navy">
