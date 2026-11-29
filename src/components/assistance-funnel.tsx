@@ -74,7 +74,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     ? [{ value: service, label: service, detail: "Serviço selecionado anteriormente" }, ...catalogChoices]
     : catalogChoices;
   const changeService = (value: string) => { serviceEdited.current = true; preserve({ service: value }); setService(value); };
-  const [problem, setProblem] = useState(restored ? restored.problem : context.draftScope?.endsWith("-geral") ? "" : context.initialProblem || "");
+  const genericIntent = context.draftScope?.endsWith("-geral");
+  const [problem, setProblem] = useState(restored ? (genericIntent && restored.problem === context.initialProblem ? "" : restored.problem) : genericIntent ? "" : context.initialProblem || "");
   const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
@@ -130,7 +131,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   useEffect(() => {
     if (!city || !uf || !cities.length) { setCityIbgeId(null); return; }
     const matches = cities.filter(item => item.uf === uf && normalizedCityText(item.name) === normalizedCityText(city));
-    if (matches.length === 1 && matches[0]) setCityIbgeId(matches[0].id);
+    if (matches.length === 1 && matches[0]) { setCityIbgeId(matches[0].id); if (city !== matches[0].name) setCity(matches[0].name); }
     else setCityIbgeId(null);
   }, [city, uf, cities]);
 
@@ -374,7 +375,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
           </label>
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            Sem cobrança ou liberação de telefone privado. Rascunho nesta aba por até 45 minutos; removido após confirmação.
+            Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
