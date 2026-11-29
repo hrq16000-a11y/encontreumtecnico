@@ -66,6 +66,16 @@ describe("busca administrativa unificada", () => {
     expect(directory).toContain('value="updated"');
     expect(directory).not.toMatch(/private_contacts|auth\.admin|service_role|\.from\("eut_technician_private_contacts"\)/);
   });
+  it("filtra completude antes da paginação, consulta a coleção inteira e não exibe total parcial", () => {
+    const directory = readFileSync("src/components/admin-technician-unified-directory.tsx", "utf8");
+    expect(directory).toContain('!serviceFilter && catalogFilter === "all"');
+    expect(directory).toContain('serviceFilter || catalogFilter !== "all"');
+    expect(directory.indexOf("matchesTechnicianCatalogFilter(row, catalogFilter)")).toBeLessThan(directory.indexOf("unifiedPageSlice(merged.rows, page)"));
+    expect(directory).toContain('catalogFilter !== "all" && (!registryAvailable || !allLoaded || failed)');
+    expect(directory).toContain('!catalogQueryIncomplete && results.length === 0');
+    expect(directory).toContain('setCatalogFilter("all")');
+    expect(directory).toContain('Completude do catálogo');
+  });
   it("permite gerir clientes antigos na própria área de clientes", () => {
     const page = readFileSync("src/routes/admin.tsx", "utf8");
     const queue = readFileSync("src/components/legacy-review-queue.tsx", "utf8");
