@@ -970,6 +970,7 @@ export type Database = {
           region: string | null
           reviewed_at: string | null
           service_radius_km: number | null
+          service_modalities: string[] | null
           service_slugs: string[]
           specialties: string[]
           state_uf: string | null
@@ -990,6 +991,7 @@ export type Database = {
           region?: string | null
           reviewed_at?: string | null
           service_radius_km?: number | null
+          service_modalities?: string[] | null
           service_slugs?: string[]
           specialties?: string[]
           state_uf?: string | null
@@ -1010,6 +1012,7 @@ export type Database = {
           region?: string | null
           reviewed_at?: string | null
           service_radius_km?: number | null
+          service_modalities?: string[] | null
           service_slugs?: string[]
           specialties?: string[]
           state_uf?: string | null

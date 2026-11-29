@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { SERVICE_MODALITIES, isServiceModality } from "@/lib/service-modality-contract";
 import { listApprovedTechnicians } from "../lib/technicians.functions";
 import { TechnicianSearchCard } from "@/components/technician-search-card";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
@@ -74,6 +75,7 @@ const searchSchema = z.object({
   uf: fallback(z.string(), "").default(""),
   bairro: fallback(z.string(), "").default(""),
   prioridade: fallback(z.string(), "").default(""),
+  modalidade: fallback(z.string().refine(value => value === "" || isServiceModality(value)), "").default(""),
   pagina: fallback(z.coerce.number().int().min(1).max(1000), 1).default(1),
 });
 
@@ -152,7 +154,7 @@ function TechniciansPage() {
         && analyticsMunicipalities.length === 0 && !analyticsMunicipalitiesError) return;
     const input = prepareSearchAnalytics(search, categories, analyticsMunicipalities, technicians.length);
     if (!input) return;
-    const key = JSON.stringify([search.especialidade, search.servico, search.cidade, search.uf, search.regiao, search.bairro, search.prioridade]);
+    const key = JSON.stringify([search.especialidade, search.servico, search.cidade, search.uf, search.regiao, search.bairro, search.prioridade, search.modalidade]);
     const timer = setTimeout(() => {
       if (key === lastRecorded.current || !discoveryAnalyticsAllowed()) return;
       lastRecorded.current = key;
@@ -161,7 +163,7 @@ function TechniciansPage() {
       if (localCount === 0) trackDiscoveryEvent("search_no_results", { local_only: prioritizeRegion, has_alternatives: alternativesCount > 0 });
     }, 800);
     return () => clearTimeout(timer);
-  }, [search.especialidade, search.cidade, search.regiao, search.servico, search.uf, search.bairro, search.prioridade, search.pagina, technicians.length, localCount, alternativesCount, prioritizeRegion, consentRevision, categories, catalogLoading, analyticsMunicipalities, analyticsMunicipalitiesError]);
+  }, [search.especialidade, search.cidade, search.regiao, search.servico, search.uf, search.bairro, search.prioridade, search.modalidade, search.pagina, technicians.length, localCount, alternativesCount, prioritizeRegion, consentRevision, categories, catalogLoading, analyticsMunicipalities, analyticsMunicipalitiesError]);
 
   const searchArea = [search.bairro, search.cidade, search.uf].filter(Boolean).join(" · ");
   const bairroCatalog = neighborhoodCatalogFor({ city: search.cidade, uf: search.uf });
@@ -204,7 +206,7 @@ function TechniciansPage() {
     // Otherwise a stale keystroke may repopulate a cleared search.
     clearDirectoryPendingFilters();
     setFilterResetRevision(value => value + 1);
-    update({ especialidade: "Todas", servico: "", uf: "", cidade: "", bairro: "", regiao: "", prioridade: "" });
+    update({ especialidade: "Todas", servico: "", uf: "", cidade: "", bairro: "", regiao: "", prioridade: "", modalidade: "" });
   };
 
   return (
@@ -260,6 +262,16 @@ function TechniciansPage() {
             <button type="button" className="min-h-11 text-left text-sm font-semibold text-primary underline" onClick={() => { update({ uf: "", cidade: "", bairro: "", regiao: "", prioridade: "nacional" }); setLocationOpen(false); }}>Consultar todo o Brasil</button>
             </div>
           </div>
+          <div className="mt-3">
+            <label htmlFor="filtro-modalidade" className="text-xs font-semibold text-muted-foreground">Modalidade de atendimento (opcional)</label>
+            <select id="filtro-modalidade" value={search.modalidade}
+              onChange={event => { const value = event.target.value; if (value !== search.modalidade) { void update({ modalidade: value }); if (isServiceModality(value)) trackDiscoveryEvent("service_modality_selected", { modality: value }); } }}
+              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="">Todas as modalidades</option>
+              {SERVICE_MODALITIES.map(({code,label}) => <option key={code} value={code}>{code === "bench" ? "Reparo em bancada (logística a combinar)" : label}</option>)}
+            </select>
+            {search.modalidade && <p className="mt-1 text-xs text-muted-foreground">Somente profissionais que declararam esta modalidade. Confirme disponibilidade e logística diretamente.</p>}
+          </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <button type="button" aria-expanded={showAdvanced} aria-controls="filtros-avancados"
               onClick={() => setShowAdvanced(value => !value)}
@@ -271,7 +283,7 @@ function TechniciansPage() {
                 </span>}
               <ChevronDown className={"h-4 w-4 transition-transform motion-reduce:transition-none " + (showAdvanced ? "rotate-180" : "")} aria-hidden="true" />
             </button>
-            {Boolean(search.especialidade !== "Todas" || search.servico || search.uf || search.cidade || search.bairro || search.regiao || search.prioridade) && (
+            {Boolean(search.especialidade !== "Todas" || search.servico || search.uf || search.cidade || search.bairro || search.regiao || search.prioridade || search.modalidade) && (
               <button type="button"
                 onClick={clearAllFilters}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -384,8 +396,12 @@ function TechniciansPage() {
             <div className="space-y-4">
               <EmptyState
                 title="Nenhum técnico encontrado com estes filtros"
-                description="Ainda não encontramos um profissional com perfil ativo para esta pesquisa. Você pode registrar sua necessidade ou, se é profissional, criar seu perfil no portal novo. Cadastros antigos em conferência não são apresentados como técnicos disponíveis."
+                description={search.modalidade ? "Nenhum perfil elegível declarou esta modalidade para os filtros escolhidos. Outros profissionais podem não ter informado a modalidade; isso não confirma cobertura ou disponibilidade." : "Ainda não encontramos um profissional com perfil ativo para esta pesquisa. Você pode registrar sua necessidade ou, se é profissional, criar seu perfil no portal novo. Cadastros antigos em conferência não são apresentados como técnicos disponíveis."}
               />
+              {search.modalidade && <button type="button" onClick={() => void update({ modalidade: "" })}
+                className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                Ver todas as modalidades
+              </button>}
               {search.uf && search.cidade.trim() && (
                 <button type="button" onClick={broadenToState}
                   className="min-h-11 rounded-xl border border-primary/40 px-4 py-2 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">

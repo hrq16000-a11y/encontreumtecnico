@@ -26,6 +26,12 @@ describe("discovery analytics", () => {
     trackDiscoveryEvent("whatsapp_clicked", { record_kind: "contact_message" });
     expect(track.mock.calls).toEqual([["project.request_created",{record_kind:"contact_message"}],["project.whatsapp_clicked",{record_kind:"contact_message"}]]);
   });
+  it("emite apenas o código permitido da modalidade com consentimento", () => {
+    const track = browser('{"analytics":true}');
+    const payload = { modality: "remote" as const, problem: "privado" };
+    trackDiscoveryEvent("service_modality_selected", payload);
+    expect(track).toHaveBeenCalledExactlyOnceWith("project.service_modality_selected", {modality:"remote"});
+  });
   it("does not interrupt service on storage or analytics errors", () => {
     const track = vi.fn(() => { throw Error("offline"); });
     browser('{"analytics":true}', track);

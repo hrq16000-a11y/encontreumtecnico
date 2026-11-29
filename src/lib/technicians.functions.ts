@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { declaredServiceModalities, type ServiceModality } from "@/lib/service-modality-contract";
+import { declaredServiceModalities, filterDeclaredServiceModalities, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
 import type { Database } from "@/integrations/supabase/types";
 import { rankTechniciansByDeclaredArea } from "@/lib/technician-local-ranking";
 import { collectPublicDirectoryPages, publicDirectoryPage } from "@/lib/public-directory-pagination";
@@ -36,7 +36,7 @@ export type PublicTechnician = {
   referral_highlight?: boolean;
 };
 
-const COLUMNS = "id, public_slug, display_name, specialties, service_slugs, city, state_uf, neighborhood, region, bio, avatar_path, service_radius_km, coverage_city_ids";
+const COLUMNS = "id, public_slug, display_name, specialties, service_slugs, city, state_uf, neighborhood, region, bio, avatar_path, service_radius_km, coverage_city_ids, service_modalities";
 const PUBLIC_BATCH = 500;
 const ADMIN_BATCH = 200; // The existing public admin RPC caps _limit at 200.
 const DIRECTORY_CEILING = 50_000;
@@ -226,7 +226,7 @@ const clean = (s: string) => s.replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
 
 export const listApprovedTechnicians = createServerFn({ method: "GET" })
   .inputValidator((d) =>
-    z.object({ especialidade: z.string().max(80), cidade: z.string().max(80), regiao: z.string().max(80), servico: z.string().max(80).default(""), uf: z.string().max(2).default(""), bairro: z.string().max(80).default(""), prioridade: z.string().max(12).default(""), pagina: z.number().int().min(1).max(1000).default(1) }).parse(d),
+    z.object({ especialidade: z.string().max(80), cidade: z.string().max(80), regiao: z.string().max(80), servico: z.string().max(80).default(""), uf: z.string().max(2).default(""), bairro: z.string().max(80).default(""), prioridade: z.string().max(12).default(""), modalidade: z.string().refine(value => value === "" || isServiceModality(value)).default(""), pagina: z.number().int().min(1).max(1000).default(1) }).parse(d),
   )
   .handler(async ({ data }): Promise<PublicTechnician[]> => {
     setResponseHeader("Cache-Control", "no-store");
@@ -311,6 +311,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
         .order("id", { ascending: true });
       if (category) q = q.contains("specialties", [category]);
       if (data.servico) q = q.contains("service_slugs", [data.servico]);
+      if (data.modalidade) q = q.contains("service_modalities", [data.modalidade]);
       if (!regionalPriority && uf) q = q.eq("state_uf", uf);
       if (!regionalPriority && bairro) q = q.ilike("neighborhood", `%${bairro}%`);
       if (!regionalPriority && city) q = q.ilike("city", `%${city}%`);
@@ -333,6 +334,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
         .order("id", { ascending: true });
       if (category) q = q.contains("specialties", [category]);
       if (data.servico) q = q.contains("service_slugs", [data.servico]);
+      if (data.modalidade) q = q.contains("service_modalities", [data.modalidade]);
       const { data: rows, error } = await q.range(pageOffset, pageOffset + limit - 1);
       if (error) throw new Error("Não foi possível consultar a cobertura municipal.");
       return rows ?? [];
@@ -362,10 +364,10 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     const candidates = [...new Map([...rows, ...coveredRows].map(row => [row.id, row] as const)).values()];
     const eligible = await readPublicEligibleRows(publicClient() as unknown as PublicEligibilityRpc,
       cityCoverageSearch ? candidates.filter(matchesCityCoverage) : candidates);
-    const published = await withReferralHighlights(await withPioneerBadges(await withOnlineStatus(eligible.map(sanitizePublicTechnician))));
+    const published = await withReferralHighlights(await withPioneerBadges(await withOnlineStatus(eligible.map(row => ({ ...sanitizePublicTechnician(row), service_modalities: declaredServiceModalities(row.service_modalities) })))));
     // The administrative RPC applies separate UF/city predicates. Recheck the
     // actual IBGE pair and declared coverage to exclude cross-state homonyms.
-    const administrative = cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished;
+    const administrative = filterDeclaredServiceModalities(cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished, data.modalidade);
     const seen = new Set<string>();
     const unified = await withCoverageCities([...published, ...administrative].filter(row => {
       if (seen.has(row.id)) return false;
@@ -376,7 +378,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     // Empty area keeps the existing national presence/referral/pioneer priorities
     // without inventing geographic relevance. Every mode now uses one page size.
     rankingArea ??= { uf: "", cidade: "", bairro: "" };
-    return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
+    return publicDirectoryPage(rankTechniciansByDeclaredArea(filterDeclaredServiceModalities(unified, data.modalidade), rankingArea), data.pagina);
   });
 
 export const getApprovedTechnician = createServerFn({ method: "GET" })
@@ -404,7 +406,7 @@ export const getApprovedTechnician = createServerFn({ method: "GET" })
     if (!row) return null;
     const eligible = await readPublicEligibleRows(publicClient() as unknown as PublicEligibilityRpc, [row]);
     if (!eligible.length) return null; // Suspended/banned/not eligible => real 404 in route loader.
-    const profile = (await withCoverageCities(await withReferralHighlights(await withPioneerBadges(await withOnlineStatus([sanitizePublicTechnician(eligible[0]!)])))))[0];
+    const profile = (await withCoverageCities(await withReferralHighlights(await withPioneerBadges(await withOnlineStatus([{ ...sanitizePublicTechnician(eligible[0]!), service_modalities: declaredServiceModalities(eligible[0]!.service_modalities) }])))))[0];
     if (!profile) return null;
     // Optional until the isolated SQL proposal passes its release gate. The server
     // projects a strict allowlist; never forward unvalidated RPC JSON to the browser.
