@@ -1,5 +1,7 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import * as vm from "node:vm";
 import { buildAssistanceLead } from "./assistance-intent";
 import { CRM_SHEETS_HEADER, CRM_SHEETS_PATH, handleCrmSheetsPull, projectCrmSheetRow, type CrmContact } from "./crm-sheets-pull.server";
@@ -77,7 +79,7 @@ describe("CRM Sheets R3 — projection and gated server handler", () => {
   });
 });
 
-const script = readFileSync(new URL("../../docs/integrations/eut-crm-sheets/Code.gs", import.meta.url), "utf8");
+const script = readFileSync(resolve(process.cwd(), "docs/integrations/eut-crm-sheets/Code.gs"), "utf8");
 function scriptHarness() {
   const cells = new Map<number, string[]>();
   const properties = new Map([["EUT_CRM_ENABLED","true"],["EUT_SPREADSHEET_ID","x".repeat(40)],["EUT_CRM_PULL_TOKEN",secret]]);
