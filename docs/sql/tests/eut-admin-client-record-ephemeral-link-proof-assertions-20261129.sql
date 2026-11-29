@@ -53,7 +53,7 @@ BEGIN
   BEGIN
     PERFORM public.eut_admin_client_link_proof_issue(record1,2,target,'verified_existing_channel',true);
     RAISE EXCEPTION 'Stale revision accepted';
-  EXCEPTION WHEN serialization_failure THEN NULL; END;
+  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
   FOREACH bad IN ARRAY ARRAY[
       '00000000-0000-4000-8000-000000000003'::uuid,
       '00000000-0000-4000-8000-000000000005'::uuid,

@@ -237,7 +237,7 @@ BEGIN
     SELECT * INTO v_old FROM eut_moderation.admin_client_records WHERE id=_record_id FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Ficha de cliente não localizada' USING ERRCODE='P0002'; END IF;
     IF v_old.revision<>_expected_revision OR v_old.revision>=9007199254740991 THEN
-      RAISE EXCEPTION 'Revisão desatualizada; recarregue a ficha' USING ERRCODE='40001';
+      RAISE EXCEPTION 'Revisão desatualizada; recarregue a ficha' USING ERRCODE='PT409';
     END IF;
     IF v_old.archived_at IS NOT NULL AND _action<>'restore' THEN
       RAISE EXCEPTION 'Restaure a ficha antes de modificá-la' USING ERRCODE='22023';

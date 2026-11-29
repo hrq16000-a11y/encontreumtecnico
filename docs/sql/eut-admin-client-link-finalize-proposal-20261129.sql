@@ -7,9 +7,9 @@ BEGIN
     OR to_regclass('eut_moderation.admin_client_record_links') IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_users_unified_360(text,text,text,integer,text,text)') AND md5(p.prosrc)='26a2cfed75029965b10761ff8a29f8a2' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_record_get(uuid)') AND md5(p.prosrc)='a62db977f6318b7b44796768efbf848b' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
-    OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_record_command(uuid,text,uuid,bigint,jsonb,text)') AND md5(p.prosrc)='031ee8ad4103f9cc0b5d235fdfaa1133' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
+    OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_record_command(uuid,text,uuid,bigint,jsonb,text)') AND md5(p.prosrc)='6c3e158a513c1147c9990982d75cdbbf' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('eut_moderation.client_record_conflict(uuid,text,text)') AND md5(p.prosrc)='2d3bbf6b9ed04e8a7155c60f6a274c00' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT p.prosecdef AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE'))
-    OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_link_proof_issue(uuid,bigint,uuid,text,boolean)') AND md5(p.prosrc)='4f237dc0e46c9ac22a7ed8487d46869d' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
+    OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_link_proof_issue(uuid,bigint,uuid,text,boolean)') AND md5(p.prosrc)='5af145c5f0c120537999c7e6f7371b3c' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_client_link_proof_accept(uuid,text,boolean)') AND md5(p.prosrc)='b37e6308d8419ae2b41222b0dea41861' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
     OR NOT EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure('public.eut_admin_client_link_proof_get(uuid)') AND md5(p.prosrc)='ca4daf06a341e911a58c2c1d7c1c3b66' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND NOT has_function_privilege('anon',p.oid,'EXECUTE') AND p.prosecdef AND has_function_privilege('authenticated',p.oid,'EXECUTE'))
   THEN RAISE EXCEPTION 'Contratos A1.2/A1.3/A1.5 divergentes; não instale A1.6'; END IF;
@@ -196,7 +196,7 @@ BEGIN
     SELECT * INTO v_old FROM eut_moderation.admin_client_records WHERE id=_record_id FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Ficha de cliente não localizada' USING ERRCODE='P0002'; END IF;
     IF v_old.revision<>_expected_revision OR v_old.revision>=9007199254740991 THEN
-      RAISE EXCEPTION 'Revisão desatualizada; recarregue a ficha' USING ERRCODE='40001';
+      RAISE EXCEPTION 'Revisão desatualizada; recarregue a ficha' USING ERRCODE='PT409';
     END IF;
     IF v_old.archived_at IS NOT NULL AND _action<>'restore' THEN
       RAISE EXCEPTION 'Restaure a ficha antes de modificá-la' USING ERRCODE='22023';
@@ -334,7 +334,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(61866201747156::bigint);
   SELECT * INTO r FROM eut_moderation.admin_client_records cr WHERE cr.id=_record_id FOR UPDATE;
   IF NOT FOUND OR r.revision<>_expected_revision
-    THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='40001'; END IF;
+    THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='PT409'; END IF;
   PERFORM 1 FROM auth.users u WHERE u.id=_account_id FOR UPDATE;
   IF EXISTS (SELECT 1 FROM eut_moderation.admin_client_record_links l WHERE l.record_id=_record_id OR l.auth_user_id=_account_id)
     OR NOT r.admin_active OR r.archived_at IS NOT NULL
@@ -462,7 +462,7 @@ BEGIN
   END IF;
   SELECT * INTO r FROM eut_moderation.admin_client_records WHERE id=_record_id FOR UPDATE;
   IF NOT FOUND OR r.revision<>_expected_revision
-  THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='40001'; END IF;
+  THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='PT409'; END IF;
   PERFORM 1 FROM auth.users u WHERE u.id=_account_id FOR UPDATE;
   SELECT * INTO p FROM eut_moderation.admin_client_link_proofs x WHERE x.id=_proof_id FOR UPDATE;
   t:=clock_timestamp();
@@ -489,7 +489,7 @@ BEGIN
     VALUES(r.id,_account_id,p.id,_request_id,a,r.revision,r.revision+1) RETURNING * INTO l;
   UPDATE eut_moderation.admin_client_records SET revision=l.linked_revision,updated_at=clock_timestamp() WHERE id=r.id;
   UPDATE eut_moderation.admin_client_link_proofs SET state='consumed' WHERE id=p.id AND state='accepted';
-  IF NOT FOUND THEN RAISE EXCEPTION 'Prova alterada; revisão necessária' USING ERRCODE='40001'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Prova alterada; revisão necessária' USING ERRCODE='PT409'; END IF;
   INSERT INTO public.eut_admin_management_log(actor_id,target_type,target_key,action,reason,before_state,after_state)
     VALUES(a,'client_record','client-record:'||r.id::text,'link_finalized','Vínculo explícito após prova bilateral',
       jsonb_build_object('revision',r.revision,'linked',false),

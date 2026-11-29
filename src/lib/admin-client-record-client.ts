@@ -148,7 +148,7 @@ function definitiveError(error: unknown): ClientCommandOutcome | null {
       return { kind: "rejected", reload: true, message: "API administrativa indisponível. Nenhuma gravação confirmada." };
     case "42501":
       return { kind: "rejected", reload: true, message: "Permissão insuficiente ou restrição ativa. Recarregue a ficha." };
-    case "40001": case "P0002":
+    case "PT409": case "40001": case "P0002":
       return { kind: "rejected", reload: true, message: "Ficha ou revisão divergente. Recarregue antes de editar." };
     case "23505":
       return { kind: "rejected", reload: true, message: "Conflito de identidade ou contato. Revise os cadastros antes de repetir." };

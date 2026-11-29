@@ -142,3 +142,15 @@ describe("A1.6 identidade exata após prova", () => {
     expect((await executeClientCommand(rpc,pending)).kind).toBe("uncertain");
   });
 });
+
+describe("A1.8 conflito determinístico de revisão no gateway", () => {
+  it("PT409 rejeita comando novo e exige releitura; após transporte incerto não perde o UUID", async () => {
+    const pending = create();
+    const rpc = vi.fn().mockResolvedValueOnce({data:null,error:{code:"PT409"}})
+      .mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({data:null,error:{code:"PT409"}});
+    expect(await executeClientCommand(rpc,pending)).toMatchObject({kind:"rejected",reload:true});
+    const lost=await executeClientCommand(rpc,pending);
+    expect(lost.kind).toBe("uncertain");
+    if(lost.kind==="uncertain") expect(await executeClientCommand(rpc,lost.pending)).toMatchObject({kind:"uncertain",pending:{intent:pending.intent}});
+  });
+});

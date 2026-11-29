@@ -27,7 +27,7 @@ export function sql(query, vars = {}) {
   } catch { throw Error('Local SQL assertion/seed failed (details suppressed)'); }
 }
 const sensitive = new Set([anon,service]);
-export function remember(value) { if (typeof value === 'string' && value.length >= 32) sensitive.add(value); }
+export function remember(value) { if (typeof value === 'string' && value.length >= 12) sensitive.add(value); }
 export async function http(path, { token, method='GET', body, key=anon } = {}) {
   check(path.startsWith('/auth/v1/') || path.startsWith('/rest/v1/'), 'Local API path only');
   let response;

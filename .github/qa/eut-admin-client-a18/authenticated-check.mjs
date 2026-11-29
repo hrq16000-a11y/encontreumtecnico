@@ -29,12 +29,16 @@ for(const [action,change,active,archived] of [
   check(result.revision===revision && readback.revision===revision && readback.admin_active===active && readback.archived===archived,'CRUD readback mismatch: '+action);
 }
 check((await readRecord(id)).name==='Ficha sintética revisada' && (await readRecord(id)).city_ibge_id===4106902,'Updated fields not persisted');
-reject(await rpc(A,cmd,command('suspend',id,1)),'Stale revision');
+const stale=await rpc(A,cmd,command('suspend',id,1));
+check(stale.status===409 && stale.data?.code==='PT409','Stale revision must reject with HTTP 409/PT409');
+check((await readRecord(id)).revision===revision && (await readRecord(id)).admin_active===true,'Stale command changed record');
 console.log('PASS: real Auth + PostgREST, 3 verified sessions, negative ACL, concurrent create, update, suspend/reactivate/archive/restore and exact readback');
 
 const p={_record_id:id,_account_id:holder.id}, init={...p,_expected_revision:revision,_method:'verified_in_person',_attested:true};
 reject(await rpc(H,issue,init),'Holder cannot issue');
 reject(await rpc(A,issue,{...init,_attested:false}),'Explicit attestation required');
+const staleIssue=await rpc(A,issue,{...init,_expected_revision:1});
+check(staleIssue.status===409 && staleIssue.data?.code==='PT409','Stale issue must reject with HTTP 409/PT409');
 async function newProof() {
   const issued=await get(A,issue,init);
   check(issued.state==='pending' && issued.linked===false && /^[a-f0-9]{64}$/.test(issued.secret || ''),'Invalid issue receipt');
@@ -82,6 +86,8 @@ await revokeProof(abandoned);
 const finalProof=await newProof();
 check((await get(hNew.token,accept,acceptance(finalProof))).linked===false,'Second consent is not link');
 const intent=fIntent(finalProof);
+const staleLink=await rpc(A,finalize,{...intent,_expected_revision:1});
+check(staleLink.status===409 && staleLink.data?.code==='PT409','Stale link must reject with HTTP 409/PT409');
 reject(await rpc(hNew.token,finalize,intent),'Holder cannot finalize');
 reject(await rpc(A,finalize,{...intent,_confirm:false}),'Admin confirmation required');
 // The first response may be lost; replay exact UUID and payload, concurrently.

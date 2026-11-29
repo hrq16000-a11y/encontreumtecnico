@@ -109,7 +109,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(61866201747156::bigint);
   SELECT * INTO r FROM eut_moderation.admin_client_records cr WHERE cr.id=_record_id FOR UPDATE;
   IF NOT FOUND OR r.revision<>_expected_revision
-    THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='40001'; END IF;
+    THEN RAISE EXCEPTION 'Ficha/revisão divergente' USING ERRCODE='PT409'; END IF;
   PERFORM 1 FROM auth.users u WHERE u.id=_account_id FOR UPDATE;
   IF NOT r.admin_active OR r.archived_at IS NOT NULL
     OR eut_moderation.client_record_phone_blocked(r.phone_e164)
