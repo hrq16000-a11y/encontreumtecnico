@@ -29,7 +29,7 @@ type RouteUnderTest = {
   loader: (input: { params: { tecnicoId: string } }) => Promise<any>;
   head: (input: { loaderData: any; params: { tecnicoId: string } }) => {
     links: Array<{ rel: string; href: string }>;
-    meta: Array<Record<string, string>>;
+    meta: Array<Record<string, unknown>>;
   };
 };
 const route = Route as unknown as RouteUnderTest;
@@ -55,6 +55,26 @@ describe("Staging-only synthetic 404 boundary for public technician profiles", (
     expect(mocks.profile).toHaveBeenCalledTimes(2);
     expect(mocks.notFound).toHaveBeenCalledTimes(1);
     // No loaderData or canonical can be produced after the 404.
+  });
+
+  it("emits one breadcrumb matching the visible public path and canonical", async () => {
+    mocks.profile.mockResolvedValueOnce(valid);
+    const data = await route.loader({ params: { tecnicoId: slug } });
+    const head = route.head({ loaderData: data, params: { tecnicoId: slug } });
+    const canonical = "https://www.encontreumtecnico.com.br/tecnicos/" + slug;
+    expect(head.links).toContainEqual({ rel: "canonical", href: canonical });
+    const schemas = head.meta.flatMap(meta => meta["script:ld+json"] ? [meta["script:ld+json"]] : []);
+    expect(schemas).toEqual([{
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Início", item: "https://www.encontreumtecnico.com.br/" },
+        { "@type": "ListItem", position: 2, name: "Técnicos", item: "https://www.encontreumtecnico.com.br/tecnicos" },
+        { "@type": "ListItem", position: 3, name: valid.display_name, item: canonical },
+      ],
+    }]);
+    expect(route.head({ loaderData: undefined, params: { tecnicoId: slug } }).meta)
+      .not.toContainEqual(expect.objectContaining({ "script:ld+json": expect.anything() }));
   });
 
   it("does not claim 404 if eligibility RPC fails: propagate unavailable result", async () => {
