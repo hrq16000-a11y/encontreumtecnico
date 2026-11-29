@@ -63,6 +63,12 @@ describe("Localidade do atendimento guiado", () => {
     expect((screen.getByRole("combobox", { name: "Tipo de serviço" }) as HTMLInputElement).value).toBe("Redes e Wi-Fi");
     expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("Meu problema foi descrito antes de fechar.");
   });
+  it("preserva a descrição intencionalmente vazia ao retomar o mesmo rascunho", () => {
+    directoryMock.draft = { mode: "managed", step: 1, name: "", email: "", service: "Redes e Wi-Fi",
+      when: "Amanhã", problem: "", city: "", uf: "", neighborhood: "" };
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    expect((screen.getByRole("textbox", { name: /Qual problema/i }) as HTMLTextAreaElement).value).toBe("");
+  });
   it("preserva as edições do pedido contextual de uma especialidade", () => {
     const scope = guideDraftScope("cftv");
     if (!scope) throw new Error("Missing canonical service scope");
