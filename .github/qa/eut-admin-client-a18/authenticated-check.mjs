@@ -63,8 +63,9 @@ reject(await rpc(H,accept,acceptance(first)),'Revoked proof cannot accept');
 
 const expired=await newProof();
 // Time advance exclusively on the disposable fixture; no live account or hosted database.
-sql("UPDATE eut_moderation.admin_client_link_proofs SET issued_at=now()-interval '30 minutes', expires_at=now()-interval '10 minutes' WHERE id=:'id'::uuid;",{id:expired.proof_id});
-check((await get(A,find,p)).state==='expired','Expiry not recognized');
+sql("UPDATE eut_moderation.admin_client_link_proofs SET expires_at=issued_at+interval '1 millisecond' WHERE id=:'id'::uuid;",{id:expired.proof_id});
+const expiredRead=await get(A,find,p);
+check(expiredRead.proof_id===expired.proof_id && expiredRead.state==='expired','Expiry not recognized for latest exact proof');
 reject(await rpc(H,accept,acceptance(expired)),'Expired proof cannot accept');
 
 const abandoned=await newProof();
