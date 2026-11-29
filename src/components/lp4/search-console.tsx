@@ -2,13 +2,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, BookOpenText, MapPin, Search, Stethoscope } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { SearchableChoice } from "@/components/ui/searchable-choice";
-import { useActiveCategories } from "@/hooks/use-active-categories";
-import { useActiveServices } from "@/hooks/use-active-services";
+import type { useActiveCategories } from "@/hooks/use-active-categories";
+import type { useActiveServices } from "@/hooks/use-active-services";
 import { useMunicipalities } from "@/hooks/use-municipalities";
 import { discoveryChoices, resolveDiscoveryChoice } from "@/lib/nearby-discovery";
 import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { openFreeHelp } from "@/lib/free-search-help";
+import { SERVICE_MODALITIES, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
+import type { Lp4Intent } from "./discovery";
 
 const stateOptions = BRAZIL_STATES.map(uf => ({
   value: uf, label: `${BRAZIL_STATE_NAMES[uf]} (${uf})`, displayLabel: uf, keywords: uf,
@@ -17,12 +19,20 @@ const INPUT = "lp4-search-input";
 const ALL = "Todas";
 type Tab = "quick" | "symptom";
 
-export function Lp4SearchConsole() {
+export function Lp4SearchConsole({catalog, serviceCatalog, intent = null}: {
+  catalog: ReturnType<typeof useActiveCategories>;
+  serviceCatalog: ReturnType<typeof useActiveServices>;
+  intent?: Lp4Intent | null;
+}) {
   const navigate = useNavigate();
-  const { categories, loading: categoriesLoading, error: categoriesError } = useActiveCategories();
-  const { services, loading: servicesLoading, error: servicesError } = useActiveServices();
+  const { categories, loading: categoriesLoading, error: categoriesError } = catalog;
+  const { services, loading: servicesLoading, error: servicesError } = serviceCatalog;
   const [mode, setMode] = useState<Tab>("quick");
   const [choice, setChoice] = useState("");
+  const [choiceRevision, setChoiceRevision] = useState(0);
+  const [modality, setModality] = useState<ServiceModality | "">("");
+  const [exampleCategory, setExampleCategory] = useState("");
+  const [exampleNotice, setExampleNotice] = useState("");
   const [uf, setUf] = useState("");
   const [cityId, setCityId] = useState("");
   // Free text stays in memory here; only the existing, explicitly opened
@@ -41,12 +51,37 @@ export function Lp4SearchConsole() {
       setUf(stateOptions.some(item => item.value === storedUf) ? storedUf : "");
       setCityId(draft["municipality"] ?? "");
       setChoice(draft["specialty"] ?? "");
+      const saved = draft["modality"];
+      if (isServiceModality(saved)) setModality(saved);
     }
     setReady(true);
   }, []);
   useEffect(() => {
-    if (ready) saveUiTextDraft("lp4-search", { specialty: choice, uf, municipality: cityId });
-  }, [ready, choice, uf, cityId]);
+    if (ready) saveUiTextDraft("lp4-search", { specialty: choice, uf, municipality: cityId, modality });
+  }, [ready, choice, uf, cityId, modality]);
+
+  useEffect(() => {
+    if (!intent || !ready) return;
+    if (intent.kind === "category") {
+      if (!categories.some(item => item.slug === intent.category)) return;
+      setMode("quick"); setChoice(intent.category); setChoiceRevision(value => value + 1);
+      document.getElementById("lp4-tab-quick")?.focus();
+    } else if (intent.kind === "modality") {
+      setMode("quick"); setModality(intent.modality);
+      document.getElementById("lp4-tab-quick")?.focus();
+    } else {
+      if (!categories.some(item => item.slug === intent.category)) return;
+      setMode("symptom");
+      // A visitor who has already written their own description keeps it.
+      // A previous unedited editorial example can be replaced.
+      if (!problem.trim() || exampleCategory) { setProblem(intent.problem); setExampleCategory(intent.category); setExampleNotice("Exemplo inserido. Edite livremente antes de continuar."); }
+      else setExampleNotice("Sua descrição anterior foi preservada. Edite-a se quiser trocar de problema.");
+      document.getElementById("lp4-tab-symptom")?.focus();
+    }
+    setError("");
+  // Each card click creates a new intent; state edits must not replay it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent, ready]);
 
   function chooseMode(next: Tab) {
     setMode(next);
@@ -78,7 +113,9 @@ export function Lp4SearchConsole() {
         return;
       }
       setError("");
+      const example = categories.find(item => item.slug === exampleCategory);
       openFreeHelp({ city: city.name, uf: city.uf, initialProblem: problem.trim(),
+        ...(example ? {service: example.label} : {}),
         draftScope: "portal-lp4-sintoma", placement: "lp4-console-sintoma" });
       return;
     }
@@ -91,7 +128,7 @@ export function Lp4SearchConsole() {
     }
     setError("");
     void navigate({ to: "/tecnicos", search: { ...selected, cidade: city.name, uf: city.uf,
-      bairro: "", regiao: "", prioridade: "regiao", pagina: 1 } });
+      bairro: "", regiao: "", prioridade: "regiao", pagina: 1, ...(modality ? { modalidade: modality } : {}) } });
   }
 
   return <section className="lp4-console lp4-search-console" id="lp4-busca" aria-labelledby="lp4-console-title">
@@ -108,7 +145,7 @@ export function Lp4SearchConsole() {
       <div id="lp4-panel-quick" role="tabpanel" aria-labelledby="lp4-tab-quick" hidden={mode !== "quick"}>
         {mode === "quick" && <>
           <label htmlFor="lp4-search-service">Serviço ou especialidade</label>
-          <SearchableChoice id="lp4-search-service" value={choice} options={[{value: ALL, label: "Todas as especialidades"}, ...choices]}
+          <SearchableChoice key={choiceRevision} id="lp4-search-service" value={choice} options={[{value: ALL, label: "Todas as especialidades"}, ...choices]}
             className={INPUT} placeholder="Ex.: redes, notebook, impressora" onChange={value => { setChoice(value); setError(""); }} />
           {(categoriesLoading || servicesLoading) && <p role="status" className="lp4-field-note">Carregando o catálogo…</p>}
           {(categoriesError || servicesError) && <p role="status" className="lp4-field-note">Parte do catálogo está indisponível. Consulte todas as especialidades ou tente novamente mais tarde.</p>}
@@ -118,7 +155,8 @@ export function Lp4SearchConsole() {
         {mode === "symptom" && <>
           <label htmlFor="lp4-problem">O que está acontecendo?</label>
           <textarea id="lp4-problem" className="lp4-search-input lp4-problem" rows={3} maxLength={1000} value={problem}
-            onChange={event => { setProblem(event.target.value); setError(""); }} placeholder="Ex.: meu notebook não liga" />
+            onChange={event => { setProblem(event.target.value); setExampleCategory(""); setExampleNotice(""); setError(""); }} placeholder="Ex.: meu notebook não liga" />
+          {exampleNotice && <p role="status" className="lp4-field-note">{exampleNotice}</p>}
           <p className="lp4-field-note">Não informe senhas, telefones ou endereço completo. A descrição segue somente para o atendimento que você abrir.</p>
         </>}
       </div>
@@ -139,6 +177,16 @@ export function Lp4SearchConsole() {
       {cityError && <div role="alert" className="lp4-field-note">Lista de municípios indisponível. <button type="button" className="lp4-search-text-button" onClick={retry}>Tentar novamente</button></div>}
       {uf && !cityLoading && !cityError && cities.length === 0 && <p role="status" className="lp4-field-note">A lista está vazia. Consulte o diretório nacional ou tente outra UF.</p>}
       {city && <p className="lp4-location-confirmed"><MapPin size={15} aria-hidden="true" /> Município selecionado: <strong>{city.name}/{city.uf}</strong></p>}
+      {mode === "quick" && <div className="lp4-search-modality">
+        <label htmlFor="lp4-search-modality">Modalidade de atendimento (opcional)</label>
+        <select id="lp4-search-modality" className={INPUT} value={modality} onChange={event => {
+          const value = event.target.value; setModality(isServiceModality(value) ? value : ""); setError("");
+        }}>
+          <option value="">Todas as modalidades</option>
+          {SERVICE_MODALITIES.map(item => <option key={item.code} value={item.code}>{item.code === "bench" ? "Reparo em bancada (logística a combinar)" : item.label}</option>)}
+        </select>
+        {modality && <p className="lp4-field-note">Somente profissionais que declararam esta modalidade; confirme disponibilidade e logística.</p>}
+      </div>}
       {error && <p role="alert" className="lp4-search-error">{error}</p>}
       <button className="lp4-primary lp4-search-submit" type="submit" disabled={!ready}
         aria-haspopup={mode === "symptom" ? "dialog" : undefined}>
