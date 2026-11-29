@@ -33,9 +33,18 @@ describe("R4 — busca editorial e conteúdo da home", () => {
     expect(home).not.toContain("<Reveal>");
     expect(home).not.toContain("animate-float");
     expect(home).not.toContain("animate-rise");
-    for (const section of ["CategoryGrid", "HowItWorksRich", "CoverageSection", "ApprovalProcessSection", "FaqPreview", "ContactBand"]) {
-      expect(home).toContain("<" + section + " />");
+    for (const section of ["home-visual-servicos", "home-modalidades", "home-transparencia", "home-suporte"]) {
+      expect(home).toContain('aria-labelledby="' + section + '"');
     }
+    expect(home).toContain("<HomePublicProof />");
+    expect(home).toContain("<HomeRegionalCounts");
+    for (const removed of ["CanaisDeAtendimento", "ValuesSection", "StepsSection", "FindOneSection", "JoinNetworkSection", "CtaBand", "HomeTechnicianJoin", "HomeCommunityInvite", "home-expansao-rede"]) {
+      expect(home).not.toContain(removed);
+    }
+    expect(home.match(/<ProblemAssistant /g)).toHaveLength(1);
+    expect(home).toContain('useState("symptom")');
+    expect(home).toContain('Tabs.Content value="symptom"');
+    expect(home.indexOf("<ProblemAssistant ")).toBeLessThan(home.indexOf('aria-labelledby="home-visual-servicos"'));
     expect(home).toContain("duration-150");
     expect(home).toContain("motion-reduce:transition-none");
     expect(rich).not.toContain("group-hover:opacity-100");
