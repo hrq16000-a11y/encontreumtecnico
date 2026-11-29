@@ -44,7 +44,7 @@ const TTL = 45 * 60 * 1000;
 const MAX_LEN = 6000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const PORTAL_SCOPE = /^portal-(home|contato)-(geral|privacidade)$/;
+const PORTAL_SCOPE = /^portal-(home|contato|lp4)-(geral|privacidade)$/;
 const SERVICE_SCOPE = /^service-(climatizacao|automacao|cftv|computadores|comunicacoes|eletrica|design-grafico|impressoras|redes|software)$/;
 function key(scope?: string): string {
   return PREFIX + (scope && (UUID.test(scope) || PORTAL_SCOPE.test(scope) || SERVICE_SCOPE.test(scope)) ? scope : "general");

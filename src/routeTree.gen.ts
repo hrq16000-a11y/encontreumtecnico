@@ -30,6 +30,7 @@ import { Route as ListaDeClientesRouteImport } from './routes/lista-de-clientes'
 import { Route as ListaDeTecnicosRouteImport } from './routes/lista-de-tecnicos'
 import { Route as Lp2RouteRouteImport } from './routes/lp2/route'
 import { Route as Lp3RouteImport } from './routes/lp3'
+import { Route as Lp4RouteImport } from './routes/lp4'
 import { Route as PagamentosEReembolsosRouteImport } from './routes/pagamentos-e-reembolsos'
 import { Route as PoliticaDeCookiesRouteImport } from './routes/politica-de-cookies'
 import { Route as PoliticaDePrivacidadeRouteImport } from './routes/politica-de-privacidade'
@@ -175,6 +176,11 @@ const Lp2RouteRoute = Lp2RouteRouteImport.update({
 const Lp3Route = Lp3RouteImport.update({
   id: '/lp3',
   path: '/lp3',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Lp4Route = Lp4RouteImport.update({
+  id: '/lp4',
+  path: '/lp4',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PagamentosEReembolsosRoute = PagamentosEReembolsosRouteImport.update({
@@ -407,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/lp3': typeof Lp3Route
+  '/lp4': typeof Lp4Route
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
   '/politica-de-cookies': typeof PoliticaDeCookiesRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
@@ -470,6 +477,7 @@ export interface FileRoutesByTo {
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/lp3': typeof Lp3Route
+  '/lp4': typeof Lp4Route
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
   '/politica-de-cookies': typeof PoliticaDeCookiesRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
@@ -535,6 +543,7 @@ export interface FileRoutesById {
   '/lista-de-clientes': typeof ListaDeClientesRoute
   '/lista-de-tecnicos': typeof ListaDeTecnicosRoute
   '/lp3': typeof Lp3Route
+  '/lp4': typeof Lp4Route
   '/pagamentos-e-reembolsos': typeof PagamentosEReembolsosRoute
   '/politica-de-cookies': typeof PoliticaDeCookiesRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
@@ -601,6 +610,7 @@ export interface FileRouteTypes {
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/lp3'
+    | '/lp4'
     | '/pagamentos-e-reembolsos'
     | '/politica-de-cookies'
     | '/politica-de-privacidade'
@@ -664,6 +674,7 @@ export interface FileRouteTypes {
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/lp3'
+    | '/lp4'
     | '/pagamentos-e-reembolsos'
     | '/politica-de-cookies'
     | '/politica-de-privacidade'
@@ -728,6 +739,7 @@ export interface FileRouteTypes {
     | '/lista-de-clientes'
     | '/lista-de-tecnicos'
     | '/lp3'
+    | '/lp4'
     | '/pagamentos-e-reembolsos'
     | '/politica-de-cookies'
     | '/politica-de-privacidade'
@@ -793,6 +805,7 @@ export interface RootRouteChildren {
   ListaDeClientesRoute: typeof ListaDeClientesRoute
   ListaDeTecnicosRoute: typeof ListaDeTecnicosRoute
   Lp3Route: typeof Lp3Route
+  Lp4Route: typeof Lp4Route
   PagamentosEReembolsosRoute: typeof PagamentosEReembolsosRoute
   PoliticaDeCookiesRoute: typeof PoliticaDeCookiesRoute
   PoliticaDePrivacidadeRoute: typeof PoliticaDePrivacidadeRoute
@@ -970,6 +983,13 @@ declare module '@tanstack/react-router' {
       path: '/lp3'
       fullPath: '/lp3'
       preLoaderRoute: typeof Lp3RouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lp4': {
+      id: '/lp4'
+      path: '/lp4'
+      fullPath: '/lp4'
+      preLoaderRoute: typeof Lp4RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pagamentos-e-reembolsos': {
@@ -1330,6 +1350,7 @@ const rootRouteChildren: RootRouteChildren = {
   ListaDeClientesRoute: ListaDeClientesRoute,
   ListaDeTecnicosRoute: ListaDeTecnicosRoute,
   Lp3Route: Lp3Route,
+  Lp4Route: Lp4Route,
   PagamentosEReembolsosRoute: PagamentosEReembolsosRoute,
   PoliticaDeCookiesRoute: PoliticaDeCookiesRoute,
   PoliticaDePrivacidadeRoute: PoliticaDePrivacidadeRoute,
