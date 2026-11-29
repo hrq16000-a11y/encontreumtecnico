@@ -6,6 +6,17 @@ import { SERVICE_CATEGORIES, getEnrichedServiceCategory } from "@/lib/service-ca
 import { SITE } from "@/lib/public-sitemap";
 import { openFreeHelp } from "@/lib/free-search-help";
 
+const GUIDE_HUB_URL = SITE + "/guias";
+const GUIDE_HUB_NAME = "Encontre a especialidade do serviço que você precisa";
+const GUIDE_HUB_DESCRIPTION = "Navegue por necessidades técnicas e acesse categorias com prestadores cadastrados, orientações práticas e solicitação de atendimento em um só lugar.";
+
+function getGuideHubEntries() {
+  return SERVICE_CATEGORIES.flatMap(category => {
+    const entry = getEnrichedServiceCategory(category.slug);
+    return entry ? [entry] : [];
+  });
+}
+
 /** Historic /guias hub now serves as a thematic bridge INTO the directory.
  * It is not a chronological blog or a competing news section.
  */
@@ -13,22 +24,45 @@ export const Route = createFileRoute("/guias/")({
   head: () => ({
     meta: [
       { title: "Assuntos por especialidade — Encontre um Técnico" },
-      { name: "description", content: "Navegue por necessidades técnicas e acesse categorias com prestadores cadastrados, orientações práticas e solicitação de atendimento em um só lugar." },
+      { name: "description", content: GUIDE_HUB_DESCRIPTION },
       { property: "og:title", content: "Serviços técnicos por especialidade — Encontre um Técnico" },
       { property: "og:description", content: "Escolha uma necessidade e vá diretamente à categoria de serviços, profissionais e atendimento." },
-      { property: "og:url", content: SITE + "/guias" },
+      { property: "og:url", content: GUIDE_HUB_URL },
       { property: "og:type", content: "website" },
+      { "script:ld+json": {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": GUIDE_HUB_URL,
+        url: GUIDE_HUB_URL,
+        name: GUIDE_HUB_NAME,
+        description: GUIDE_HUB_DESCRIPTION,
+        inLanguage: "pt-BR",
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Início", item: SITE + "/" },
+            { "@type": "ListItem", position: 2, name: "Especialidades", item: SITE + "/servicos" },
+            { "@type": "ListItem", position: 3, name: "Assuntos", item: GUIDE_HUB_URL },
+          ],
+        },
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: getGuideHubEntries().map(({ category }, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: category.name,
+            url: SITE + "/servicos/" + category.slug,
+          })),
+        },
+      } },
     ],
-    links: [{ rel: "canonical", href: SITE + "/guias" }],
+    links: [{ rel: "canonical", href: GUIDE_HUB_URL }],
   }),
   component: ServiceTopicsNavigation,
 });
 
 function ServiceTopicsNavigation() {
-  const enriched = SERVICE_CATEGORIES.flatMap(category => {
-    const entry = getEnrichedServiceCategory(category.slug);
-    return entry ? [entry] : [];
-  });
+  const enriched = getGuideHubEntries();
 
   return (
     <PageShell>
@@ -38,7 +72,7 @@ function ServiceTopicsNavigation() {
         </nav>
         <header className="mt-6 max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-wider text-primary">Navegação por necessidade</p>
-          <h1 className="mt-3 text-3xl font-extrabold text-foreground sm:text-4xl">Encontre a especialidade do serviço que você precisa</h1>
+          <h1 className="mt-3 text-3xl font-extrabold text-foreground sm:text-4xl">{GUIDE_HUB_NAME}</h1>
           <p className="mt-4 text-base leading-7 text-muted-foreground">
             Em vez de um blog separado, as orientações estão junto das categorias de profissionais.
             Escolha um assunto para consultar explicações práticas, perfis públicos e o atendimento guiado no mesmo lugar.
