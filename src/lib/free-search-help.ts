@@ -11,7 +11,7 @@ export type FreeHelpContext = {
   guideSlug?: string;
   initialProblem?: string;
   /** Stable public CTA intent, never user-entered text or contact data. */
-  draftScope?: `portal-${"home" | "contato"}-${"geral" | "privacidade"}` | `service-${ServiceCategory["slug"]}`;
+  draftScope?: `portal-${"home" | "contato" | "lp4"}-${"geral" | "privacidade"}` | `service-${ServiceCategory["slug"]}`;
   sourcePath?: string;
   placement?: string;
 };
