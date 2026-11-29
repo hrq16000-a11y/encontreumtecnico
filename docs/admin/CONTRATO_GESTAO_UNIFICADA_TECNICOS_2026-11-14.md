@@ -59,3 +59,7 @@ Não somar as quatro tabelas WordPress; não alegar 900 técnicos únicos, nem 7
 - Testes de RLS, permissões, concorrência, contato privado, importações de 5.000+ e rollback em **PostgreSQL descartável**; somente depois SQL/RLS auditado e autorizado no projeto hospedado, merge, release e verificação no painel conectado.
 
 **Bloqueio concreto:** esta rodada de código/front-end não dá autorização para executar SQL/RLS no banco hospedado. A publicação do CRUD backend precisa cumprir os gates e a aprovação já solicitada para staging; não converter nomes históricos em perfis comerciais sem contato e identidade reconciliados.
+
+## Adendo — roteiro evolutivo 360° de 29/11/2026
+
+A publicação administrativa #516 consolidou o ciclo anterior de seis rodadas. O novo ciclo funcional de 12 rodadas e o material complementar de reformulação visual encaminhado pelo proprietário estão consolidados no [Roteiro evolutivo 360°](ROTEIRO_EVOLUCAO_360_2026-11-29.md). O roteiro complementa este contrato; primeiro concluir/homologar/publicar o CRUD funcional (Fase A), depois evoluir o layout e a experiência administrativa (Fase B). Não antecipar alterações visuais, SQL, RLS ou pagamentos por este adendo. A publicação da documentação não comprova execução das funcionalidades planejadas.
