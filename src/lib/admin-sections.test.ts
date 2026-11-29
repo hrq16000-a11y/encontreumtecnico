@@ -65,7 +65,7 @@ describe("Central administrativa: URLs próprias e RLS intacta", () => {
   it("oferece atalhos operacionais autenticados sem alterar os guardas de acesso", () => {
     const page = read("src/routes/admin.tsx");
     const roleGate = page.indexOf('roles.includes("admin")');
-    const authenticatedContent = page.indexOf('<ConnectedGoogleIdentity user={user} />');
+    const authenticatedContent = page.indexOf('<AdminNavigation active={section} />');
     const shortcuts = page.indexOf('aria-label="Atalhos rápidos da administração"');
     expect(roleGate).toBeGreaterThanOrEqual(0);
     expect(authenticatedContent).toBeGreaterThan(roleGate);
