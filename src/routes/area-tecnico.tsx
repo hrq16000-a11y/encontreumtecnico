@@ -829,7 +829,7 @@ export function TechnicianAreaPage() {
                           <span className="text-xs text-muted-foreground">{group.services.length} opções nesta área</span>
                           {group.services.length > 1 && (
                             <button type="button"
-                              aria-label={`Marcar ou desmarcar serviços exibidos de ${group.categoryLabel}`}
+                              aria-label={`${group.services.every(service => form.service_slugs.includes(service.slug)) ? "Desmarcar exibidos" : "Marcar exibidos"} de ${group.categoryLabel}`}
                               onClick={() => updateRegistration({ ...form,
                                 service_slugs: toggleVisibleRegistrationServices(form.service_slugs, group.services) })}
                               className="min-h-11 rounded-lg border border-primary/30 bg-background px-3 text-xs font-semibold text-primary hover:bg-accent">
