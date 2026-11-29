@@ -40,10 +40,26 @@ function historicalTarget(recordKey: string | undefined): ManagedTarget | null {
 
 type AdminUserRole = { user_id: string; created_at: string };
 type AdminUserProfile = { id: string; full_name: string | null };
+const PAGE_SIZES = [20, 30, 50, 100] as const;
+type PageSize = typeof PAGE_SIZES[number];
+
+function PageSizeSelect({ value, onChange }: { value: PageSize; onChange: (value: PageSize) => void }) {
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold">
+    Por página
+    <select value={value} onChange={(event) => {
+      const selected = PAGE_SIZES.find((size) => size === Number(event.target.value));
+      if (selected) onChange(selected);
+    }} className="min-h-11 rounded-lg border border-input bg-background px-3 text-foreground">
+      {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+    </select>
+  </label>;
+}
 
 /** Uses the existing admin-authorized user_roles/profiles RLS policies; no role mutations. */
 function AdminUsersList({ openAccount, returnRevision }: { openAccount: (id: string) => void; returnRevision: number }) {
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState<PageSize>(20);
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [rows, setRows] = useState<Array<AdminUserRole & { name: string }>>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -52,14 +68,18 @@ function AdminUsersList({ openAccount, returnRevision }: { openAccount: (id: str
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setRows([]);
+    setTotal(null);
     setError(false);
     void (async () => {
       try {
         const result = await supabase.from("user_roles")
           .select("user_id,created_at", { count: "exact" }).eq("role", "admin")
-          .order("created_at", { ascending: false }).range(page * 20, page * 20 + 19);
+          .order("created_at", { ascending: oldestFirst }).order("user_id", { ascending: true })
+          .range(page * pageSize, (page + 1) * pageSize - 1);
         if (result.error) throw result.error;
         const roles = (result.data ?? []) as AdminUserRole[];
+        if (active && page > 0 && roles.length === 0) { setPage(0); return; }
         const ids = roles.map((item) => item.user_id);
         const profiles = ids.length
           ? await supabase.from("profiles").select("id,full_name").in("id", ids)
@@ -75,15 +95,26 @@ function AdminUsersList({ openAccount, returnRevision }: { openAccount: (id: str
       } finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, [page, refreshRevision, returnRevision]);
+  }, [page, pageSize, oldestFirst, refreshRevision, returnRevision]);
 
   return <section aria-label="Usuários administradores" className="space-y-4">
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
       <h3 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="h-5 w-5" aria-hidden="true" /> Administradores</h3>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">Os papéis são consultados pelas permissões já existentes. Mudanças de privilégio e banimentos de administradores não estão disponíveis pelo CRUD atual.</p>
     </div>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">
+        Ordenação
+        <select value={oldestFirst ? "antigos" : "recentes"} onChange={(event) => {
+          setRows([]); setLoading(true); setPage(0); setOldestFirst(event.target.value === "antigos");
+        }} className="min-h-11 rounded-lg border border-input bg-background px-3 text-foreground">
+          <option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option>
+        </select>
+      </label>
+      <PageSizeSelect value={pageSize} onChange={(value) => { setRows([]); setLoading(true); setPage(0); setPageSize(value); }} />
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p role="status" className="text-sm text-muted-foreground">{loading ? "Consultando administradores…" : error ? "Consulta indisponível" : total === null ? "Total indisponível" : `${total} administrador(es) · página ${page + 1}`}</p>
+      <p role="status" className="text-sm text-muted-foreground">{loading ? "Consultando administradores…" : error ? "Consulta indisponível" : total === null ? "Total indisponível" : `${total} administrador(es) · página ${page + 1} de ${Math.max(1, Math.ceil(total / pageSize))} · ${rows.length} exibido(s)`}</p>
       <button type="button" disabled={loading}
         onClick={() => setRefreshRevision((revision) => revision + 1)}
         className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold hover:bg-accent disabled:opacity-40">
@@ -106,10 +137,11 @@ function AdminUsersList({ openAccount, returnRevision }: { openAccount: (id: str
         </tbody>
       </table>
     </div>
-    <div className="flex justify-between gap-3">
-      <button type="button" disabled={loading || page === 0} onClick={() => setPage((value) => value - 1)} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Anterior</button>
-      <button type="button" disabled={loading || total === null || (page + 1) * 20 >= total} onClick={() => setPage((value) => value + 1)} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Próximo</button>
-    </div>
+    <nav aria-label="Paginação de administradores" className="flex flex-wrap gap-2">
+      <button type="button" disabled={loading || page === 0} onClick={() => { setRows([]); setLoading(true); setPage(0); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Primeira</button>
+      <button type="button" disabled={loading || page === 0} onClick={() => { setRows([]); setLoading(true); setPage((value) => value - 1); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Anterior</button>
+      <button type="button" disabled={loading || total === null || (page + 1) * pageSize >= total} onClick={() => { setRows([]); setLoading(true); setPage((value) => value + 1); }} className="min-h-11 rounded-lg border border-input px-4 disabled:opacity-40">Próximo</button>
+    </nav>
   </section>;
 }
 
@@ -132,6 +164,8 @@ type UnifiedUser = {
   name: string; roles: string[]; status: "ATIVO" | "SUSPENSO";
   email?: string | null; phone?: string | null; professional_email?: string | null;
   linked_registry_phone?: string | null; address?: Record<string, string | null>;
+  city?: string | null; uf?: string | null; region?: string | null;
+  declared_uf?: string | null; localidade_informada?: string | null;
   linked_imports?: LinkedIdentity[]; linked_legacy_accounts?: LinkedIdentity[];
   profiles?: LinkedIdentity[];
 };
@@ -139,7 +173,19 @@ type UnifiedPage = {
   total: number; items: UnifiedUser[]; has_more: boolean;
   next_cursor: UnifiedCursor | null;
 };
-const LIST_SIZE = 30;
+const LIST_SIZE: PageSize = 30;
+
+function validCursor(value: UnifiedCursor | null): value is UnifiedCursor {
+  return !!value && typeof value.after_name === "string" && value.after_name.length <= 160 &&
+    typeof value.after_key === "string" && value.after_key.trim().length > 0 && value.after_key.length <= 160;
+}
+
+function localityLabel(item: UnifiedUser): string | null {
+  if (item.city) return [item.city, item.uf].filter(Boolean).join(" / ");
+  if (item.localidade_informada?.trim()) return `Localidade informada: ${item.localidade_informada.trim()}`;
+  if (item.region) return `Região de referência: ${item.region}`;
+  return item.uf || item.declared_uf || null;
+}
 
 function UnifiedUsersList({ role, openTarget, returnRevision }: {
   role: UnifiedRole; openTarget: (target: ManagedTarget) => void; returnRevision: number;
@@ -148,6 +194,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
   const [search, setSearch] = useState("");
   const [state, setState] = useState<"todos" | "ativo" | "suspenso">("todos");
   const [cursors, setCursors] = useState<Array<UnifiedCursor | null>>([null]);
+  const [pageSize, setPageSize] = useState<PageSize>(LIST_SIZE);
   const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [response, setResponse] = useState<UnifiedPage | null>(null);
@@ -165,7 +212,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     setError(false);
     const cursor = cursors[page] ?? null;
     void Promise.resolve(adminDb.rpc("eut_admin_users_unified_360", {
-      _search: search, _state: state, _role: role, _limit: LIST_SIZE,
+      _search: search, _state: state, _role: role, _limit: pageSize,
       _after_name: cursor?.after_name ?? null, _after_key: cursor?.after_key ?? null,
     })).then(({ data, error: queryError }) => {
       if (!active) return;
@@ -175,8 +222,13 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
       }
       const pageData = data as unknown as UnifiedPage | null;
       if (queryError || !pageData || typeof pageData !== "object" ||
-          !Array.isArray(pageData.items) || typeof pageData.total !== "number" ||
+          !Array.isArray(pageData.items) || !Number.isSafeInteger(pageData.total) ||
+          pageData.total < pageData.items.length || pageData.items.length > pageSize ||
           typeof pageData.has_more !== "boolean" ||
+          (pageData.has_more && (pageData.items.length !== pageSize || !validCursor(pageData.next_cursor) ||
+            cursors.slice(0, page + 1).some((previous) => previous?.after_name === pageData.next_cursor?.after_name &&
+              previous?.after_key === pageData.next_cursor?.after_key))) ||
+          (!pageData.has_more && pageData.next_cursor !== null) ||
           !pageData.items.every((item: UnifiedUser) =>
             typeof item.user_key === "string" && typeof item.record_key === "string" &&
             typeof item.name === "string" &&
@@ -185,11 +237,16 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         setError(true); // Authorization/network errors must not silently downgrade the query.
         return;
       }
+      if (page > 0 && pageData.items.length === 0) {
+        // Results may have changed after an edit; preserve filters, not an obsolete cursor.
+        setCursors([null]); setPage(0);
+        return;
+      }
       setResponse(pageData);
     }).catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [role, search, state, page, refresh, missingRpc, returnRevision]);
+  }, [role, search, state, page, pageSize, cursors, refresh, missingRpc, returnRevision]);
 
   if (missingRpc) {
     return <section className="space-y-3" aria-label="Gestão de contas existente">
@@ -201,27 +258,37 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     </section>;
   }
 
+  function clearPage() {
+    setEditingRegistryKey(null);
+    setSavedMessage(null);
+    setResponse(null);
+    setLoading(true);
+  }
+  function firstPage() {
+    clearPage();
+    setCursors([null]);
+    setPage(0);
+  }
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setEditingRegistryKey(null);
-    setSavedMessage(null);
     setSearch(draft.trim().slice(0, 80));
-    setCursors([null]);
-    setPage(0);
-    setRefresh((value) => value + 1);
+    firstPage();
   }
   function changeState(next: "todos" | "ativo" | "suspenso") {
-    setEditingRegistryKey(null);
-    setSavedMessage(null);
     setState(next);
-    setCursors([null]);
-    setPage(0);
+    firstPage();
+  }
+  function resetFilters() {
+    setDraft("");
+    setSearch("");
+    setState("todos");
+    firstPage();
   }
   function nextPage() {
     if (!response?.has_more || !response.next_cursor) return;
-    setEditingRegistryKey(null);
-    setSavedMessage(null);
-    setCursors((current) => [...current.slice(0, page + 1), response.next_cursor!]);
+    const next = response.next_cursor;
+    clearPage();
+    setCursors((current) => [...current.slice(0, page + 1), next]);
     setPage((value) => value + 1);
   }
   return <section aria-label="Consulta unificada de usuários" className="min-w-0 space-y-4">
@@ -236,7 +303,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         Buscar usuário, ID, contato ou município
         <input value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={80}
           className="min-h-11 min-w-0 w-full rounded-lg border border-input bg-background px-3 text-foreground"
-          placeholder="Nome, ID, telefone ou e-mail" />
+          placeholder="Nome, ID, telefone, e-mail ou cidade" />
       </label>
       <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">
         Buscar
@@ -250,11 +317,20 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
           <option value="suspenso">Suspensos</option>
         </select>
       </label>
+      <PageSizeSelect value={pageSize} onChange={(value) => { setPageSize(value); firstPage(); }} />
+      {(draft || search || state !== "todos") && <button type="button" onClick={resetFilters}
+        className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold">Limpar filtros</button>}
     </form>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <p>Ordenação: nome A–Z (lista completa)</p>
+      {search && <p className="min-w-0 break-all">Busca aplicada: <strong>{search}</strong></p>}
+      <button type="button" disabled={loading} onClick={() => { clearPage(); setRefresh((value) => value + 1); }}
+        className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold disabled:opacity-40">Atualizar lista</button>
+    </div>
     {savedMessage && <p role="status" className="rounded-lg border border-border p-3 text-sm">{savedMessage}</p>}
     <p role="status" className="text-sm text-muted-foreground">
       {loading ? "Consultando usuários…" : error ? "Consulta unificada indisponível." :
-        response ? `${response.total.toLocaleString("pt-BR")} usuário(s) · página ${page + 1} · até ${LIST_SIZE} por página` :
+        response ? `${response.total.toLocaleString("pt-BR")} usuário(s) · página ${page + 1} de ${Math.max(page + 1, Math.ceil(response.total / pageSize))} · ${response.items.length} exibido(s)` :
         "Nenhuma página disponível."}
     </p>
     {error && <div role="alert" className="rounded-lg border border-destructive/30 p-4 text-sm">
@@ -293,6 +369,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
           <div className="mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2">
             <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
             <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
+            {localityLabel(item) && <p className="min-w-0 break-words sm:col-span-2">{localityLabel(item)}</p>}
           </div>
           {(linked.length > 0 || item.address) && <details className="mt-3 rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm font-semibold">Outros dados e vínculos desta identidade</summary>
@@ -356,13 +433,11 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         </li>;
       })}
     </ul>
-    <div className="flex flex-wrap justify-between gap-2">
+    <nav aria-label="Paginação de usuários" className="flex flex-wrap gap-2">
+      <button type="button" disabled={loading || page === 0} onClick={firstPage}
+        className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">Primeira</button>
       <button type="button" disabled={loading || page === 0}
-        onClick={() => {
-          setEditingRegistryKey(null);
-          setSavedMessage(null);
-          setPage((value) => Math.max(0, value - 1));
-        }}
+        onClick={() => { clearPage(); setPage((value) => Math.max(0, value - 1)); }}
         className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">
         Anterior
       </button>
@@ -370,7 +445,7 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         onClick={nextPage} className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">
         Próxima
       </button>
-    </div>
+    </nav>
   </section>;
 }
 

@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rangeMock, profilesMock, rpcMock } = vi.hoisted(() => ({
+const { rangeMock, orderMock, profilesMock, rpcMock } = vi.hoisted(() => ({
   rangeMock: vi.fn(),
+  orderMock: vi.fn(),
   profilesMock: vi.fn(),
   rpcMock: vi.fn(),
 }));
@@ -39,7 +40,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from(table: string) {
       if (table === "user_roles") {
-        return { select: () => ({ eq: () => ({ order: () => ({ range: rangeMock }) }) }) };
+        const query = { order: orderMock, range: rangeMock };
+        orderMock.mockReturnValue(query);
+        return { select: () => ({ eq: () => query }) };
       }
       if (table === "profiles") {
         return { select: () => ({ in: profilesMock }) };
@@ -67,6 +70,7 @@ const roles: Role[] = [
 
 beforeEach(() => {
   rangeMock.mockReset();
+  orderMock.mockReset();
   profilesMock.mockReset();
   rpcMock.mockReset();
   window.history.replaceState(null, "", "/admin/usuarios");
@@ -297,5 +301,105 @@ describe("Painel 360° — cadastro direto e convite de cliente", () => {
     expect(screen.queryByRole("button", { name: "Convidar cliente" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Adicionar técnico" })).not.toBeInTheDocument();
     expect(rpcMock.mock.calls.some(([name]) => name === "eut_admin_member_invite_action")).toBe(false);
+  });
+});
+
+describe("Painel 360° — pesquisa, ordenação e paginação reais", () => {
+  const rows = Array.from({ length: 20 }, (_, index) => ({
+    user_key: "registry:" + index, record_key: "registry:" + index,
+    auth_user_id: null, name: "Pessoa " + String(index).padStart(2, "0"),
+    roles: ["tecnico"], status: "ATIVO", city: "Curitiba", uf: "PR",
+  }));
+  const cursor = { after_name: "pessoa 19", after_key: "registry:19" };
+  const last = { ...rows[0], user_key: "registry:20", record_key: "registry:20", name: "Pessoa final", city: null, region: "Região Metropolitana" };
+  const result = (items: unknown[], total = items.length, next: typeof cursor | null = null) => ({
+    data: { items, total, has_more: Boolean(next), next_cursor: next }, error: null,
+  });
+  it("consulta por cursor no servidor, mantém filtros e tamanho e volta à primeira página", async () => {
+    rpcMock.mockImplementation((_name: string, args: { _limit: number; _after_key: string | null }) =>
+      Promise.resolve(args._limit === 20 && !args._after_key ? result(rows, 21, cursor)
+        : args._after_key ? result([last], 21) : result(rows)));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByText(/20 usuário\(s\)/);
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: " Curitiba " } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Situação" }), { target: { value: "ativo" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "20" } });
+    expect(await screen.findByText(/21 usuário\(s\) · página 1 de 2 · 20 exibido/)).toBeInTheDocument();
+    expect(screen.getByText("Ordenação: nome A–Z (lista completa)")).toBeInTheDocument();
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", {
+      _search: "Curitiba", _state: "ativo", _role: "todos", _limit: 20, _after_name: null, _after_key: null,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    expect(await screen.findByText("Pessoa final")).toBeInTheDocument();
+    expect(screen.getByText("Região de referência: Região Metropolitana")).toBeInTheDocument();
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({
+      _search: "Curitiba", _state: "ativo", _limit: 20, _after_name: cursor.after_name, _after_key: cursor.after_key,
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
+    await screen.findByText("Pessoa 00");
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({ _after_key: null }));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await screen.findByText("Pessoa final");
+    fireEvent.click(screen.getByRole("button", { name: "Primeira" }));
+    await screen.findByText("Pessoa 00");
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    await waitFor(() => expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", {
+      _search: "", _state: "todos", _role: "todos", _limit: 20, _after_name: null, _after_key: null,
+    }));
+    expect(screen.getByRole("textbox", { name: /Buscar usuário/ })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Por página" })).toHaveValue("20");
+  });
+  it("descarta resposta antiga e não mostra ações ou registros de outra pesquisa", async () => {
+    const delayed = deferred<ReturnType<typeof result>>();
+    rpcMock.mockImplementationOnce(() => delayed.promise).mockResolvedValue(result([last]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: "final" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await screen.findByText("Pessoa final");
+    await act(async () => { delayed.resolve(result(rows)); });
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    expect(screen.getByText("Pessoa final")).toBeInTheDocument();
+  });
+  it("rejeita cursor inconsistente e permite reconsulta autorizada sem ações obsoletas", async () => {
+    rpcMock.mockResolvedValueOnce({ data: { total: 31, items: rows, has_more: true, next_cursor: null }, error: null })
+      .mockResolvedValueOnce(result([last]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    expect(screen.queryByText("Pessoa 00")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByText("Pessoa final")).toBeInTheDocument();
+  });
+  it("após resultado vazio em cursor avançado retorna à primeira página sem perder filtros", async () => {
+    rpcMock.mockImplementation((_name: string, args: { _limit: number; _after_key: string | null }) =>
+      Promise.resolve(args._after_key ? result([], 20) : args._limit === 20 ? result(rows, 21, cursor) : result(rows)));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "20" } });
+    await screen.findByText(/21 usuário\(s\) · página 1/);
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(rpcMock.mock.calls.some(([, args]) => args._after_key === cursor.after_key)).toBe(true));
+    await screen.findByText("Pessoa 00");
+    expect(rpcMock).toHaveBeenLastCalledWith("eut_admin_users_unified_360", expect.objectContaining({ _after_key: null, _limit: 20 }));
+    expect(screen.getByRole("button", { name: "Primeira" })).toBeDisabled();
+  });
+  it("ordena administradores pela criação no servidor com desempate por ID e ajusta o limite", async () => {
+    rpcMock.mockResolvedValue(result([]));
+    rangeMock.mockResolvedValue({ data: roles, count: 105, error: null });
+    profilesMock.mockResolvedValue({ data: [], error: null });
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Admins" }));
+    await screen.findByText(/105 administrador\(es\) · página 1/);
+    expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: false });
+    expect(orderMock).toHaveBeenCalledWith("user_id", { ascending: true });
+    fireEvent.change(screen.getByRole("combobox", { name: "Ordenação" }), { target: { value: "antigos" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Por página" }), { target: { value: "50" } });
+    await screen.findByText(/105 administrador\(es\) · página 1 de 3/);
+    expect(orderMock).toHaveBeenCalledWith("created_at", { ascending: true });
+    expect(rangeMock).toHaveBeenLastCalledWith(0, 49);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo" }));
+    await screen.findByText(/105 administrador\(es\) · página 2 de 3/);
+    expect(rangeMock).toHaveBeenLastCalledWith(50, 99);
   });
 });

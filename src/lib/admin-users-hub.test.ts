@@ -102,7 +102,7 @@ describe("Rodada 2: central única de usuários", () => {
   it("oferece recuperação da lista de admins sem refazer a navegação ou alterar contas", () => {
     const hub = read("src/components/admin-users-hub.tsx");
     expect(hub).toContain("const [refreshRevision, setRefreshRevision] = useState(0)");
-    expect(hub).toContain("}, [page, refreshRevision, returnRevision]);");
+    expect(hub).toContain("}, [page, pageSize, oldestFirst, refreshRevision, returnRevision]);");
     expect(hub).toContain("onClick={() => setRefreshRevision((revision) => revision + 1)}");
     expect(hub).toContain('{error ? "Tentar novamente" : "Atualizar lista"}');
     expect(hub).toContain('disabled={loading}');
