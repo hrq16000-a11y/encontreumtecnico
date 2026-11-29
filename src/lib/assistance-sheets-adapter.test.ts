@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { ASSISTANCE_SHEETS_HEADERS, planAssistanceSheetUpsert, syncAssistanceSheetMetadata } from "./assistance-sheets-adapter.server";
 
