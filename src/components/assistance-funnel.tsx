@@ -75,7 +75,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     : catalogChoices;
   const changeService = (value: string) => { serviceEdited.current = true; preserve({ service: value }); setService(value); };
   const genericIntent = context.draftScope?.endsWith("-geral");
-  const [problem, setProblem] = useState(restored ? (genericIntent && restored.problem === context.initialProblem ? "" : restored.problem) : genericIntent ? "" : context.initialProblem || "");
+  const initialProblem = restored ? restored.problem : context.initialProblem || "";
+  const [problem, setProblem] = useState(genericIntent && initialProblem === context.initialProblem ? "" : initialProblem);
   const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
