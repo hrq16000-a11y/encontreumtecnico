@@ -37,7 +37,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [email, setEmail] = useState(restored?.email ?? "");
   const [service, setService] = useState(restored?.service || context.service || "");
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
-  const [technicalModality, setTechnicalModality] = useState("A combinar com o profissional");
+  const [technicalModality, setTechnicalModality] = useState(restored?.technicalModality || "A combinar com o profissional");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
   const catalogChoices = useMemo(() => {
@@ -70,8 +70,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [savedWhatsAppLead, setSavedWhatsAppLead] = useState<SavedAssistanceLead | null>(null);
   const [error, setError] = useState("");
   const cityEdited = useRef(Boolean(restored || context.city || context.uf));
-  const latestDraft = useRef<AssistanceDraft>({ mode, step, name, email, service, when, problem, city, uf, neighborhood });
-  latestDraft.current = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+  const latestDraft = useRef<AssistanceDraft>({ mode, step, name, email, service, when, problem, city, uf, neighborhood, technicalModality });
+  latestDraft.current = { mode, step, name, email, service, when, problem, city, uf, neighborhood, technicalModality };
   function preserve(patch: Partial<AssistanceDraft>) {
     latestDraft.current = { ...latestDraft.current, ...patch };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, latestDraft.current);
@@ -82,10 +82,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     if (sent) return;
     // Persist after each committed edit: delaying until an idle timer can
     // discard the last characters when a user navigates immediately.
-    const draft = { mode, step, name, email, service, when, problem, city, uf, neighborhood };
+    const draft = { mode, step, name, email, service, when, problem, city, uf, neighborhood, technicalModality };
     if (context.draftScope) saveAssistanceDraft(context.draftScope, draft);
     else saveAssistanceDraft(context.technicianId, draft);
-  }, [context.draftScope, context.technicianId, mode, step, name, email, service, when, problem, city, uf, neighborhood, sent]);
+  }, [context.draftScope, context.technicianId, mode, step, name, email, service, when, problem, city, uf, neighborhood, technicalModality, sent]);
 
   useEffect(() => {
     if (!suggested || cityEdited.current || city.trim()) return;
@@ -96,6 +96,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
 
   async function finish() {
     if (!mode || sending) return;
+    if (problem.trim().length < 10) { setError("Descreva o problema com pelo menos 10 caracteres."); return; }
     setError("");
     if (name.trim().length < 2 || !email.includes("@") || !consent) {
       setError("Informe seu nome, e-mail válido e confirme o aviso de contato.");
@@ -214,7 +215,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
               clearOnEdit={false} onChange={value => { preserve({when:value}); setWhen(value); }} />
           </div>
           <label className="block text-sm font-semibold text-foreground">Modalidade técnica preferida
-            <select className={input} value={technicalModality} onChange={e => setTechnicalModality(e.target.value)}>
+            <select className={input} value={technicalModality} onChange={e => { preserve({technicalModality:e.target.value}); setTechnicalModality(e.target.value); }}>
               {["A combinar com o profissional", "Presencial no endereço do cliente", "Suporte remoto", "Coleta e entrega"].map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
