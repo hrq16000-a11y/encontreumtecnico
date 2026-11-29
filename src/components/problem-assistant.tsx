@@ -87,7 +87,8 @@ export function ProblemAssistant() {
         <textarea
           id="descricao-problema"
           value={description}
-          onChange={(e) => { saveUiTextDraft("problem", { description: e.target.value }); setDescription(e.target.value); }}
+          disabled={loading}
+          onChange={(e) => { setResult(null); saveUiTextDraft("problem", { description: e.target.value }); setDescription(e.target.value); }}
           maxLength={1000}
           rows={4}
           placeholder="Ex.: Meu notebook não liga desde ontem, moro em Campinas, no Cambuí."
