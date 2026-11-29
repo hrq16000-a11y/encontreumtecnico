@@ -164,3 +164,34 @@ Uma rodada só conta como concluída quando houver: implementação reconciliada
 - **#578 e #582:** encerradas como substituídas; nenhuma release adicional necessária. H5E e o hub `/guias` já estão presentes em versões posteriores; a diferença residual da #578 enfraquecia smoke e a da #582 removia guardas E2.1.
 - **R4 / E2.1 — catálogo:** leitura somente leitura confirmou 10 categorias ativas no banco. Das seis famílias previstas na expansão (26 serviços), apenas `impressoras` existe, com 2 serviços ativos; as cinco novas famílias não existem. Estado atual: 2/26 serviços ativos, 24/26 pendentes. Não executar DDL/ativação; preservar as guardas `completeCatalogSnapshot` e `expansionReadiness` da #601.
 
+
+
+## Atualização operacional — R1/V3 e conciliação da produção (29/11/2026, 23:00 UTC)
+
+### Referências atuais confirmadas
+- **Main:** `5c0ae7c2140291e903c281e7c3afb7d114d1b1cf`.
+- **Production READY #477:** `c20a6145e3c93f9004406be08befc14f6c2e2ab3`, deployment `dpl_62ZL2RR1bGAFhMzU5K3yUvT4oUFP`. Aliases oficiais .com e .com.br conferidos; `aliasError: null`.
+- **Rollback:** READY #610, SHA `16ef61b4a1ed65bc8520243b33bc9645d2dd748f`, deployment `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`.
+- **lovable-editor:** fast-forward seguro concluído de #610 para #477; branch agora aponta exatamente para `c20a6145e3c93f9004406be08befc14f6c2e2ab3`. Nenhuma fila Lovable executada.
+- **#613:** checkpoint transversal integrado à main; CI #952 SUCCESS; merge `d6a00a55bf08785d0e9c1a6d07ddcfa8bce33e81`.
+
+### Conciliação das PRs paralelas
+- **#570, #571 e #574:** encerradas como supersedidas após comparação dos blobs/commits. As versões mais novas de H5C/H5D já estão na main/produção; não reabrir nem reaplicar branches antigas.
+- **#578 e #582:** encerradas como substituídas, sem merge/publicação. `/guias` e o conteúdo editorial já estão presentes. A única diferença funcional residual da #582 removia as guardas `completeCatalogSnapshot`, `expansionReadiness` e verificações de conflito da E2.1; não transportar esse arquivo.
+- **#584 e #586:** merges internos na cadeia antiga, sem promoção à main; não reconstruir a cadeia já substituída.
+
+### R1 — V3: transporte seletivo de UX privada
+- Comparação exata de blobs: Home oficial, triagem principal, contagem regional, diretório público, perfil público e shell administrativo são idênticos entre main e Production READY #477.
+- As diferenças funcionais selecionadas concentram-se em `area-cliente.tsx` e `area-tecnico.tsx`.
+- **PR #616:** `release(v3): corrigir contexto e acessibilidade nas áreas privadas`, branch `release/eut-v3-private-ux-safe-20261129-01`, HEAD `00a27a38987277c3c128deb81bf7d7e6443771cf`, baseada diretamente no READY #477. Oito arquivos; somente limpeza de técnico-alvo quando cidade/UF muda, UF correta no seletor, foco de validação no wizard e seleção em lote restrita aos serviços visíveis, com testes.
+- **CI:** 19/19 workflows SUCCESS no HEAD exato. **Codex review:** concluída sem findings maiores. CodeRabbit foi acionado e sua revisão incremental estava em andamento no último checkpoint.
+- **Preview Vercel:** tentativa de preview foi cancelada pela configuração existente `Ignored Build Step` (`dpl_5wY3PTo75QGdZDGL6AzagtKSz9Fh`, CANCELED). Não forcei build nem alterei configuração do projeto.
+- **Estado:** PR #616 pronta para revisão, não mergeada nem publicada. A homologação autenticada/visual das áreas privadas permanece pendente; não declarar V3 concluída. Não inclui componentes com RPC/migration novas, SQL, RLS, Auth, dados ou alterações de negócio.
+
+### Banco, CRM e catálogo — gates preservados
+- **#595:** HEAD `e259bce3dc01aab76b2a1d4232721e3c0e73e4a0`, 18 commits à frente e zero atrás da main; CI, P0 e OTP local SUCCESS. A branch preserva 93 arquivos de migration/QA. Leitura anterior confirmou 86/86 versões remotas com arquivo correspondente e cinco baselines ainda não aplicadas. Projeto Supabase oficial `pqtzhctvjbfcunmrvxne`, plano Free, branch `main` em `MIGRATIONS_FAILED`; backup externo restaurável e prova de restore não comprovados. **NO-GO** para `db push`, `migration repair`, DDL, reset ou escrita produtiva.
+- **#555:** HEAD `a4cd0a52b0b1c57cf8b838ff8cd7bdd95a581b63`, 8 commits à frente e zero atrás da main; CI e friendly error pages SUCCESS. Continua Draft e sem sincronização real. Faltam OAuth/escopos Apps Script, retenção/corte temporal e piloto sintético idempotente. Nenhum contato real foi transferido.
+- **E2.1 / catálogo:** snapshot read-only mais recente documentado: 10 categorias ativas; somente Impressoras ativa entre as seis famílias propostas, com 2/26 serviços ativos e 24/26 pendentes. Não ativar sem autorização operacional e releitura segura; preservar `completeCatalogSnapshot` e `expansionReadiness`.
+
+### Contagem executiva
+As **sete rodadas principais permanecem abertas**. R1 segue em andamento até homologação autenticada e decisão de publicação; R2–R7 continuam conforme o plano já enumerado. Micro-PRs, merges documentais e releases R5 não reduzem artificialmente essa contagem. Main e produção permanecem intencionalmente divergentes; nunca promover a main inteira.
