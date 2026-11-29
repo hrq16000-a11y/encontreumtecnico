@@ -26,7 +26,8 @@ import { canShowLegacyArchive } from "../lib/legacy-archive-filters";
 import { useEffect, useRef, useState } from "react";
 import { prepareSearchAnalytics, recordSearch } from "@/lib/search-analytics";
 import { discoveryAnalyticsAllowed, trackDiscoveryEvent } from "@/lib/discovery-analytics";
-import { openFreeHelp } from "@/lib/free-search-help";
+import { guideDraftScope, openFreeHelp } from "@/lib/free-search-help";
+import { directoryTriageProblem } from "@/lib/triage-draft";
 import { ChevronDown, ListFilter, Search, ShieldCheck, SlidersHorizontal, UserRoundCheck, LifeBuoy, X } from "lucide-react";
 
 /** Small contextual help inside *filtered directory results*, not a second blog.
@@ -172,6 +173,15 @@ function TechniciansPage() {
   const helpContext = { city: search.cidade, uf: search.uf, neighborhood: search.bairro,
     placement: "directory-results" };
 
+  function openDirectoryHelp(placement = "directory-results") {
+    const initialProblem = directoryTriageProblem(search);
+    const scope = initialProblem ? guideDraftScope(search.especialidade) : undefined;
+    openFreeHelp({ ...helpContext, placement,
+      ...(initialProblem ? { initialProblem, mode: "managed" as const } : {}),
+      ...(scope ? { draftScope: scope } : {}),
+    });
+  }
+
   useEffect(() => {
     if (technicians.length > 0 || !searchArea || search.pagina > 1) return;
     // One contextual invitation per browser tab; never nag on every filter.
@@ -180,10 +190,10 @@ function TechniciansPage() {
         if (sessionStorage.getItem("eut-free-help-invite") === "seen") return;
         sessionStorage.setItem("eut-free-help-invite", "seen");
       } catch { /* Session storage unavailable: the button remains available. */ }
-      openFreeHelp({ ...helpContext, placement: "directory-empty" });
+      openDirectoryHelp("directory-empty");
     }, 850);
     return () => window.clearTimeout(popup);
-  }, [technicians.length, searchArea, search.cidade, search.uf, search.bairro, search.servico, search.pagina]);
+  }, [technicians.length, searchArea, search.cidade, search.uf, search.bairro, search.servico, search.especialidade, search.regiao, search.prioridade, search.modalidade, search.pagina]);
 
   const specialty = categories.some((c) => c.slug === search.especialidade)
     ? search.especialidade
@@ -418,7 +428,7 @@ function TechniciansPage() {
                     <h2 className="mt-2 text-xl font-bold text-white">Não encontrou técnico{searchArea ? " em " + searchArea : " para sua necessidade"}?</h2>
                     <p className="mt-2 max-w-xl text-sm text-white/85">Conte o que você precisa. Recebemos seu pedido de ajuda sem cobrar. Não há promessa de disponibilidade nem liberação de contato privado.</p>
                   </div>
-                  <button type="button" onClick={() => openFreeHelp(helpContext)}
+                  <button type="button" onClick={() => openDirectoryHelp()}
                     className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-brand-navy shadow-sm transition-colors hover:bg-white/90">
                     <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Pedir ajuda grátis
                   </button>
@@ -481,7 +491,7 @@ function TechniciansPage() {
                   Ampliar busca para todo o estado ({search.uf})
                 </button>
               )}
-                    <button type="button" onClick={() => openFreeHelp(helpContext)}
+                    <button type="button" onClick={() => openDirectoryHelp()}
                       className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90">
                       <LifeBuoy className="h-4 w-4" aria-hidden="true" /> Pedir ajuda para minha região
                     </button>

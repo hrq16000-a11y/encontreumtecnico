@@ -1,3 +1,4 @@
+import { clearDirectoryTriageHandoff } from "@/lib/triage-draft";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, HandCoins, Eye, Scale, Camera, Laptop, Wifi, Printer, MapPin, Search, ArrowRight, Wrench, UsersRound } from "lucide-react";
@@ -188,6 +189,7 @@ function HomePage() {
                     if (!selection) { setSearchError("Selecione um serviço ou especialidade da lista."); return; }
                     if (!city.trim() || !locationUf) { setLocationOpen(true); setSearchError("Informe sua cidade e estado para encontrar técnicos próximos."); return; }
                     setSearchError("");
+                    clearDirectoryTriageHandoff();
                     trackDiscoveryEvent("search_started", {
                       has_specialty: selection.especialidade !== "Todas",
                       has_city: Boolean(city.trim()),
@@ -344,7 +346,8 @@ function HomePage() {
 
 
       <section className="mx-auto max-w-3xl px-4 pb-16">
-        <ProblemAssistant />
+        <ProblemAssistant categories={categories} services={services} catalogLoading={categoriesLoading || servicesLoading}
+          homeArea={locationSource ? { city, uf: locationUf, neighborhood: locationNeighborhood, source: locationSource } : undefined} />
       </section>
 
       <HowItWorksRich />
