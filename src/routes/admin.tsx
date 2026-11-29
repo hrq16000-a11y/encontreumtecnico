@@ -8,6 +8,7 @@ import { AdminVisitorActivity } from "@/components/admin-visitor-activity";
 import { LegacyReviewQueue } from "@/components/legacy-review-queue";
 import { LegacyClaimReview } from "@/components/legacy-claim-review";
 import { EutAdminManager } from "@/components/eut-admin-manager";
+import { AdminEditorialKnowledge } from "@/components/admin-editorial-knowledge";
 import { AdminControlHub } from "@/components/admin-control-hub";
 import { AdminCommandOverview } from "@/components/admin-command-overview";
 import { AdminRequestQueue } from "@/components/admin-request-queue";
@@ -118,7 +119,14 @@ export function AdminWorkspace({ section }: { section: AdminSection }) {
             {section === "metricas" && <section aria-label="Buscas e indicadores"><div id="admin-metricas"><AdminVisitorActivity /><SearchMetrics /></div></section>}
             {section === "legado" && <section aria-label="Acervo WordPress"><div id="admin-legado"><LegacyReviewQueue /></div></section>}
             {section === "reivindicacoes" && <section aria-label="Reivindicações"><div id="admin-reivindicacoes"><LegacyClaimReview /></div></section>}
-            {section === "catalogo" && <section aria-label="Categorias e serviços"><div id="admin-catalogo"><EutAdminManager /></div></section>}
+            {section === "catalogo" && <section aria-label="Categorias, serviços e conhecimento editorial">
+              <nav aria-label="Atalhos do catálogo" className="my-4 flex flex-wrap gap-2">
+                <a href="#admin-conhecimento" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Conhecimento editorial</a>
+                <a href="#admin-catalogo" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Categorias e serviços</a>
+              </nav>
+              <AdminEditorialKnowledge />
+              <div id="admin-catalogo" className="scroll-mt-24"><EutAdminManager /></div>
+            </section>}
             {section === "contas" && <section aria-label="Contas e bloqueios"><AdminMemberInvites /><AdminAccountsManager /></section>}
             {section === "usuarios" && <AdminUsersHub adminOwnerId={user.id} />}
             {section === "contatos" && <section aria-label="Contatos administrativos"><AdminContactsDashboard adminId={user.id} /></section>}
