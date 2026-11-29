@@ -128,7 +128,7 @@ export function ProblemAssistant() {
           >
             Buscar técnicos com esses filtros
           </button>
-          <button type="button" className="mt-2 ml-2 min-h-11 rounded-md border border-primary px-3 text-sm font-medium text-primary" onClick={() => openFreeHelp({ mode: "managed", initialProblem: description, city: result.city, service: result.category === "Todas" ? undefined : result.category, draftScope: guideDraftScope(result.category), placement: "problem-triage" })}>
+          <button type="button" className="mt-2 ml-2 min-h-11 rounded-md border border-primary px-3 text-sm font-medium text-primary" onClick={() => openFreeHelp({ mode: "managed", initialProblem: description, city: result.city, service: result.category === "Todas" ? undefined : result.category, draftScope: guideDraftScope(result.category), technicalModality: result.category === "computadores" && /nao liga|nao da sinal|sem energia/.test(description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) ? "Coleta e entrega" : ["cftv", "eletrica", "climatizacao", "automacao"].includes(result.category) ? "Presencial no endereço do cliente" : undefined, placement: "problem-triage" })}>
             Solicitar ajuda com este problema
           </button>
         </div>
