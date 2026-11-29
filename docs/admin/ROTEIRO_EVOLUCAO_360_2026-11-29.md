@@ -162,3 +162,101 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - **NO-GO de ativação:** confirmar backup recuperável e janela/rollback (sem excluir fichas, ledger, provas/vínculos ou auditoria), staging integral ou prova equivalente de esquema, autorização específica do pacote A1.2→A1.3→A1.5→A1.6 exato de #585 e configuração server/client autorizada. Executar cada passo com preflight/pós-condição e parar em conflito. Manter flags desligadas até todos os gates; revalidar alias/rollback e publicar release isolada apenas após autorização e validação. Não executar SQL hospedado automaticamente, nem gerar registros de QA produtivos.
 - Vercel reconsultado pelo hostname: READY `ce86cf462ee5a3bff69336c58235069d5cd91179` / `dpl_H2ZKBWy2YxBVWbvWN2g2oyNLRKkF`, alias oficial, aliasError nulo. Frente H5G de acessibilidade/CEP/bairro mais recente que o READY citado na #585; não regredir a release. O registro H4C da planilha existente privada foi reconfirmado por metadados Drive (shared=false); integração segue pendente, sem ler/escrever células, sem novo documento ou transferência de PII.
 - Contagem executiva do roteiro: **A1 permanece aberta; A2–A12, B1–B2 ainda aguardam aceite integral (14 frentes contando A1, sem confundir micro-rodadas com fases)**. A1.8 já encerrada, A1.9 avançou na inspeção. O próximo recorte técnico é backup/paridade/ativação autorizada; partes independentes podem ser preparadas sem ultrapassar os gates e sem abandonar H4C. Nenhum deploy necessário para esta entrega documental e consulta read-only.
+
+
+#### Atualização concorrente após a R3 — 29/11/2026
+
+- A main avançou de `39130580` para `a3df2b4bd0957ad6bf24173d72d48ab8f050aec1` com a norma permanente de coordenação entre chats e frentes em `AGENTS.md` e o registro de reconciliação. Essa norma agora é obrigatória para esta frente: conferir SHA/base e produção antes de cada micro-rodada; preservar alterações paralelas; não criar painel duplicado.
+- A produção avançou além do H5G para a navegação cliente/prestador da PR #593: Production READY `0529e0340a362a059331c9f3624e439976612644`, deployment `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. A PR #594 integrou a história concorrente à main com 20/20 workflows e 44 testes dirigidos aprovados; nenhuma nova migration ou alteração Supabase. Não republicar a prévia R3 antiga nem regredir o estado #593.
+- A PR #595 foi reconciliada por merge normal com essa atualização de main. O baseline IBGE continua apenas na branch candidata; nenhuma alteração no Supabase produtivo.
+
+
+### Segunda dependência SQL manual — 29/11/2026
+
+- O replay local passou pelo baseline IBGE e pelas migrations até `20261120215405`, mas o preflight dessa versão parou por ausência de `public.eut_account_operational()`.
+- A origem foi identificada em `docs/sql/eut-admin-accounts-moderation-20261111.sql`, também fora de `supabase_migrations`. O script depende das tabelas de moderação já criadas em `20261110220247` e precisa anteceder `20261111065634`/`20261111075718`.
+- Consulta read-only em produção confirmou a existência de `eut_account_operational()`, `eut_admin_accounts_snapshot`, `eut_admin_account_edit_name`, dois guards, duas policies, dois triggers e a constraint de auditoria correspondente. Isso comprova presença dos objetos, não igualdade integral dos corpos/ACLs; a comparação completa continua pendente antes de qualquer reconciliação remota.
+- A PR #595 agora inclui o segundo baseline versionado `20261111000000`. O replay local passa a ter **88 arquivos**: 86 versões já registradas remotamente e dois baselines de SQL manual previamente aplicado, ausentes do histórico remoto. O workflow local exige os três objetos principais antes de executar o OTP.
+- Nenhum SQL, migration repair, DDL ou dado foi executado em produção. Ambos os baselines precisam de backup externo restaurável e comparação integral antes de serem registrados como aplicados no projeto remoto.
+
+
+### Terceira dependência SQL manual — auditoria administrativa (29/11/2026)
+
+- O replay avançou pelo catálogo IBGE e pelo baseline de moderação, mas a migração local seguinte encontrou `public.eut_admin_management_log` ausente.
+- A origem foi localizada em `docs/sql/eut-admin-management-actions-20261111.sql`, que cria a tabela privada de auditoria, política SELECT exclusiva de admin, índice, triggers e RPCs administrativos. O script também não consta em `supabase_migrations`.
+- Consulta read-only em produção confirmou nove colunas, PK, constraint de tipo, índice recente, RLS, policy SELECT para admin, grants restritos e existência das duas funções de auditoria e duas RPCs. Nenhuma linha da auditoria foi lida.
+- A PR #595 adiciona o baseline `20261111000000` para o log de gestão e reposiciona a moderação de contas para `20261111000001`, respeitando dependências. O replay local passa a ter **89 arquivos**: 86 migrations remotas e três baselines de SQL manual.
+- Nenhuma alteração produtiva. Os três baselines continuam sem registro no histórico remoto e exigem backup externo restaurável e comparação integral antes de qualquer repair ou aplicação.
+
+
+### Quarta dependência manual — endurecimento do catálogo público (29/11/2026)
+
+- O replay passou pelas 86 migrations remotas e pelos três baselines anteriores, chegando à migration H2B1 `20261129050039`. O guard abortou porque a projeção anterior `public.eut_public_admin_technicians` no replay não continha o predicado E.164 que o guard exige.
+- O contrato isolado H2B já registra exatamente essa etapa intermediária: `.github/workflows/eut-technician-modalities-ephemeral.yml` restaura o bloco `$previous$` de `docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql` antes de aplicar H2B1. Esse bloco foi usado como fonte exata do baseline `20261129000000`; não foi inventada uma projeção nova.
+- Consulta read-only em produção confirmou que a função pública atual contém o filtro E.164 e `service_modalities`, e que a RPC administrativa de alteração também contém `service_modalities`. A migração H2B1 já está registrada/aplicada no banco produtivo; nenhum SQL foi executado nesta inspeção.
+- A PR #595 adiciona o quarto baseline histórico, anterior a `20261129050039`. O replay local passa a conter **90 arquivos**: 86 migrations remotas e quatro etapas SQL manuais recuperadas. O workflow verifica a projeção H2B1 final.
+- Atualização paralela: a main avançou para `8807c573bfa959f2fbfeed886fc393f4ffea901c` após PR #597; a ficha pública e seu teste foram atualizados e o último READY documentado é `56848e3632` / `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. Esta branch incorpora integralmente essa evolução sem sobrescrever os arquivos de perfil público.
+- Nenhum dado, DDL, migration ou repair foi executado em produção. Os quatro baselines continuam sem registro no histórico remoto e exigem backup restaurável e comparação integral antes da reconciliação.
+
+
+### Ajuste do gate local OTP — 29/11/2026
+
+- O `supabase start` concluiu o replay das **90 migrations locais** sem erro, incluindo os quatro baselines recuperados.
+- A execução parou somente na asserção SQL adicionada ao workflow: a delimitação dollar-quoted foi gravada como `DO $`/`END $` e gerou erro de sintaxe antes do bootstrap OTP.
+- Corrigido o delimitador para `$eut_check$`. Nenhuma migration ou SQL produtivo foi alterado; o teste OTP ainda precisa ser executado após esta correção.
+
+
+### Atualização paralela Admin V3.1 — PR #598 (29/11/2026)
+
+- A main avançou para `d9014a8d62af08af32a6305bf4223ed11dc26d05` com a correção V3.1 do diretório administrativo: fichas sem categoria ou serviço passam a ser filtradas antes da paginação, sem inferir especialidades, desabilitar cadastros ou alterar contatos.
+- Evidência read-only registrada pela PR: 505/505 fichas da projeção pública retornavam categorias/serviços vazios; 7/7 perfis elegíveis da tabela própria tinham ambos preenchidos. PR #598 foi integrada; CI/admin gate e Chromium local 390/768/1440 passaram. Homologação autenticada ainda está pendente e a correção não foi publicada.
+- Último Production READY registrado após #596: commit `56848e3632cb308b5095b95bea1ef40e31b6b614`, deployment `dpl_Fm8oREJajd42tcHNwpS2EMC4PEGC`. Não promover a main divergente nem declarar V3.1 em produção.
+- A PR #595 incorpora essa atualização sem sobrescrever os arquivos de diretório, testes ou ficha pública. Os bootstraps OTP/P0 foram ajustados para validar o esquema reconstruído e não recriar schemas/tabelas/RPCs já fornecidos pelas migrations. O P0 mantém apenas seed sintético idempotente de taxonomia.
+
+
+### Correção do fixture P0 para a taxonomia canônica — 29/11/2026
+
+- A leitura read-only do catálogo produtivo confirmou que `formatacao` pertence à categoria `software`, e que o serviço de Wi-Fi é `configuracao-wifi` na categoria `redes`. O fixture antigo usava `informatica`/`wifi`, valores de um catálogo simplificado e incompatíveis com o contrato canônico.
+- O teste local P0 foi ajustado para `software + formatacao` e `software/redes + formatacao/configuracao-wifi`. O bootstrap semeia somente esses slugs canônicos com `ON CONFLICT DO NOTHING`, sem criar categorias/tabelas artificiais nem alterar registros existentes.
+- A correção é exclusivamente de fixture local; nenhuma taxonomia, perfil ou dado produtivo foi alterado.
+
+
+### Correção do assert de schemas no bootstrap OTP — 29/11/2026
+
+- O replay das 90 migrations terminou sem erro e a asserção chegou ao bootstrap.
+- O bootstrap falhou porque usava `to_regclass()` para testar nomes de schemas; essa função procura relações, não namespaces. Corrigido para `to_regnamespace()`. As verificações de tabelas e RPCs permanecem inalteradas.
+- É uma correção exclusiva do teste local; não indica falha de migration nem alteração no Supabase produtivo.
+
+
+### Quinta dependência manual — slugs públicos de técnicos (29/11/2026)
+
+- O P0 confirmou que `public.technicians.public_slug` é NOT NULL em produção, mas não era criado por nenhuma das 86 migrations registradas.
+- A origem foi localizada em `docs/sql/eut-technician-public-slugs-20261110.sql`: gerador determinístico, trigger imutável após atribuição, backfill, índice único e constraint de formato. Consulta read-only confirmou esses objetos em produção.
+- A PR #595 adiciona o baseline `20261110050000`, depois do baseline IBGE e antes das migrations de catálogo público. O replay passa a ter **91 arquivos**: 86 migrations remotas e cinco etapas SQL manuais/intermediárias.
+- O P0 agora valida a função, trigger, índice e coluna de slug; nenhum perfil ou slug produtivo foi consultado ou alterado.
+- O OTP recebeu instrumentação local sem expor tokens: a próxima execução registrará apenas timestamps/booleans da janela de envio e da sessão GoTrue para identificar por que o JWT magiclink válido recebe HTTP 403. A regra de segurança não foi relaxada.
+
+
+### Correção dos dois gates funcionais — 29/11/2026
+
+- Diagnóstico OTP do último run: challenge presente, envio dentro da janela, sessão GoTrue existente e criada junto do AMR, token recente. A única condição falsa era `amr_after_sent`: o timestamp AMR em segundos foi arredondado para `20:46:08.000`, enquanto `recovery_sent_at` era `20:46:08.862`. O guard do SQL de proposta agora admite tolerância de 2 segundos antes do envio, mantendo o limite superior de duas horas e a janela de frescor de 15 min/+2 min. É ajuste da proposta/QA local, não aplicado em produção.
+- Diagnóstico P0: a primeira publicação e a releitura em nova sessão passaram; a segunda publicação falhou porque o fixture atualizado ainda enviava categoria antiga `informatica`. Corrigido para `software` e mantidos os serviços `formatacao`/`configuracao-wifi`. A mensagem de falha do teste agora inclui o corpo HTTP para diagnóstico.
+- Ambos aguardam nova execução; nenhum dado ou função produtiva foi alterado.
+
+
+### Sincronização do fingerprint de rollback OTP — 29/11/2026
+
+- OTP local passou após tolerância de 2s; P0 passou com a taxonomia canônica e o baseline de slugs.
+- O CI geral teve 1 falha entre 1.311 testes: o contrato comparou o novo corpo de `eut_attest_technician_email_otp()` com um fingerprint MD5 antigo no rollback.
+- O hash foi recalculado diretamente do corpo da função da proposta e conferido por SQL read-only: `88cdf9a36d55dfa8c55afcbcb574d48a`. Atualizado somente o fingerprint dessa função no rollback; os hashes das outras três funções e do trigger permaneceram intactos.
+- A próxima execução deve confirmar o contrato de rollback, OTP, P0 e CI no mesmo HEAD. Nenhum rollback ou SQL produtivo foi executado.
+
+
+### Conciliação de release e E2.1 paralelos — 29/11/2026
+
+- PR #599 / V3.1 foi integrada e publicada. Production READY: commit `57f17167cc4d7c9defb0167a77ac9d2c3ee72ac0`, deployment `dpl_2EDywyDpCATjRRwLi1Rm76NUBDBM`. Vercel confirmou aliases `www.encontreumtecnico.com.br`, `encontreumtecnico.com.br` e `encontreumtecnico-msolus.vercel.app`.
+- A branch `lovable-editor` está exatamente no mesmo SHA do Production READY #599. A sincronização Git está confirmada; o conector do editor visual não respondeu nesta sessão, portanto preview/editor UI permanece sem confirmação direta.
+- A main avançou para `3208b86cba5a333536532c29911e7c27c21972fc` via PR #601 (E2.1 readiness). A preparação de catálogo foi integrada, mas os novos grupos/serviços ainda não foram ativados nem publicados. A proposta continua dependente de reconciliação/backup e gates.
+- PR #602 tentou publicar a release isolada E2.1, mas o deployment `dpl_395i2yTaiY1bBpf7wuMNKLsowDFg` foi **CANCELED** por build step ignorado; não promoveu produção nem Lovable. A branch de release contém uma alteração adicional de JSON-LD ainda não publicada.
+- PR #600 permanece uma correção isolada de teste smoke; não duplicar nem misturar com esta migração.
+- Esta PR #595 incorpora a main #601 por merge normal e preserva os 93 arquivos próprios da reconciliação. Nenhum deployment foi disparado por esta integração.
