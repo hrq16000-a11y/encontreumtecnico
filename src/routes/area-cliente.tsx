@@ -7,6 +7,8 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { PageShell, LP2EmbeddedContext } from "../components/page-placeholder";
 import { RequestCard, type Req } from "../components/request-list";
 import { useAuth } from "@/hooks/use-auth";
+import { CLIENT_LINK_PROOFS_ENABLED } from "@/lib/client-link-proof-client";
+import { ClientLinkProofAccept } from "@/components/client-link-proof-accept";
 import { ConnectedGoogleIdentity } from "@/components/connected-google-identity";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveCategories } from "@/hooks/use-active-categories";
@@ -464,6 +466,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
         ) : (
           <>
             <ConnectedGoogleIdentity user={user} />
+            {CLIENT_LINK_PROOFS_ENABLED && roles.length === 1 && !!user.email_confirmed_at && !user.is_anonymous && <ClientLinkProofAccept key={user.id} />}
             <h2 className="mt-6 text-lg font-semibold text-foreground">{regionalRequest ? "Registrar pedido regional" : "Registrar minha necessidade"}</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               {regionalRequest ? "Descreva sua necessidade e guarde o pedido no histórico privado. Nenhum perfil externo não reivindicado será notificado ou apresentado como técnico cadastrado." : "Em quatro passos, você descreve o serviço, informa apenas sua região e decide se quer compartilhar com o profissional escolhido. Nenhuma mensagem é enviada automaticamente e nenhum contato privado é liberado."}
