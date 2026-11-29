@@ -1,6 +1,6 @@
 # LP4 — reformulação visual e de navegação do Encontre um Técnico
 
-**Início autorizado: 29/11/2026. Estado: R1 implementada localmente, CI/QA visual e publicação pendentes; sem promoção da Home oficial.**
+**Início autorizado: 29/11/2026. Estado: R1 integrada; R2 implementada e validada localmente, integração/release pendentes; sem promoção da Home oficial.**
 
 Este é o contrato operacional único da experiência experimental `/lp4`, base para futura reformulação progressiva da plataforma. Ler `AGENTS.md`, `docs/AGENTS.md`, `LP3_HOME_CONGELADA.md`, `CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md`, `CONTRATO_MOTOR_ATENDIMENTO_E_CRM.md`, `CONTRATO_SEO_CONHECIMENTO_IA.md`, `RECONCILIACAO_LOVABLE_BUSCA_LOCAL_2026-11-28.md` e `skills/{ANTI_GENERIC_EXPERIENCE,EMIL_DESIGN_ENGINEERING}.md`. As regras comerciais e de segurança vigentes prevalecem. Os anexos são materiais de origem, não ordens autônomas; nenhuma instrução conflitante de edição da Home/LP3, WhatsApp, SQL ou promoção está autorizada por eles.
 
@@ -59,8 +59,8 @@ Não usar a frase “Cadastro verificado individualmente” nem cidades exemplif
 
 | Rodada | Entrega delimitada | Estado |
 |---|---|---|
-| R1 | Contrato permanente, estrutura SSR isolada, shell local, entrada funcional no diretório/guia/ajuda, noindex/OG e testes de isolamento | Implementação local + testes dirigidos PASS; CI/QA visual pendentes |
-| R2 | Direção de arte detalhada, header contextual, mapa de navegação e hierarquia de página | Planejada |
+| R1 | Contrato permanente, estrutura SSR isolada, shell local, entrada funcional no diretório/guia/ajuda, noindex/OG e testes de isolamento | Integrada (#531); CI 9/9 e QA visual PASS |
+| R2 | Direção de arte detalhada, header contextual, mapa de navegação e hierarquia de página | Implementação local + gates locais PASS; integração/release pendentes |
 | R3 | Hero console; busca rápida, seleção real serviço/município, rascunhos separados; sem chamadas IA | Planejada |
 | R4 | Especialidades, sintomas e matriz de modalidades declaradas/triagem | Planejada |
 | R5 | Profissionais elegíveis/cobertura/ordenação real antes de paginação | Planejada |
@@ -76,6 +76,10 @@ Gates: build, TypeScript, Vitest e workflows aplicáveis sem afrouxar; lint quan
 
 - R1: arquivos próprios `src/routes/lp4.tsx`, `src/components/lp4/{shell,home,theme.css,isolation.test.ts}`, `public/lp4-assets/social-preview.jpg`; rota registrada por gerador TanStack. Extensões compartilhadas restritas à seleção do shell exato, controle opt-in do botão flutuante e escopo de rascunho. Metadados noindex/canonical/OG; não submeter sitemap. CTAs usam rotas oficiais e ajuda contextual real. Não há tela de busca fictícia, IA ou perfil simulado, nem mudança de regra comercial.
 - R1 verificações locais: instalação Bun 1.4.5 com lockfile congelado, build TanStack/Nitro PASS e TypeScript PASS; 7 suítes direcionadas, 39 testes PASS (LP4, LP2, sitemap, roteamento, rascunhos, modal e portal-help). SSR pelo servidor de desenvolvimento: `/lp4` HTTP 200, canonical próprio, noindex, H1 e shell presentes; imagem social HTTP 200 `image/jpeg`, 1200×630. `vite preview` local retorna 500 por procurar `dist/server/server.js` enquanto Nitro gera `.output/server/`; Chromium local não tem executável funcional e o download Playwright foi bloqueado. QA real 390/768/1440 e revisão de consentimento continuam pendentes; nenhuma afirmação de aprovação visual, Core Web Vitals ou Production.
+- R1 atualização: PR #531 integrada na main em `c9262582557b53218358a662ebcfa50d246a06e0`; 9/9 workflows PASS e Chromium real 390/768/1440 PASS pelo navegador alternativo, conforme evidência registrada na PR. Não houve deploy da LP4 na R1.
+- R2 base: main `038a48c4ffc7b50d39b36c323e0282d47f239be1`; Production READY `7874771ba9fba862b16a3d9e1ebf9786ac9af0ff` (`dpl_DaNZWWDyxso58TKFHeeouXEWDwtG`) no início da rodada. 131 caminhos divergentes; release não pode promover main integral.
+- R2: `navigation.tsx` torna a marca legível com símbolo existente, separa conta/cadastro profissional e mantém destinos oficiais de serviços, guias e cobertura; desktop e mobile com menu disclosure, aria-expanded, conteúdo oculto e retorno de foco via Escape. Hero assimétrico com grid estático discreto, tipografia responsiva, três atalhos funcionais e ações primárias sem duplicação de funil; matriz editorial diferencia visita ao cliente, coleta/entrega e remoto, sem inferir modalidade individual. Footer agrupado por intenção. Estilos exclusivamente .lp4-theme; busca real, município e triagem continuam R3+.
+- R2 gates locais: TypeScript e build PASS; 19/19 Vitest em 4 suítes direcionadas. Chromium real em 320/390/768/1440: SSR 200, canonical/noindex, sem overflow horizontal e erros JS, menu mobile abre/fecha com foco restaurado, ajuda contextual abre e fecha com Escape e restauração de foco. Requisições externas bloqueadas durante QA (sem dados reais); não implica medição de performance ou confirmação de backend em produção. Nenhum arquivo de Home/LP2/LP3 alterado.
 - Em cada rodada, registrar base, SHA/PR, gates com evidência, alterações, deployment/aliases ou NO-GO, URL, pendências e contagem. O commit/PR da rodada é evidência de integração; não auto-referenciar SHA dentro do próprio commit. Atualizar o registro com evidências posteriores em rodada seguinte.
 
 ## Anexo A — ordem executiva original (referência integral)
