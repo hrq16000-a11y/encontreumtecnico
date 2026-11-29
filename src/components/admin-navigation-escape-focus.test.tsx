@@ -25,7 +25,9 @@ vi.mock("@/components/admin-global-search", async () => {
       <>
         <button type="button" onClick={() => setOpen(true)}>Busca global</button>
         {open && createPortal(
-          <button type="button">Busca global em diálogo</button>,
+          <div data-testid="global-search-layer" className="fixed z-50">
+            <button type="button">Busca global em diálogo</button>
+          </div>,
           document.body,
         )}
       </>
@@ -40,6 +42,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   document.body.style.overflow = "";
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
 });
 afterEach(cleanup);
 
@@ -73,6 +76,17 @@ describe("menu administrativo móvel: retorno de foco", () => {
 
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(outside);
+  });
+
+  it("mantém a busca global acima do drawer móvel", async () => {
+    render(<AdminNavigation active="tecnicos" />);
+    fireEvent.click(screen.getByRole("button", { name: /Menu administrativo/ }));
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
+
+    const drawer = screen.getByRole("dialog", { name: "Menu administrativo" });
+    expect(drawer.className).toContain("z-[41]");
+    fireEvent.click(screen.getByRole("button", { name: "Busca global" }));
+    expect(screen.getByTestId("global-search-layer").className).toContain("z-50");
   });
 
   it("trava a rolagem de fundo e libera ao fechar pelo backdrop", async () => {
@@ -113,5 +127,21 @@ describe("menu administrativo móvel: retorno de foco", () => {
     first.focus();
     fireEvent.keyDown(first, { key: "Tab", shiftKey: true, bubbles: true });
     expect(document.activeElement).toBe(last);
+  });
+
+  it("libera a rolagem e o foco preso ao entrar no breakpoint desktop", async () => {
+    render(<AdminNavigation active="tecnicos" />);
+    const toggle = screen.getByRole("button", { name: /Menu administrativo/ });
+    fireEvent.click(toggle);
+    await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
+
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1280 });
+    fireEvent(window, new Event("resize"));
+
+    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
+    await waitFor(() => expect(document.body.style.overflow).toBe(""));
+    expect(screen.queryByRole("dialog", { name: "Menu administrativo" })).toBeNull();
+    const desktopNav = screen.getByRole("navigation", { name: "Menu administrativo" });
+    await waitFor(() => expect(document.activeElement).toBe(desktopNav));
   });
 });
