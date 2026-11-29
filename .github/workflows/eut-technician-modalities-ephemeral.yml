@@ -1,0 +1,51 @@
+name: EUT modality persistence isolated PostgreSQL gate
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql'
+      - 'docs/sql/tests/eut-technician-modalities-h2b-*.sql'
+      - '.github/workflows/eut-technician-modalities-ephemeral.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eut_fixture
+          POSTGRES_PASSWORD: local_only_not_a_secret
+          POSTGRES_DB: eut_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U eut_fixture -d eut_fixture"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: eut_fixture
+      PGPASSWORD: local_only_not_a_secret
+      PGDATABASE: eut_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+      - name: Reuse admin fixture schema and catalog
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-technician-crud-staging-proposal-20261111.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-signed-technicians-public-catalog-20261117.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-technician-modalities-h2b-fixture-20261129.sql
+      - name: Restore reviewed active projection to disposable database only
+        run: |
+          python - <<'PY' > /tmp/eut_h2b_baseline.sql
+          from pathlib import Path
+          sql = Path("docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql").read_text()
+          print(sql.split("$previous$")[1] + ";")
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/eut_h2b_baseline.sql
+      - name: Apply exact reviewed SQL
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql
+      - name: Validate persisted declarations, negative access and public projection
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-technician-modalities-h2b-assertions-20261129.sql
