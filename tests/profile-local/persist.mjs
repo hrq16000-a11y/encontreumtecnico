@@ -89,7 +89,7 @@ const initial = {
   _neighborhood: 'Centro',
   _region: 'Curitiba',
   _bio: 'Formatação e suporte em informática.',
-  _specialties: ['informatica'],
+  _specialties: ['software'],
   _service_slugs: ['formatacao'],
 };
 const result = ok(await http('/rest/v1/rpc/eut_publish_my_technician', {
@@ -115,7 +115,7 @@ const updated = {
   _display_name: 'Técnico Sintético Atualizado',
   _bio: 'Formatação, redes e manutenção autorizada.',
   _specialties: ['informatica', 'redes'],
-  _service_slugs: ['formatacao', 'wifi'],
+  _service_slugs: ['formatacao', 'configuracao-wifi'],
 };
 const changed = ok(await http('/rest/v1/rpc/eut_publish_my_technician', {
   method: 'POST', token: token2, body: updated,

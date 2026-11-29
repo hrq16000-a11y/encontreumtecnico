@@ -1,4 +1,4 @@
--- Local-only fixture: assert the versioned schema and seed only synthetic taxonomy rows.
+-- Local-only fixture: assert the versioned schema and seed canonical taxonomy rows.
 -- Do not recreate legacy queues, technicians columns or canonical catalog tables.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -23,11 +23,12 @@ BEGIN
 END
 $profile_bootstrap$;
 
--- Test-only categories and services. Existing canonical rows are never overwritten.
+-- Canonical service slugs observed in the production catalog; test-only inserts are idempotent.
 INSERT INTO public.eut_service_categories(slug,label,active)
-VALUES ('informatica','Informática',true),('redes','Redes',true)
+VALUES ('software','Sistemas e software',true),('redes','Redes e conectividade',true)
 ON CONFLICT (slug) DO NOTHING;
 INSERT INTO public.eut_service_types(slug,category_slug,label,active)
-VALUES ('formatacao','informatica','Formatação',true),('wifi','redes','Wi-Fi',true)
+VALUES ('formatacao','software','Formatação e reinstalação de sistemas',true),
+       ('configuracao-wifi','redes','Configuração de Wi-Fi',true)
 ON CONFLICT (slug) DO NOTHING;
 COMMIT;

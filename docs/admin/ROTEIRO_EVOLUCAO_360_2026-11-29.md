@@ -212,3 +212,10 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - Evidência read-only registrada pela PR: 505/505 fichas da projeção pública retornavam categorias/serviços vazios; 7/7 perfis elegíveis da tabela própria tinham ambos preenchidos. PR #598 foi integrada; CI/admin gate e Chromium local 390/768/1440 passaram. Homologação autenticada ainda está pendente e a correção não foi publicada.
 - Último Production READY registrado após #596: commit `56848e3632cb308b5095b95bea1ef40e31b6b614`, deployment `dpl_Fm8oREJajd42tcHNwpS2EMC4PEGC`. Não promover a main divergente nem declarar V3.1 em produção.
 - A PR #595 incorpora essa atualização sem sobrescrever os arquivos de diretório, testes ou ficha pública. Os bootstraps OTP/P0 foram ajustados para validar o esquema reconstruído e não recriar schemas/tabelas/RPCs já fornecidos pelas migrations. O P0 mantém apenas seed sintético idempotente de taxonomia.
+
+
+### Correção do fixture P0 para a taxonomia canônica — 29/11/2026
+
+- A leitura read-only do catálogo produtivo confirmou que `formatacao` pertence à categoria `software`, e que o serviço de Wi-Fi é `configuracao-wifi` na categoria `redes`. O fixture antigo usava `informatica`/`wifi`, valores de um catálogo simplificado e incompatíveis com o contrato canônico.
+- O teste local P0 foi ajustado para `software + formatacao` e `software/redes + formatacao/configuracao-wifi`. O bootstrap semeia somente esses slugs canônicos com `ON CONFLICT DO NOTHING`, sem criar categorias/tabelas artificiais nem alterar registros existentes.
+- A correção é exclusivamente de fixture local; nenhuma taxonomia, perfil ou dado produtivo foi alterado.
