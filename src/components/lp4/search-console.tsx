@@ -10,6 +10,8 @@ import { BRAZIL_STATES, BRAZIL_STATE_NAMES } from "@/lib/service-taxonomy";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { openFreeHelp } from "@/lib/free-search-help";
 import { SERVICE_MODALITIES, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
+import { getEnrichedServiceCategory } from "@/lib/service-catalog";
+import { analyzeLp4Problem, LP4_TRIAGE_MAX, LP4_TRIAGE_MIN, type Lp4Triage } from "./triage";
 import type { Lp4Intent } from "./discovery";
 import type { RegionalPreviewRequest } from "./regional-preview";
 
@@ -42,10 +44,15 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
   // assistance wizard handles its own private, isolated unsent draft.
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
+  const [triage, setTriage] = useState<Lp4Triage | null>(null);
   const [ready, setReady] = useState(false);
   const { cities, loading: cityLoading, error: cityError, retry } = useMunicipalities(uf);
   const choices = discoveryChoices(categories, services);
   const city = cities.find(item => String(item.id) === cityId && item.uf === uf);
+  const catalogReady = !categoriesLoading && !categoriesError;
+  const suggestion = triage?.kind === "known" && catalogReady &&
+    categories.some(item => item.slug === triage.category && item.label === triage.label) ? triage : null;
+  const triageUnavailable = triage?.kind === "unavailable" || (triage?.kind === "known" && !suggestion);
 
   const selected = choice === ALL ? { especialidade: ALL, servico: "" }
     : choice && choices.some(item => item.value === choice) ? resolveDiscoveryChoice(choices, "", choice, categories, services) : null;
@@ -83,7 +90,7 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
       setMode("symptom");
       // A visitor who has already written their own description keeps it.
       // A previous unedited editorial example can be replaced.
-      if (!problem.trim() || exampleCategory) { setProblem(intent.problem); setExampleCategory(intent.category); setExampleNotice("Exemplo inserido. Edite livremente antes de continuar."); }
+      if (!problem.trim() || exampleCategory) { setTriage(null); setProblem(intent.problem); setExampleCategory(intent.category); setExampleNotice("Exemplo inserido. Edite livremente antes de continuar."); }
       else setExampleNotice("Sua descrição anterior foi preservada. Edite-a se quiser trocar de problema.");
       document.getElementById("lp4-tab-symptom")?.focus();
     }
@@ -108,6 +115,27 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
     setError("");
   }
 
+  function analyzeProblem() {
+    if (!ready) return;
+    const result = analyzeLp4Problem(problem, categories, catalogReady);
+    if (result.kind === "invalid") {
+      setTriage(null);
+      setError(`Descreva o sintoma com pelo menos ${LP4_TRIAGE_MIN} caracteres para analisar.`);
+      document.getElementById("lp4-problem")?.focus();
+      return;
+    }
+    setError("");
+    setTriage(result);
+  }
+
+  function useSuggestedCategory() {
+    if (!suggestion) return;
+    setChoice(suggestion.category);
+    setChoiceRevision(value => value + 1);
+    chooseMode("quick");
+    document.getElementById("lp4-tab-quick")?.focus();
+  }
+
   function submit(preview = false) {
     if (!ready) return;
     if (!uf || !city) {
@@ -122,9 +150,9 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
         return;
       }
       setError("");
-      const example = categories.find(item => item.slug === exampleCategory);
+      const example = !triage && catalogReady ? categories.find(item => item.slug === exampleCategory) : undefined;
       openFreeHelp({ city: city.name, uf: city.uf, initialProblem: problem.trim(),
-        ...(example ? {service: example.label} : {}),
+        ...(suggestion ? {categorySlug: suggestion.category, service: suggestion.label} : example ? {service: example.label} : {}),
         draftScope: "portal-lp4-sintoma", placement: "lp4-console-sintoma" });
       return;
     }
@@ -168,10 +196,30 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
       <div id="lp4-panel-symptom" role="tabpanel" aria-labelledby="lp4-tab-symptom" hidden={mode !== "symptom"}>
         {mode === "symptom" && <>
           <label htmlFor="lp4-problem">O que está acontecendo?</label>
-          <textarea id="lp4-problem" className="lp4-search-input lp4-problem" rows={3} maxLength={1000} value={problem}
-            onChange={event => { setProblem(event.target.value); setExampleCategory(""); setExampleNotice(""); setError(""); }} placeholder="Ex.: meu notebook não liga" />
+          <textarea id="lp4-problem" className="lp4-search-input lp4-problem" rows={3} maxLength={LP4_TRIAGE_MAX} value={problem}
+            onChange={event => { setProblem(event.target.value); setTriage(null); setExampleCategory(""); setExampleNotice(""); setError(""); }} placeholder="Ex.: meu notebook não liga" />
           {exampleNotice && <p role="status" className="lp4-field-note">{exampleNotice}</p>}
-          <p className="lp4-field-note">Não informe senhas, telefones ou endereço completo. A descrição segue somente para o atendimento que você abrir.</p>
+          <p className="lp4-field-note">Não informe senhas, telefones ou endereço completo. A análise ocorre neste dispositivo; a descrição segue somente para o atendimento que você abrir.</p>
+          <button type="button" className="lp4-triage-trigger" onClick={analyzeProblem} disabled={!ready}>
+            <Stethoscope size={16} aria-hidden="true" /> Analisar sintoma
+          </button>
+          {triage && <div className="lp4-triage-result">
+            <div role="status">
+              <p className="lp4-triage-kicker">Orientação inicial · análise local</p>
+              {suggestion ? <>
+                <p className="lp4-triage-category">{suggestion.label}</p>
+                <p>Categoria sugerida pelas palavras do problema. {suggestion.guidance}</p>
+                <p className="lp4-field-note">Não é diagnóstico nem disponibilidade confirmada. A modalidade não será aplicada automaticamente.</p>
+              </> : <p>{triageUnavailable
+                ? "Catálogo indisponível para confirmar a sugestão. Você ainda pode continuar com o atendimento ou consultar o diretório."
+                : "Não foi possível identificar uma especialidade ativa com segurança. Continue com o atendimento ou escolha uma categoria na busca rápida."}</p>}
+            </div>
+            {suggestion && <div className="lp4-triage-actions">
+              <button type="button" className="lp4-search-text-button" onClick={useSuggestedCategory}>Usar categoria na busca <ArrowRight size={15} aria-hidden="true" /></button>
+              {getEnrichedServiceCategory(suggestion.category) && <Link to="/servicos/$categoria" params={{categoria: suggestion.category}}>Conhecer a especialidade</Link>}
+              <button type="button" className="lp4-search-text-button" onClick={() => { setTriage(null); setExampleCategory(""); document.getElementById("lp4-problem")?.focus(); }}>Descartar sugestão</button>
+            </div>}
+          </div>}
         </>}
       </div>
       <div className="lp4-search-location">
@@ -204,7 +252,7 @@ export function Lp4SearchConsole({catalog, serviceCatalog, intent = null, onPrev
       {error && <p role="alert" className="lp4-search-error">{error}</p>}
       <button className="lp4-primary lp4-search-submit" type="submit" disabled={!ready}
         aria-haspopup={mode === "symptom" ? "dialog" : undefined}>
-        {mode === "quick" ? <><Search size={19} aria-hidden="true" /> Encontrar agora</> : "Continuar com atendimento"}<ArrowRight size={18} aria-hidden="true" />
+        {mode === "quick" ? <><Search size={19} aria-hidden="true" /> Encontrar agora</> : suggestion ? "Continuar com sugestão" : "Continuar com atendimento"}<ArrowRight size={18} aria-hidden="true" />
       </button>
       {mode === "quick" && onPreview && <button type="button" className="lp4-preview-trigger" disabled={!ready}
         onClick={() => submit(true)}>Ver prévia regional <ArrowRight size={16} aria-hidden="true" /></button>}
