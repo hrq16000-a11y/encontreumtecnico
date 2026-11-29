@@ -60,3 +60,8 @@ Ver [EUT_GOOGLE_SHEETS_H4C.md](integrations/EUT_GOOGLE_SHEETS_H4C.md). Adaptador
 ## Referências competitivas (29/11/2026)
 
 Consultar [CONTRATO_REFERENCIAS_COMPETITIVAS.md](CONTRATO_REFERENCIAS_COMPETITIVAS.md): EncontreAqui.pt e Zaask como desafios de experiência e eficiência; adotar apenas mecanismos compatíveis com este projeto e com o motor canônico, preservando dados, privacidade e regras comerciais. Não importar modelos de marketplace/monetização, avaliações, pagamentos ou IA sem autorização e evidência. Registro documental, sem ativação de recursos.
+
+
+## Adendo local obrigatório — identidade, equidade e indicação (29/11/2026)
+
+O [contrato permanente de posicionamento, equidade e indicações](CONTRATO_POSICIONAMENTO_EQUIDADE_E_INDICACOES.md) prevalece nas particularidades deste portal: assistência técnica multissetorial (não marketplace genérico), cliente encontra ajuda sem jargão, contato/negociação direta com prestador, tarifa exclusivamente do cliente pelo marketing/hospedagem/sistema conforme regras vigentes, sem cobrar do prestador nem intermediar seu pagamento. Origem do cadastro é somente proveniência; não segmentar ou privilegiar. Indicação rastreável voluntária (3 cadastros válidos = 7 dias de destaque regional; indicado válido = 24 horas) e avaliação genuína do cliente não condicionada a recompensa. Reusar central de missões, funil/CRM e backend existente; não afirmar persistência/recompensa ou avaliação pública não homologada.

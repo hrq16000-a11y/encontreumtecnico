@@ -2,7 +2,7 @@
 
 **Estado: referência estratégica aprovada pelo proprietário, registrada em 29/11/2026.** Nenhuma funcionalidade nova é declarada implementada; não modifica produção nem contratos comerciais.
 
-**Posicionamento local:** Portal de técnicos especializado em CFTV, informática e conectividade, com descoberta local, catálogo, cobertura/modalidades declarados, contato direto controlado, motor de solicitações e CRM existentes.
+**Posicionamento local:** Portal especializado em assistência técnica multissetorial (incluindo eletrônicos, celulares, informática, impressoras, conectividade e CFTV conforme catálogo e rede real), e não marketplace genérico: descoberta local por problema sem jargão, contato e negociação direta, cobrança somente do cliente conforme regras vigentes e valorização do prestador. Ver [contrato permanente de posicionamento, equidade e indicações](CONTRATO_POSICIONAMENTO_EQUIDADE_E_INDICACOES.md).
 
 ## 1. Referências oficiais e observações — 29/11/2026
 
@@ -40,7 +40,7 @@ O Pilar 1 está homologado tecnicamente 17/17 e publicado em release própria. O
 - **Governança/Admin 360 (Pilar 4):** gestão operacional, métricas agregadas de demanda e lacunas, autorização real; sem criar outro painel.
 - **Conteúdo/SEO (Pilar 5):** ampliar artigos, problemas, cidades, guias de preço com fontes reais e links úteis, sem indexação combinatória indiscriminada.
 
-**Limites locais:** Não reproduzir avaliações públicas, cobrança de leads ao profissional, subscrição, disputa de menor preço, distribuição indiscriminada de contato, oferta de endereço do técnico ao cliente ou garantia de disponibilidade. Preservar negociação direta, modalidades, tarifas vigentes e a distinção entre indicação/contato e serviço. LP2/LP3/LP4 congeladas.
+**Limites locais:** Não reproduzir avaliações públicas não homologadas, cobrança de leads ao profissional, subscrição, disputa de menor preço, distribuição indiscriminada de contato, oferta de endereço do técnico ao cliente ou garantia de disponibilidade. Preservar negociação direta, modalidades, tarifas vigentes e a distinção entre indicação/contato e serviço. LP2/LP3/LP4 congeladas.
 
 ## 5. Ordem de adoção
 

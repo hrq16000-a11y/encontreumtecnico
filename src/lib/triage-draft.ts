@@ -1,3 +1,4 @@
+import { expansionCategorySlug } from "./technical-expansion";
 import { categorySlug } from "./problem-triage-local";
 import type { TriageDirectoryContext } from "./triage-handoff";
 
@@ -47,7 +48,7 @@ export function saveTriageDraft(value: Omit<TriageDraft, "savedAt">): boolean {
     const directory = directorySnapshot(value.directory);
     target.setItem(KEY, JSON.stringify({
       description,
-      category: value.category === "Todas" ? "Todas" : categorySlug(value.category) ?? "Todas",
+      category: value.category === "Todas" ? "Todas" : categorySlug(value.category) ?? expansionCategorySlug(value.category) ?? "Todas",
       city: value.city.trim().slice(0, 80),
       region: value.region.trim().slice(0, 120),
       savedAt: Date.now(),
@@ -75,7 +76,7 @@ function readTriageDraft(consume: boolean): TriageDraft | null {
     const directory = directorySnapshot(value.directory);
     return {
       description: value.description,
-      category: value.category === "Todas" ? "Todas" : categorySlug(value.category) ?? "Todas",
+      category: value.category === "Todas" ? "Todas" : categorySlug(value.category) ?? expansionCategorySlug(value.category) ?? "Todas",
       city: value.city.slice(0, 80),
       region: value.region.slice(0, 120),
       savedAt: value.savedAt,

@@ -14,8 +14,8 @@ export type ClientRequestDraft = {
 /** Changing municipality invalidates an earlier technician selection.
  * Formatting-only edits do not change the city.
  */
-export function clientRequestCityChanged(previous: string, next: string): boolean {
-  return placeKey(previous) !== placeKey(next);
+export function clientRequestCityChanged(previous: string, next: string, previousUf = "", nextUf = ""): boolean {
+  return placeKey(previous) !== placeKey(next) || placeKey(previousUf) !== placeKey(nextUf);
 }
 
 export function clientRequestStepError(

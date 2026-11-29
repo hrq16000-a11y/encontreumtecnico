@@ -13,6 +13,16 @@ const { chromium } = require("playwright");
       await context.route("**/*", route => {
         const req = route.request();
         if (!["GET", "HEAD", "OPTIONS"].includes(req.method())) return route.abort();
+        // Synthetic official-code fixtures prevent dependence on production data
+        // or the full 5,000+ municipality catalogue for the interaction test.
+        if (new URL(req.url()).pathname === "/rest/v1/eut_ibge_municipalities") {
+          const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, HEAD, OPTIONS",
+            "access-control-allow-headers": "*", "content-type": "application/json", "content-range": "0-1/2" };
+          if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+          return route.fulfill({ status: 200, headers, body: JSON.stringify([
+            { id: 4106902, name: "Curitiba", uf: "PR" }, { id: 4204806, name: "Curitibanos", uf: "SC" },
+          ]) });
+        }
         return route.continue();
       });
       const page = await context.newPage();
@@ -54,30 +64,35 @@ const { chromium } = require("playwright");
         await dialog.getByRole("textbox", { name: /Qual problema/ }).fill("Equipamento de teste não liga há dois dias");
         await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
         await dialog.getByRole("textbox",{name:/WhatsApp/}).waitFor({state:"visible"});
-        const regionEditor = dialog.getByRole("button", {name:/Corrigir região|Informar cidade/});
+        const regionEditor = dialog.getByRole("button", {name:/Corrigir região|Corrigir localização/});
         await regionEditor.click();
-        const uf = dialog.getByRole("combobox", { name: "Estado (UF)" });
-        await uf.waitFor({ state: "visible" });
-        await uf.fill("parana");
-        await dialog.getByRole("option", { name: "Paraná (PR)", exact: true }).waitFor();
-        await uf.press("Enter");
-        assert.equal(await uf.getAttribute("data-choice-value"), "PR");
+        const locality = dialog.getByRole("combobox", { name: "Localidade" });
+        await locality.waitFor({ state: "visible" });
+        assert.equal(await dialog.getByRole("combobox", { name: "Estado (UF)" }).count(), 0, "separate UF selector must not return");
+        await locality.fill("curit");
+        await dialog.getByRole("option", { name: "Curitiba/PR", exact: true }).waitFor();
+        await dialog.getByRole("option", { name: "Curitiba/PR", exact: true }).click();
+        await dialog.getByText("Curitiba/PR", { exact: true }).waitFor({ state: "visible" });
         assert.equal(page.url(), origin);
-        await page.screenshot({ path: "artifacts/eut-r18/" + width + "-uf.png" });
-        await uf.click();
-        await uf.press("Escape");
+        await page.screenshot({ path: "artifacts/eut-r18/" + width + "-localidade.png" });
+        await regionEditor.click();
+        await locality.waitFor({ state: "visible" });
+        assert.equal(await locality.getAttribute("data-choice-value"), "4106902");
+        await locality.fill("curit");
+        await dialog.getByRole("listbox").waitFor({ state: "visible" });
+        await locality.press("Escape");
         assert(await dialog.isVisible(), "Escape should dismiss suggestions before the funnel");
-        await uf.press("Escape");
+        await locality.press("Escape");
         await dialog.waitFor({ state: "hidden" });
         assert.equal(page.url(), origin);
         assert(Math.abs(await page.evaluate(() => window.scrollY) - scroll) <= 4, "origin scroll moved");
         assert(await trigger.evaluate(el => document.activeElement === el), "focus not returned");
         // Same support intent resumes the second step; different intent must not inherit it.
         await trigger.click();
-        await dialog.getByRole("button",{name:/Corrigir região|Informar cidade/}).click();
-        const resumedUF = dialog.getByRole("combobox", { name: "Estado (UF)" });
-        await resumedUF.waitFor({ state: "visible", timeout: 30000 });
-        assert.equal(await resumedUF.getAttribute("data-choice-value"), "PR");
+        await dialog.getByRole("button",{name:/Corrigir região|Corrigir localização/}).click();
+        const resumedLocality = dialog.getByRole("combobox", { name: "Localidade" });
+        await resumedLocality.waitFor({ state: "visible", timeout: 30000 });
+        assert.equal(await resumedLocality.getAttribute("data-choice-value"), "4106902");
         await dialog.getByRole("button", { name: "Voltar ao problema" }).click();
         const resumedIssue = dialog.getByRole("textbox", { name: /Qual problema/ });
         assert.equal(await resumedIssue.inputValue(), "Equipamento de teste não liga há dois dias");
@@ -98,7 +113,7 @@ const { chromium } = require("playwright");
         assert.equal(page.url(), origin);
         assert(await privacy.evaluate(el => document.activeElement === el), "privacy CTA focus not returned");
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 4), "horizontal overflow");
-        console.log("R18 candidate PASS", width, "context, scoped draft resume, privacy separation, keyboard, UF, Escape, focus, scroll, reduced motion; no submission");
+        console.log("R18 candidate PASS", width, "context, scoped draft resume, privacy separation, keyboard, unified municipality, Escape, focus, scroll, reduced motion; no submission");
         // R8: the service-page action is in the hero; the contextual draft
         // is shared by the guide/FAQ but isolated from another category.
         const serviceRoute = base + "/servicos/cftv";
