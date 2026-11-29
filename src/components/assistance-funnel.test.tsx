@@ -69,6 +69,20 @@ describe("Localidade do atendimento guiado", () => {
     fireEvent.click(screen.getByRole("button",{name:/Continuar/}));
     expect(screen.getByRole("button",{name:"Usar minha localização"})).toBeTruthy();
   });
+  it("não abre WhatsApp nem repete a gravação após conflito de protocolo", async () => {
+    const insert = vi.fn().mockResolvedValue({error:{code:"23505"}});
+    const {supabase} = await import("@/integrations/supabase/client");
+    vi.mocked(supabase.from).mockReturnValue({insert} as never);
+    directoryMock.draft = {mode:"managed",step:2,name:"Cliente de teste",email:"cliente@example.test",service:"Outro serviço",when:"Amanhã",problem:"Equipamento não liga há dois dias",city:"",uf:"",neighborhood:""};
+    render(<AssistanceFunnel context={portalHelpContext("contato")} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    const submit = screen.getByRole("button",{name:/Solicitar gestão/});
+    fireEvent.click(submit);
+    await waitFor(()=>expect(screen.getByRole("alert").textContent).toContain("Este protocolo já existe"));
+    expect(submit).toHaveProperty("disabled",true);
+    expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
   it("retoma a etapa e as edições do mesmo assunto sem reutilizar outro rascunho", async () => {
     const context = portalHelpContext("contato");
     vi.mocked(readAssistanceDraft).mockReturnValueOnce({

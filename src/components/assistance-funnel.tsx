@@ -161,7 +161,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       setError("Confira seu nome, o e-mail exigido pelo registro atual, o WhatsApp (se informado) e a autorização.");
       return;
     }
-    const lead = buildAssistanceLead({
+    const payload = buildAssistanceLead({
       // Only a catalogue-selected municipality can be recorded as a city.
       mode, name, email, whatsapp, service, when, problem, city: cityIbgeId ? city : "", uf,
       cityIbgeId, locationSource, sourcePath: context.sourcePath,
@@ -169,27 +169,31 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       technicianId: context.technicianId, technicianName: context.technicianName,
       sourceGuide: context.guideSlug,
     });
-    if (!lead) { setError("Confira o problema e o tipo de serviço."); return; }
+    if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
+    const lead = { id: requestId, ...payload };
     submitLock.current = true; setSending(true);
     try {
       // Existing admin-only inbox. This does NOT create payment rights.
-      const { error: requestError } = await supabase.from("contact_messages").insert({ id: requestId, ...lead });
-      if (requestError) {
-        if (requestError.code === "23505") {
-          setUncertain(true); setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
-        } else setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
-        return;
-      }
+      const { error: requestError } = await supabase.from("contact_messages").insert(lead);
+      if (requestError) throw requestError;
       trackStep(3);
       trackDiscoveryEvent("contact_funnel_completed");
       trackDiscoveryEvent("request_created", { record_kind: "contact_message" });
-      setSavedWhatsAppLead({ ...lead, id: requestId });
+      setSavedWhatsAppLead(lead);
       if (context.draftScope) clearAssistanceDraft(context.draftScope);
       else clearAssistanceDraft(context.technicianId);
       setSent(true);
-    } catch {
-      setUncertain(true);
-      setError("Não foi possível confirmar a gravação. Ela pode ter ocorrido. Guarde o protocolo " + requestId + " e confira com a equipe antes de reenviar.");
+    } catch (failure) {
+      const code = failure && typeof failure === "object" && "code" in failure && typeof failure.code === "string" ? failure.code : "";
+      if (code === "23505") {
+        setUncertain(true);
+        setError("Este protocolo já existe. A equipe pode conferir o registro; não envie novamente: " + requestId);
+      } else if (/^23[0-9A-Z]{3}$/.test(code) || code === "42501") {
+        setError("Não conseguimos registrar seu pedido. Nada foi cobrado. Confira os dados e tente novamente.");
+      } else {
+        setUncertain(true);
+        setError("Não foi possível confirmar a gravação. Ela pode ter ocorrido. Guarde o protocolo " + requestId + " e confira com a equipe antes de reenviar.");
+      }
     } finally {
       submitLock.current = false; setSending(false);
     }
