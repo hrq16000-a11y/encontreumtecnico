@@ -210,7 +210,7 @@ async function anonymousPrivatePanels(page) {
   // Real Chromium against production, without an auth token. Read only.
   // Never click buttons that could create, approve, block, pay or edit anything.
   const checks = [
-    { path: "/area-cliente", marker: "Entre com uma conta de cliente", forbidden: "Registrar minha necessidade" },
+    { path: "/area-cliente", marker: "Entrar na minha conta", forbidden: "Registrar minha necessidade" },
     { path: "/area-tecnico", marker: "Entre para acessar seu painel", forbidden: "Cadastro guiado" },
     { path: "/admin/tecnicos", marker: "Entre com uma conta de administrador", forbidden: "Gestão administrativa de técnicos" },
   ];
