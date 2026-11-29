@@ -37,6 +37,7 @@ describe("R22: structured data for the public guide hub", () => {
     const schemas = head.meta.flatMap(meta => meta["script:ld+json"] ? [meta["script:ld+json"] as Schema] : []);
     expect(schemas).toHaveLength(1);
     const schema = schemas[0];
+    if (!schema) throw new Error("Missing guide hub schema");
     expect(head.links).toEqual([{ rel: "canonical", href: canonical }]);
     expect(schema).toMatchObject({
       "@context": "https://schema.org", "@type": "CollectionPage", "@id": canonical,
