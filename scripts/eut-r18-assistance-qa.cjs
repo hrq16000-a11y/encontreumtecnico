@@ -47,8 +47,15 @@ const { chromium } = require("playwright");
         await when.fill("amanha");
         await when.press("Enter");
         assert.equal(await when.getAttribute("data-choice-value"), "Amanhã");
+        const requiredIssue = dialog.getByRole("textbox", {name:/Qual problema/});
+        assert(await requiredIssue.getAttribute("required") !== null, "description required");
+        const modalBox = await dialog.boundingBox();
+        assert(modalBox && modalBox.height <= 844 * 0.89, "modal exceeds compact viewport");
         await dialog.getByRole("textbox", { name: /Qual problema/ }).fill("Equipamento de teste não liga há dois dias");
         await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
+        await dialog.getByRole("textbox",{name:/WhatsApp/}).waitFor({state:"visible"});
+        const regionEditor = dialog.getByRole("button", {name:/Corrigir região|Informar cidade/});
+        await regionEditor.click();
         const uf = dialog.getByRole("combobox", { name: "Estado (UF)" });
         await uf.waitFor({ state: "visible" });
         await uf.fill("parana");
@@ -67,6 +74,7 @@ const { chromium } = require("playwright");
         assert(await trigger.evaluate(el => document.activeElement === el), "focus not returned");
         // Same support intent resumes the second step; different intent must not inherit it.
         await trigger.click();
+        await dialog.getByRole("button",{name:/Corrigir região|Informar cidade/}).click();
         const resumedUF = dialog.getByRole("combobox", { name: "Estado (UF)" });
         await resumedUF.waitFor({ state: "visible", timeout: 30000 });
         assert.equal(await resumedUF.getAttribute("data-choice-value"), "PR");
@@ -153,3 +161,4 @@ const { chromium } = require("playwright");
     }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
