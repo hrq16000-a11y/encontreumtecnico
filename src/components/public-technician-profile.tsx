@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { openFreeHelp } from "@/lib/free-search-help";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BadgeInfo, BriefcaseBusiness, CalendarDays, CarFront, Check,
@@ -22,6 +23,12 @@ const searchableService = (value: string) => value.normalize("NFD")
  * profile. Never loads or guesses private contacts, ratings or endorsements.
  */
 export function PublicTechnicianProfile({ technician: t, links }: { technician: PublicTechnician; links?: PublicSeoLinks }) {
+  const lastProfile = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastProfile.current === t.id) return;
+    lastProfile.current = t.id;
+    trackDiscoveryEvent("technician_profile_viewed");
+  }, [t.id]);
   const [shareStatus, setShareStatus] = useState<"copied" | "unavailable" | null>(null);
   const [serviceFilter, setServiceFilter] = useState("");
   // Only the server-approved public slug is shared, never URL queries, fragments,

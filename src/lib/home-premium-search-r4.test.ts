@@ -16,7 +16,7 @@ describe("R4 — busca editorial e conteúdo da home", () => {
     expect(home).toContain('readUiTextDraft("home")');
     expect(home).toContain('cityEditedByUser.current = true');
     expect(home).toContain('uf: locationUf, bairro: locationNeighborhood, prioridade: locationUf ? "regiao" : ""');
-    expect(home).toContain('window.__lovableEvents?.track?.("project.technician_search"');
+    expect(home).toContain('trackDiscoveryEvent("search_started"');
   });
 
   it("torna as sugestões acionáveis usando as mesmas categorias do diretório", () => {

@@ -1,3 +1,4 @@
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -375,9 +376,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
       }
       pendingSubmission.current = null;
       clearProtectedDraft("cliente", owner);
-      window.__lovableEvents?.track?.("project.service_requested", {
-        category: form.category, direct_to_technician: shouldShare,
-      });
+      trackDiscoveryEvent("request_created", { record_kind: "service_request" });
       setShareNow(false);
       clearTechnicianTarget();
       setTechnicianTarget(null);

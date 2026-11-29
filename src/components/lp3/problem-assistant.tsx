@@ -1,3 +1,4 @@
+import { discoveryAnalyticsAllowed } from "@/lib/discovery-analytics";
 import { useEffect, useState } from "react";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { useNavigate } from "@tanstack/react-router";
@@ -55,7 +56,7 @@ export function ProblemAssistant() {
     try {
       const r = await triage({ data: { description } });
       setResult(r);
-      if (r.ok) window.__lovableEvents?.track?.("project.problem_triaged", { category: r.category });
+      if (r.ok && discoveryAnalyticsAllowed()) window.__lovableEvents?.track?.("project.problem_triaged", { category: r.category });
     } catch {
       setResult({ ok: false, error: "Não foi possível analisar o problema agora. Tente novamente." });
     } finally {
