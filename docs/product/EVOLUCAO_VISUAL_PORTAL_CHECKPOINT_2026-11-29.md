@@ -107,3 +107,12 @@ A integração Google Sheets/CRM da #555 é complementar e fica fora das sete ro
 ### Regra de conclusão
 
 Uma rodada só conta como concluída quando houver: implementação reconciliada, CI e testes direcionados aprovados, integração à main quando aplicável, publicação seletiva quando aplicável, confirmação de runtime/fluxo real e checkpoint atualizado. Não confundir PR aberta, merge, deployment READY, ativação de banco e operação autenticada.
+
+## Atualização de execução — R5 e reconciliação paralela (29/11/2026)
+
+- **Production READY:** `c20a6145e3c93f9004406be08befc14f6c2e2ab3` / `dpl_62ZL2RR1bGAFhMzU5K3yUvT4oUFP`, após release seletiva da PR #477. Consentimento para slots patrocinados está publicado. Rollback: #610 `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`.
+- **Verificação pública:** Home, `/tecnicos` e `/servicos` HTTP 200; nenhum erro de runtime encontrado na janela consultada de 30 minutos.
+- **#595:** HEAD `d1edce352cc0201bab4c468080e743dff04c18e9`, 15 à frente/0 atrás da main `e6d474a7`; CI + P0 + OTP + guardian SUCCESS. Draft até backup lógico externo restaurável e paridade de objetos; projeto Supabase oficial `pqtzhctvjbfcunmrvxne`, conexão `Encontre1Tecnico`, Free, 86 migrations, branch de desenvolvimento `main` em `MIGRATIONS_FAILED`.
+- **#555:** HEAD `5f7f4c73ef22a6e5152ef183b4c44e8e901972ce`, 5 à frente/0 atrás; CI + friendly error pages + guardian SUCCESS. Draft até OAuth, escopos, retenção e piloto sintético; nenhum contato real sincronizado.
+- **Branches antigas encerradas como substituídas:** #568, #570, #513, #499 e #479. H5C/H5D, protocolo de atendimento, modalidade canônica, localidade IBGE e CRUD individual já têm implementações posteriores; não reconstruir.
+- **Contagem executiva:** permanecem 7 rodadas principais no plano compartilhado. As reconciliações Git e a release R5 acima são micro-entregas dentro da primeira rodada, não redução artificial do escopo restante.
