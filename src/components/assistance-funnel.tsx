@@ -27,8 +27,8 @@ const stateNames: Record<string, string> = {"AC":"Acre", "AL":"Alagoas", "AP":"A
 const stateChoices: ChoiceOption[] = [{ value: "", label: "Não informado" }, ...BRAZIL_STATES.map(value => ({ value, label: stateNames[value] + " (" + value + ")", displayLabel: value, keywords: value }))];
 
 export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContext; onClose: () => void }) {
-  const { categories } = useActiveCategories();
-  const { services: activeServices } = useActiveServices();
+  const { categories, loading: categoriesLoading } = useActiveCategories();
+  const { services: activeServices, loading: servicesLoading } = useActiveServices();
   const navigate = useNavigate();
   const fieldId = useId();
   const { area: suggested, loading: regionalLoading } = useRegionalSuggestion();
@@ -45,16 +45,17 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [showEmail, setShowEmail] = useState(Boolean(restored?.email));
   const [requestId] = useState(() => restored?.requestId ?? globalThis.crypto.randomUUID());
   const [service, setService] = useState(restored?.service || context.service || "");
-  const serviceEdited = useRef(Boolean(restored || context.service));
+  // An empty restored draft may have been saved before the active catalogue loaded.
+  const serviceEdited = useRef(Boolean(restored?.service || context.service));
   useEffect(() => {
-    if (serviceEdited.current || service) return;
+    if (serviceEdited.current || service || categoriesLoading || (context.serviceSlug && servicesLoading)) return;
     const category = categories.find(item => item.slug === context.categorySlug);
     const specific = activeServices.find(item => item.slug === context.serviceSlug &&
       categories.some(parent => parent.slug === item.category_slug) &&
       (!context.categorySlug || context.categorySlug === item.category_slug));
     const label = specific?.label ?? category?.label;
     if (label) setService(label);
-  }, [context.categorySlug, context.serviceSlug, categories, activeServices, service]);
+  }, [context.categorySlug, context.serviceSlug, categories, activeServices, service, categoriesLoading, servicesLoading]);
   const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.

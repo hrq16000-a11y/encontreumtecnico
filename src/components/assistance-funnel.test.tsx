@@ -8,6 +8,7 @@ const directoryMock = vi.hoisted(() => ({
   regional: null as import("@/lib/regional-suggestion").RegionalSuggestion | null,
   draft: null as import("@/lib/assistance-draft").AssistanceDraft | null,
   navigate: vi.fn(),
+  servicesLoading: false,
   categories: [
     { slug: "computadores", label: "Computadores e notebooks" },
     { slug: "redes", label: "Redes e conectividade" },
@@ -21,7 +22,7 @@ vi.mock("@/hooks/use-active-categories", () => ({
   useActiveCategories: () => ({ categories: directoryMock.categories, loading: false, error: false }),
 }));
 vi.mock("@/hooks/use-active-services", () => ({
-  useActiveServices: () => ({ services: directoryMock.services, loading: false, error: false }),
+  useActiveServices: () => ({ services: directoryMock.services, loading: directoryMock.servicesLoading, error: false }),
 }));
 vi.mock("@/hooks/use-regional-suggestion", () => ({ useRegionalSuggestion: () => ({ area: directoryMock.regional, loading: false }) }));
 vi.mock("@/hooks/use-municipalities", () => ({
@@ -44,6 +45,7 @@ vi.mock("@/lib/assistance-draft", async (importOriginal) => ({
 afterEach(() => {
   cleanup();
   directoryMock.draft = null;
+  directoryMock.servicesLoading = false;
   directoryMock.regional = null;
   directoryMock.navigate.mockReset();
   vi.clearAllMocks();
@@ -176,6 +178,27 @@ describe("Localidade do atendimento guiado", () => {
     expect(timing.getAttribute("data-choice-value")).toBe("Nos próximos dias");
     fireEvent.keyDown(timing, { key: "Enter" });
     expect(timing.getAttribute("data-choice-value")).toBe("Amanhã");
+  });
+  it("aguarda o catálogo específico sem exibir slug ou fixar a categoria antes da carga", () => {
+    directoryMock.servicesLoading = true;
+    const context = {mode:"managed" as const, categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks"};
+    const {rerender} = render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
+    const service = screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement;
+    expect(service.value).toBe("");
+    directoryMock.servicesLoading = false;
+    rerender(<AssistanceFunnel context={context} onClose={vi.fn()} />);
+    expect(service.value).toBe("Formatação de notebooks");
+  });
+  it("não substitui a escolha manual quando o catálogo termina de carregar", () => {
+    directoryMock.servicesLoading = true;
+    const context = {mode:"managed" as const, categorySlug:"computadores", serviceSlug:"formatacao-de-notebooks"};
+    const {rerender} = render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
+    const service = screen.getByRole("combobox", {name:"Tipo de serviço"}) as HTMLInputElement;
+    fireEvent.change(service, {target:{value:"Redes e Wi-Fi"}});
+    fireEvent.click(screen.getByRole("option", {name:"Redes e Wi-Fi",exact:true}));
+    directoryMock.servicesLoading = false;
+    rerender(<AssistanceFunnel context={context} onClose={vi.fn()} />);
+    expect(service.value).toBe("Redes e Wi-Fi");
   });
   it("aceita serviço fora do catálogo somente após confirmação explícita", () => {
     render(<AssistanceFunnel context={{ mode: "managed" }} onClose={vi.fn()} />);
