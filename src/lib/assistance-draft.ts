@@ -1,13 +1,13 @@
 import type { AssistanceMode } from "./assistance-intent";
 import type { FreeHelpContext } from "./free-search-help";
 
-type DraftOrigin = Pick<FreeHelpContext, "mode" | "service" | "initialProblem" | "city" | "uf" | "neighborhood">;
-const originFields = ["mode", "service", "initialProblem", "city", "uf", "neighborhood"] as const;
+type DraftOrigin = Pick<FreeHelpContext, "mode" | "service" | "initialProblem" | "city" | "uf" | "neighborhood" | "categorySlug" | "serviceSlug" | "serviceModality">;
+const originFields = ["mode", "service", "initialProblem", "city", "uf", "neighborhood", "categorySlug", "serviceSlug", "serviceModality"] as const;
 
 /** Compare the opening intent, not fields the visitor subsequently edited. */
 export function assistanceDraftOrigin(context: FreeHelpContext): DraftOrigin {
-  const { mode, service, initialProblem, city, uf, neighborhood } = context;
-  return { ...(mode ? { mode } : {}), ...(service ? { service } : {}), ...(initialProblem ? { initialProblem } : {}), ...(city ? { city } : {}), ...(uf ? { uf } : {}), ...(neighborhood ? { neighborhood } : {}) };
+  const { mode, service, initialProblem, city, uf, neighborhood, categorySlug, serviceSlug, serviceModality } = context;
+  return { ...(mode ? { mode } : {}), ...(service ? { service } : {}), ...(initialProblem ? { initialProblem } : {}), ...(city ? { city } : {}), ...(uf ? { uf } : {}), ...(neighborhood ? { neighborhood } : {}), ...(categorySlug ? { categorySlug } : {}), ...(serviceSlug ? { serviceSlug } : {}), ...(serviceModality ? { serviceModality } : {}) };
 }
 
 export function matchingAssistanceDraft(draft: AssistanceDraft | null, context: FreeHelpContext): AssistanceDraft | null {
@@ -17,7 +17,8 @@ export function matchingAssistanceDraft(draft: AssistanceDraft | null, context: 
   // Legacy drafts have no opening intent. Resume scoped drafts, but do not
   // let an unrelated generic draft override an explicitly supplied context.
   if (context.draftScope || context.technicianId) return draft;
-  const legacy = { ...draft, initialProblem: draft.problem };
+  const legacy = { ...draft, initialProblem: draft.problem, categorySlug: undefined, serviceSlug: undefined, serviceModality: undefined };
+  if (origin.categorySlug || origin.serviceSlug || origin.serviceModality) return null;
   return originFields.every(field => !origin[field] || !legacy[field] || origin[field] === legacy[field]) ? draft : null;
 }
 
