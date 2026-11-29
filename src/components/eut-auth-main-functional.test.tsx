@@ -136,11 +136,19 @@ describe("QA #153 adaptada à main: painel de convite auditado", () => {
   });
 
   it("envia somente técnico/cliente à RPC, com e-mail normalizado e motivo", async () => {
-    mock.rpc.mockImplementation(async (name: string) =>
-      name === "eut_admin_member_invites_snapshot"
-        ? { data: { invites: [] }, error: null }
-        : { data: { ok: true, action: "create", target_role: "cliente" }, error: null }
-    );
+    const inviteId = "33333333-3333-4333-8333-333333333333";
+    let created = false;
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === "eut_admin_member_invites_snapshot") {
+        return { data: { invites: created ? [{
+          id: inviteId, target_role: "cliente", masked_email: "qa***@example.invalid",
+          status: "pending", created_at: "2026-11-29T00:00:00Z",
+          expires_at: "2026-12-02T00:00:00Z",
+        }] : [] }, error: null };
+      }
+      created = true;
+      return { data: { ok: true, action: "create", invite_id: inviteId, target_role: "cliente" }, error: null };
+    });
     render(<AdminMemberInvites initialRole="cliente" />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Criar convite auditado" })).toBeTruthy());
     fireEvent.change(screen.getByLabelText("E-mail do destinatário"), {
