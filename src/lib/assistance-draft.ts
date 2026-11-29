@@ -6,6 +6,7 @@ import type { AssistanceMode } from "./assistance-intent";
  */
 export type AssistanceDraft = {
   mode: AssistanceMode | null;
+  technicalModality?: string;
   step: number;
   name: string;
   email: string;
@@ -46,6 +47,7 @@ export function readAssistanceDraft(scope?: string, storage?: Storage, now = Dat
         fields.some(field => typeof obj[field] !== "string")) return null;
     return {
       mode: obj.mode as AssistanceMode | null,
+      technicalModality: typeof obj.technicalModality === "string" ? obj.technicalModality.slice(0, 80) : undefined,
       step: obj.step,
       name: String(obj.name).slice(0, 100),
       email: String(obj.email).slice(0, 255),
