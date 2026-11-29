@@ -41,6 +41,10 @@ export function auditJsonLdDocument(document, { canonical, requiredTypes = [], f
       node.forEach((child, index) => validateNode(child, path + "[" + index + "]", context, graphMember));
       return;
     }
+    if (typeof node === "string") {
+      check(!/\b(?:wa\.me\/|api\.whatsapp\.com\/|tel:|mailto:)/i.test(node), path, "link de contato privado");
+      return;
+    }
     if (!object(node)) return;
     const localContext = node["@context"] === undefined ? context : validateContext(node, path, context);
     const nodeTypes = types(node).filter(nonempty);
