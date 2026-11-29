@@ -56,3 +56,7 @@ Fonte: texto anexado pelo proprietário em 29/11/2026. O diagnóstico do anexo (
 - Visuais e navegação não autorizam SQL/RLS, DNS, pagamentos, novas dependências, mudança de dados ou controle de publicação. Validar navegação, autorização de admins, responsividade, acessibilidade, noindex/nofollow, regressão de todos os módulos e gates aplicáveis; só depois release controlada.
 
 A ordem de precedência é: governança e contratos de segurança > requisitos funcionais aprovados de Fase A > Fase B de experiência e refinamento após o release. Alterações de banco exigem autorização específica. GitHub/Codex primeiro; Lovable apenas prévia/ajuste pontual, sem Max, sem edição simultânea e sem consumo nesta etapa.
+
+### A1.2 — persistência transacional proposta (29/11/2026)
+
+[Contrato de persistência A1.2](A1_2_CLIENTE_PERSISTENCIA_PROPOSTA_2026-11-29.md): SQL proposto fora das migrations, RPCs de gravação/releitura, auditabilidade, concorrência e workflow isolado PostgreSQL 16. A preparação local da #534 já foi integrada com CI aprovado. A1 continua aberta: resultados do workflow na PR desta micro-rodada, integração na listagem unificada, formulário, vínculo comprovado e autorização de implantação ainda necessários. Nenhuma gravação de produção.

@@ -1,0 +1,101 @@
+name: EUT admin client record ephemeral PostgreSQL gate
+
+on:
+  pull_request:
+    paths:
+      - 'docs/sql/eut-admin-client-records-proposal-20261129.sql'
+      - 'docs/sql/tests/eut-admin-client-record-ephemeral-*.sql'
+      - 'docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql'
+      - '.github/workflows/eut-admin-client-record-ephemeral.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  client-record-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: eut_fixture
+          POSTGRES_PASSWORD: local_only_not_a_secret
+          POSTGRES_DB: eut_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U eut_fixture -d eut_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: eut_fixture
+      PGPASSWORD: local_only_not_a_secret
+      PGDATABASE: eut_fixture
+      PGOPTIONS: '-c client_min_messages=notice'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated PostgreSQL client
+        run: |
+          command -v psql || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client)
+          psql --version
+      - name: Synthetic fixture
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-crud-ephemeral-schema-20261111.sql
+          psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-schema-20261129.sql
+      - name: Install proposal ONLY in disposable localhost PostgreSQL
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-client-records-proposal-20261129.sql
+      - name: Verify client CRUD, authorization, idempotence, conflict and atomic audit
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-admin-client-record-ephemeral-assertions-20261129.sql
+      - name: Concurrent retry and contact uniqueness
+        shell: bash
+        run: |
+          set -euo pipefail
+          invoke() {
+            psql -X -Aqt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -v rid="$1" -v contact="$2" <<'SQL'
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+          SELECT public.eut_admin_client_record_command(
+            :'rid'::uuid,'create',NULL,NULL,
+            jsonb_build_object('name','Cliente concorrente sintético','cityId',NULL,
+              'email',jsonb_build_object('kind','keep'),
+              'phone',jsonb_build_object('kind','replace','value',:'contact')),
+            'Cadastro administrativo concorrente');
+          SELECT pg_sleep(0.3);
+          COMMIT;
+          SQL
+          }
+          a="$RUNNER_TEMP/eut-client-race-a.txt"
+          b="$RUNNER_TEMP/eut-client-race-b.txt"
+          invoke 10000000-0000-4000-8000-000000000201 +5541999890201 >"$a" 2>&1 & p1=$!
+          invoke 10000000-0000-4000-8000-000000000201 +5541999890201 >"$b" 2>&1 & p2=$!
+          wait "$p1"
+          wait "$p2"
+          test "$(cat "$a" "$b" | grep -c '"idempotent": true')" = 1
+          test "$(cat "$a" "$b" | grep -c '"idempotent": false')" = 1
+          invoke 10000000-0000-4000-8000-000000000202 +5541999890202 >"$a" 2>&1 & p1=$!
+          invoke 10000000-0000-4000-8000-000000000203 +5541999890202 >"$b" 2>&1 & p2=$!
+          set +e
+          wait "$p1"; s1=$?
+          wait "$p2"; s2=$?
+          set -e
+          if [[ "$s1" == 0 && "$s2" != 0 ]]; then grep -q '23505' "$b"
+          elif [[ "$s2" == 0 && "$s1" != 0 ]]; then grep -q '23505' "$a"
+          else echo 'Expected exactly one successful different command'; exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $f$
+          BEGIN
+            IF (SELECT count(*) FROM eut_moderation.admin_client_records)<>4
+              OR (SELECT count(*) FROM eut_moderation.admin_client_record_commands)<>12
+              OR (SELECT count(*) FROM public.eut_admin_management_log WHERE target_type='client_record')<>12
+              OR (SELECT count(*) FROM eut_moderation.admin_client_records WHERE phone_e164='+5541999890201')<>1
+              OR (SELECT count(*) FROM eut_moderation.admin_client_records WHERE phone_e164='+5541999890202')<>1
+            THEN RAISE EXCEPTION 'Concurrent commands left inconsistent rows or audit'; END IF;
+            RAISE NOTICE 'PASS: concurrent exact retry and distinct commands for the same phone';
+          END $f$;
+          SQL
