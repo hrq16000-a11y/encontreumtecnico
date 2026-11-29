@@ -84,3 +84,12 @@ O Supabase permanece como fonte primária de verdade; o Sheets é uma projeção
 ## Regra de status
 
 Cada entrega deve ser classificada separadamente como planejada, implementada, validada, integrada, publicada ou bloqueada. A presença de código na `main` não comprova publicação; um deployment READY não comprova migração de banco nem ativação de integração.
+
+
+## Atualização de conciliação — 29/11/2026, 22:05 UTC
+
+- **Main vigente:** `79d2e8cab2e987570bb3c1ea484dae34065b8622`.
+- **PR #595:** a comparação atual entre `main` e `chore/eut-migration-replay-reconcile-v2-20261129` confirma 15 commits à frente e zero atrás; HEAD `a2aa03753fc29e1782fedd7f3bb0af75fc519efd`. O conteúdo da branch já está alinhado ao HEAD atual da main, apesar do `base_sha` histórico exibido no snapshot da PR. O bloqueio de integração Git foi resolvido.
+- **Gate de segurança da #595 permanece NO-GO:** não foi comprovado backup restaurável completo nem teste de restauração. O pacote alcança objetos de `auth`, `storage`, funções, triggers, FKs e RLS; dump parcial de `public` não basta. Não executar `db push`, `migration repair`, DDL, escrita ou ativação produtiva.
+- **PR #555 / Google Sheets:** a comparação atual confirma 5 commits à frente e zero atrás da main. Continua Draft e sem sincronização. A planilha privada existente foi conferida somente por metadados/cabeçalhos; não criar outra planilha nem token na conversa. Faltam autorização dos escopos Apps Script, revisão de retenção/corte temporal, configuração segura e teste sintético idempotente.
+- **Produção vigente permanece:** READY `16ef61b4a1ed65bc8520243b33bc9645d2dd748f` / `dpl_GSUdGrWzo584CLc8CuLZWgYmkwUt`; rollback `9e7e89afa4e4c4f820bf11f7c06713cb5b54442f` / `dpl_2QQcxAZwmfa4fZ4Xomqui91tzVWq`. Nenhuma migration ou alteração de dados produtivos foi executada nesta conciliação.
