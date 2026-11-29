@@ -6,8 +6,8 @@ import type { PublicTechnician } from "@/lib/technicians.functions";
 import { EMPTY_OPERATIONS } from "@/lib/technician-operations-contract";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, params, search, children, ...rest }: { to: string; params?: { tecnicoId?: string }; search?: { cidade?: string; uf?: string; especialidade?: string }; children: React.ReactNode; className?: string; "aria-label"?: string }) =>
-    <a href={to.replace("$tecnicoId", params?.tecnicoId ?? "")} data-city={search?.cidade} data-uf={search?.uf} data-specialty={search?.especialidade} {...rest}>{children}</a>,
+  Link: ({ to, params, search, children, ...rest }: { to: string; params?: { tecnicoId?: string }; search?: { cidade?: string; uf?: string; especialidade?: string; tecnico?: string }; children: React.ReactNode; className?: string; "aria-label"?: string }) =>
+    <a href={to.replace("$tecnicoId", params?.tecnicoId ?? "")} data-city={search?.cidade} data-uf={search?.uf} data-specialty={search?.especialidade} data-technician={search?.tecnico} {...rest}>{children}</a>,
 }));
 vi.mock("@/lib/free-search-help", () => ({ openFreeHelp: vi.fn() }));
 vi.mock("@/hooks/use-active-categories", () => ({
@@ -103,9 +103,15 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
   it("não atribui automaticamente o primeiro serviço nos pedidos genéricos do perfil", () => {
     vi.mocked(openFreeHelp).mockClear();
     render(<PublicTechnicianProfile technician={profile} />);
-    fireEvent.click(screen.getByRole("button", { name: "Solicitar contato via atendimento" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pedir contato" }));
-    expect(openFreeHelp).toHaveBeenCalledTimes(2);
+    const hero = screen.getByRole("region", { name: profile.display_name });
+    const aside = screen.getByRole("complementary", { name: "Precisa de atendimento?" });
+    const quick = screen.getByRole("navigation", { name: "Ações rápidas deste técnico" });
+    for (const [region, name] of [[hero, "Descrever meu problema"], [aside, "Descrever meu problema"], [quick, "Descrever problema"]] as const) {
+      const button = within(region).getByRole("button", { name });
+      expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+      fireEvent.click(button);
+    }
+    expect(openFreeHelp).toHaveBeenCalledTimes(3);
     for (const [context] of vi.mocked(openFreeHelp).mock.calls) {
       expect(context).toEqual({
         mode: "direct", technicianId: profile.id, technicianName: profile.display_name,
@@ -231,7 +237,7 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
     expect(screen.getAllByText("Descrever meu problema").length).toBeGreaterThan(0);
     expect(container.textContent).toContain("O pagamento está pausado");
     expect(container.querySelector('a[href^="/acesso-contato/"]')).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Solicitar contato via atendimento/i }));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Precisa de atendimento?" })).getByRole("button", { name: "Descrever meu problema" }));
     expect(openFreeHelp).toHaveBeenCalledWith(expect.objectContaining({
       mode: "direct", technicianId: profile.id, technicianName: profile.display_name,
     }));
@@ -257,7 +263,15 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
       expect(container.querySelector(target!)).not.toBeNull();
     }
     expect(screen.getByRole("link", { name: /Conhecer os serviços/i }).getAttribute("href")).toBe("#servicos");
-    expect(screen.getAllByRole("link", { name: /Descrever meu problema/i }).length).toBeGreaterThanOrEqual(2);
+    const privateLinks = screen.getAllByRole("link", { name: "Registrar pedido na minha conta" });
+    expect(privateLinks).toHaveLength(2);
+    for (const link of privateLinks) {
+      expect(link.getAttribute("href")).toBe("/area-cliente");
+      expect(link.getAttribute("data-technician")).toBe(profile.id);
+    }
+    const quick = screen.getByRole("navigation", { name: "Ações rápidas deste técnico" });
+    expect(within(quick).getByRole("link", { name: "Minha conta" }).getAttribute("data-technician")).toBe(profile.id);
+    expect(within(quick).getByRole("button", { name: "Descrever problema" })).toBeTruthy();
     expect(container.querySelector('a[href^="tel:"]')).toBeNull();
     expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
