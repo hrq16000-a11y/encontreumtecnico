@@ -12,8 +12,9 @@ const LazyAssistanceFunnel = lazy(() =>
 import type { FreeHelpContext } from "@/lib/free-search-help";
 import { resolvePublicHelpContext } from "@/lib/public-help-context";
 import { useAssistanceViewport } from "@/hooks/use-assistance-viewport";
+import { isolateAssistanceBackground, assistanceTabStops, restoreAssistanceFocus } from "@/lib/assistance-dialog-accessibility";
 
-/** Global guided service intake. Opens on explicit click or regional zero-results.
+/** Global guided service intake. Opens on explicit request, including contextual zero-results CTAs.
  * No free phone reveal, payment bypass or external WhatsApp jump.
  */
 export type IntakeWrapper = (context: FreeHelpContext, renderFunnel: (context: FreeHelpContext) => ReactNode) => ReactNode;
@@ -46,7 +47,9 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
   }, [open]);
   useEffect(() => {
     const onRequest = (event: Event) => {
-      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      }
       const detail = (event as CustomEvent<FreeHelpContext>).detail;
       const explicit = detail && typeof detail === "object" ? detail : {};
       setContext(resolvePublicHelpContext(explicit, pathname, window.location.search, match));
@@ -60,12 +63,19 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus({ preventScroll: true });
+    const restoreBackground = keyboardAware && overlayRef.current ? isolateAssistanceBackground(overlayRef.current) : undefined;
+    const guardFocus = (event: FocusEvent) => {
+      const dialog = dialogRef.current;
+      if (dialog && !dialog.contains(event.target as Node)) (closeRef.current ?? dialog).focus({ preventScroll: true });
+    };
+    if (keyboardAware) document.addEventListener("focusin", guardFocus);
     const key = (event: KeyboardEvent) => {
+      if (keyboardAware && (event.defaultPrevented || event.isComposing)) return;
       if (event.key === "Escape") { setOpen(false); return; }
       if (event.key !== "Tab" || !dialogRef.current) return;
       const dialog = dialogRef.current;
       // Recalculate on each Tab: the lazy wizard changes its controls between steps.
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      const focusable = keyboardAware ? assistanceTabStops(dialog) : Array.from(dialog.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
       )).filter(element =>
         element.tabIndex >= 0 && !element.closest("[hidden], [inert]") &&
@@ -89,10 +99,13 @@ export function FreeSearchHelp({ showTrigger = true, wrapIntake }: { showTrigger
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", key);
-      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus({ preventScroll: true });
+      document.removeEventListener("focusin", guardFocus);
+      restoreBackground?.();
+      if (keyboardAware) restoreAssistanceFocus(returnFocusRef.current, triggerRef.current);
+      else if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus({ preventScroll: true });
       else triggerRef.current?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, keyboardAware]);
   // Mobile quick tabs expose help without a floating button covering results.
   // Preserve the floating action on pages without tabs and on desktop.
   return (

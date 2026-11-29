@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { catalogWriteError, validateCatalogDraft, type CatalogDraft } from "@/lib/admin-catalog-validation";
 import { BRAZIL_STATES, serviceSlug, validMunicipality } from "@/lib/service-taxonomy";
+import { TECHNICAL_EXPANSION, EXPANSION_IMPRESSORAS } from "@/lib/technical-expansion";
 
 const db = supabase as unknown as SupabaseClient;
 const SOURCE = "wordpress_20261108";
@@ -305,6 +306,32 @@ export function EutAdminManager() {
           maxLength={80} placeholder="Buscar pelo nome ou identificador" />
       </label>
       {message&&<p className="mt-4 rounded-md bg-muted p-3 text-sm text-foreground" role="status">{message}</p>}
+      <details className="mt-4 rounded-lg border border-border p-4">
+        <summary className="cursor-pointer font-semibold">Expansão do catálogo técnico — propostas para revisão</summary>
+        <p className="mt-2 text-sm text-muted-foreground">Prepare a categoria ou serviço e confirme no formulário abaixo. Nada é criado automaticamente; não vincule profissionais sem declaração ou evidência.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {[...TECHNICAL_EXPANSION, {slug:"impressoras",label:"Impressoras (ampliação)",description:"",displayOrder:0,services:EXPANSION_IMPRESSORAS}].map(family => {
+            const existing = categories.find(item => item.slug === family.slug);
+            return <section key={family.slug} className="rounded-md border border-border p-3">
+              <h4 className="font-semibold">{family.label}</h4>
+              {existing ? <p className="text-xs text-muted-foreground">{existing.active?"Categoria ativa":"Categoria oculta — reative apenas quando apropriado"}</p> :
+                family.slug !== "impressoras" && <button type="button" className={btn} disabled={busy || categories.length === 0}
+                  onClick={()=>{setCatName(family.label);setCatDescription(family.description);setCatOrder(String(family.displayOrder));}}>Preparar categoria</button>}
+              <ul className="mt-2 space-y-1">
+                {family.services.map(entry => {
+                  const saved = services.find(item=>item.slug===entry.slug);
+                  return <li key={entry.slug} className="flex flex-wrap items-center justify-between gap-1 text-sm">
+                    <span>{entry.label}</span>
+                    {saved ? <span className="text-xs text-muted-foreground">{saved.active?"Cadastrado":"Oculto"}</span> :
+                      <button type="button" className={btn} disabled={busy || !existing?.active}
+                        onClick={()=>{setParent(entry.categorySlug);setServiceName(entry.label);setServiceDescription(entry.description);setServiceOrder(String(entry.displayOrder));}}>Preparar serviço</button>}
+                  </li>;
+                })}
+              </ul>
+            </section>;
+          })}
+        </div>
+      </details>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-lg border border-border p-4" aria-label="Categorias administráveis">
           <h3 className="font-semibold">Categorias ({categories.length})</h3>

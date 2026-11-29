@@ -58,7 +58,6 @@ export const Route = createFileRoute("/")({
             {
               "@type": "Organization",
               name: "Encontre um Técnico",
-              legalName: "Ping Soluções",
               url: SITE,
               logo: new URL(logo.url, SITE).href,
               areaServed: "BR",

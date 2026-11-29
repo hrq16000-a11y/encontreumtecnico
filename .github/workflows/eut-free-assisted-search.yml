@@ -6,6 +6,8 @@ on:
       - 'src/components/free-search-help.test.tsx'
       - 'src/components/assistance-funnel.tsx'
       - 'src/lib/assistance-intent.ts'
+      - 'src/lib/assistance-dialog-accessibility.ts'
+      - 'src/lib/assistance-dialog-accessibility.test.ts'
       - 'src/lib/assistance-intent.test.ts'
       - 'src/lib/free-search-help.ts'
       - 'src/components/page-placeholder.tsx'
@@ -25,7 +27,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Funnel steps, contextual routing and privacy tests
-        run: bunx vitest run src/components/free-search-help.test.tsx src/lib/assistance-intent.test.ts
+        run: bunx vitest run src/components/free-search-help.test.tsx src/lib/assistance-intent.test.ts src/lib/assistance-dialog-accessibility.test.ts
       - name: No paid-contact bypass or fake reputation
         run: |
           node --input-type=module <<'NODE'
@@ -40,7 +42,9 @@ jobs:
              /eut_reveal_paid_technician_contact|service_role|phone_e164|wa\.me\//i.test(ui+funnel))
             throw Error('Unsafe contact bypass');
           if(!search.includes('technicians.length === 0')||!search.includes('openFreeHelp')||
-             !search.includes('sessionStorage'))throw Error('Regional no-results funnel missing');
+             !search.includes('onClick={() => openDirectoryHelp()}')||!search.includes('Pedir ajuda grátis')||
+             search.includes('eut-free-help-invite')||search.includes('openDirectoryHelp("directory-empty")'))
+            throw Error('Regional no-results must offer explicit contextual help without stealing focus');
           if(contact.includes('<ContactForm')||!contact.includes('atendimento guiado'))
             throw Error('Generic public contact form was not replaced');
           for(const word of ['avaliados por','estrelas comprovadas','certificado pela plataforma'])

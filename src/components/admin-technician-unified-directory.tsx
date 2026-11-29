@@ -15,7 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { categoryKeyword, UNIFIED_DIRECTORY_PAGE_SIZE, unifiedPageCount, unifiedPageSlice } from "@/lib/admin-unified-pagination";
-import { canBulkAct, orderTechnicians, technicianState, type TechnicianBulkAction,
+import { canBulkAct, orderTechnicians, technicianState, matchesTechnicianCatalogFilter, type TechnicianCatalogFilter, type TechnicianBulkAction,
   type TechnicianSortMode, type TechnicianStateFilter, type TechnicianViewMode } from "@/lib/admin-technician-directory-view";
 import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
 import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
@@ -70,6 +70,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   const [specialty, setSpecialty] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("");
+  const [catalogFilter, setCatalogFilter] = useState<TechnicianCatalogFilter>("all");
   const [recentOnly, setRecentOnly] = useState(false);
   const [sort, setSort] = useState<TechnicianSortMode>("name-asc");
   const [stateFilter, setStateFilter] = useState<TechnicianStateFilter>("all");
@@ -143,7 +144,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       // Fetch in 200-row chunks to avoid PostgREST's 1,000-row response cap.
       // Alternate sorts and status filters require the whole matching candidate set;
       // otherwise a name-sorted prefix would give false ordering/empty pages.
-      const needed = sort === "name-asc" && !recentOnly && stateFilter === "all" && !region && !specialtyTerm && !categoryFilter && !serviceFilter
+      const needed = sort === "name-asc" && !recentOnly && stateFilter === "all" && !region && !specialtyTerm && !categoryFilter && !serviceFilter && catalogFilter === "all"
         ? (page + 1) * UNIFIED_DIRECTORY_PAGE_SIZE : 10000;
       let matchedIds: number[] = [];
       if (term) {
@@ -257,7 +258,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       setOperational([]); setLegacy([]); setFailed(true); setLoading(false);
     } });
     return () => { current = false; };
-  }, [term, region, specialtyTerm, matchedSlugs, categoryFilter, serviceFilter, page, recentOnly, sort, stateFilter, reload]);
+  }, [term, region, specialtyTerm, matchedSlugs, categoryFilter, serviceFilter, catalogFilter, page, recentOnly, sort, stateFilter, reload]);
 
   useEffect(() => {
     let current = true;
@@ -267,7 +268,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       // The registry RPC has a strict 100-row maximum per call.
       // With locality/specialty filters, read all matching-by-name records so
       // the client does not silently omit later matching category/region rows.
-      const needAll = Boolean(region || specialtyTerm || categoryFilter || serviceFilter || sort !== "name-asc" || stateFilter !== "all");
+      const needAll = Boolean(region || specialtyTerm || categoryFilter || serviceFilter || catalogFilter !== "all" || sort !== "name-asc" || stateFilter !== "all");
       const wanted = needAll ? Number.POSITIVE_INFINITY : (page + 1) * UNIFIED_DIRECTORY_PAGE_SIZE;
       let total = 0;
       for (let offset = 0; offset < wanted && current; offset += 100) {
@@ -301,7 +302,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
         : "Sem conexão com a API administrativa; nenhuma gravação está habilitada.");
     });
     return () => { current = false; };
-  }, [term, region, specialtyTerm, categoryFilter, serviceFilter, page, sort, stateFilter, reload]);
+  }, [term, region, specialtyTerm, categoryFilter, serviceFilter, catalogFilter, page, sort, stateFilter, reload]);
 
   useEffect(() => {
     const ids = [...new Set(registry.map((item) => item.city_ibge_id).filter((id): id is number => id !== null))];
@@ -368,14 +369,14 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
         (Boolean(text) && (text.includes(normalizeGuiafixSearch(categoryFilter)) ||
           Boolean(selectedCategory?.label && text.includes(normalizeGuiafixSearch(selectedCategory.label)))));
       const serviceMatches = !serviceFilter || row.serviceSlugs?.includes(serviceFilter);
-      return categoryMatches && serviceMatches;
+      return categoryMatches && serviceMatches && matchesTechnicianCatalogFilter(row, catalogFilter);
     });
     const datedRows = recentOnly ? catalogRows.filter((row) => Boolean(row.createdAt || row.importedAt)) : catalogRows;
     const ordered = orderTechnicians(datedRows.filter((row) => stateFilter === "all" || technicianState(row) === stateFilter),
       recentOnly ? "newest" : sort);
     return { rows: ordered, importedCount: legacy.length - legacyUnlinked.length + guiafixResults.length - guiafixUnlinked.length,
       registryFilteredCount: registryRows.length };
-  }, [operational, legacy, guiafixResults, registry, municipalityNames, region, specialtyTerm, categoryFilter, serviceFilter, categories, recentOnly, sort, stateFilter]);
+  }, [operational, legacy, guiafixResults, registry, municipalityNames, region, specialtyTerm, categoryFilter, serviceFilter, catalogFilter, categories, recentOnly, sort, stateFilter]);
   const results = useMemo(() => unifiedPageSlice(merged.rows, page), [merged, page]);
   const registryCount = region || specialtyTerm ? merged.registryFilteredCount : registryAvailable ? registryTotal : 0;
   const sourceTotal = operationalTotal === null || legacyTotal === null ? null
@@ -384,7 +385,10 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     operational.length >= operationalTotal && legacy.length >= legacyTotal &&
     (!registryAvailable || registry.length >= registryTotal);
   const allLoaded = exactTotal && !loading && !registryLoading;
-  const total = recentOnly || stateFilter !== "all" || categoryFilter || serviceFilter || allLoaded
+  // The completeness filter must never report a global result if the registry
+  // could not be read, or if the candidate set was truncated.
+  const catalogQueryIncomplete = catalogFilter !== "all" && (!registryAvailable || !allLoaded || failed);
+  const total = catalogQueryIncomplete ? null : recentOnly || stateFilter !== "all" || categoryFilter || serviceFilter || catalogFilter !== "all" || allLoaded
     ? (allLoaded ? merged.rows.length : null) : sourceTotal;
   const pages = unifiedPageCount(total ?? 0);
   const selectedRows = results.filter((row) => selected.has(row.key));
@@ -395,6 +399,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     setSpecialtyDraft("");
     setCategoryFilter("");
     setServiceFilter("");
+    setCatalogFilter("all");
     setStateFilter("all");
     setRecentOnly(false);
     setSort("name-asc");
@@ -417,7 +422,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     setSelected(new Set());
     setBulkAction(null);
     setDetailKey(null);
-  }, [page, sort, stateFilter, recentOnly, region, specialty, categoryFilter, serviceFilter]);
+  }, [page, sort, stateFilter, recentOnly, region, specialty, categoryFilter, serviceFilter, catalogFilter]);
 
   function toggleSelected(key: string) {
     setSelected((before) => {
@@ -751,10 +756,25 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           </option>)}
         </select>
       </label>
+      <label className="grid gap-1 text-sm font-semibold text-foreground">Completude do catálogo
+        <select value={catalogFilter} onChange={(event) => {
+          setCatalogFilter(event.target.value as TechnicianCatalogFilter); setPage(0);
+          setSelectedKey(null); setImportKey(null);
+        }} className="min-h-12 w-full rounded-xl border border-input bg-background px-4 font-normal text-foreground">
+          <option value="all">Todas as fichas</option>
+          <option value="missing">Sem categoria ou serviço</option>
+          <option value="missing-category">Sem categorias cadastradas</option>
+          <option value="missing-service">Sem serviços cadastrados</option>
+        </select>
+      </label>
     </div>
+    {catalogFilter !== "all" && <p className="mt-2 text-xs text-muted-foreground">
+      Localiza somente fichas cadastradas com campos vazios, sem confundir registros históricos não vinculados.
+      Abra a edição para informar os serviços realmente executados; não altera a habilitação.
+    </p>}
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
       <p className="text-xs text-muted-foreground">Categorias e serviços vêm do catálogo administrativo. Serviços específicos filtram apenas fichas com o serviço explicitamente cadastrado; a pesquisa livre continua disponível.</p>
-      {(draft || regionDraft || specialtyDraft || categoryFilter || serviceFilter || stateFilter !== "all" || recentOnly || sort !== "name-asc") && (
+      {(draft || regionDraft || specialtyDraft || categoryFilter || serviceFilter || catalogFilter !== "all" || stateFilter !== "all" || recentOnly || sort !== "name-asc") && (
         <button type="button" onClick={clearDirectoryFilters}
           className="min-h-10 rounded-lg border border-input px-3 text-xs font-semibold text-foreground">
           Limpar todos os filtros
@@ -795,19 +815,20 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           </button>)}
       </div>
     </div>
-    {(region || specialty || categoryFilter || serviceFilter || stateFilter !== "all") && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+    {(region || specialty || categoryFilter || serviceFilter || catalogFilter !== "all" || stateFilter !== "all") && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span>Filtros ativos:</span>
       {region && <button type="button" onClick={() => filterRegion("")} className="min-h-9 rounded-full border border-input px-3">Região: {region} ×</button>}
       {specialty && <button type="button" onClick={() => filterSpecialty("")} className="min-h-9 rounded-full border border-input px-3">Especialidade: {specialty} ×</button>}
       {categoryFilter && <button type="button" onClick={() => { setCategoryFilter(""); setServiceFilter(""); setPage(0); }} className="min-h-9 rounded-full border border-input px-3">Categoria: {categories.find((item) => item.slug === categoryFilter)?.label ?? categoryFilter} ×</button>}
       {serviceFilter && <button type="button" onClick={() => { setServiceFilter(""); setPage(0); }} className="min-h-9 rounded-full border border-input px-3">Serviço: {services.find((item) => item.slug === serviceFilter)?.label ?? serviceFilter} ×</button>}
+      {catalogFilter !== "all" && <button type="button" onClick={() => { setCatalogFilter("all"); setPage(0); setSelectedKey(null); setImportKey(null); }} className="min-h-9 rounded-full border border-input px-3">Completude do catálogo ×</button>}
       {stateFilter !== "all" && <button type="button" onClick={() => { setStateFilter("all"); setPage(0); }} className="min-h-9 rounded-full border border-input px-3">Situação ×</button>}
     </div>}
     <p role="status" className="mt-3 text-sm text-muted-foreground">
-      {loading || registryLoading ? "Consultando registros…" : failed ? "Consulta incompleta: verifique a permissão ou conexão." :
+      {loading || registryLoading ? "Consultando registros…" : failed ? "Consulta incompleta: verifique a permissão ou conexão." : catalogQueryIncomplete ? "Consulta incompleta: não foi possível determinar o total de fichas. Verifique a permissão ou conexão." :
         `${total === null ? "Total em apuração" : (exactTotal ? "" : "cerca de ") + total.toLocaleString("pt-BR") + " técnicos"} · página ${page + 1} de ${pages} · ${UNIFIED_DIRECTORY_PAGE_SIZE} por página`}
     </p>
-    {!loading && !registryLoading && !failed && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+    {!loading && !registryLoading && !failed && !catalogQueryIncomplete && <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-foreground">
           <input type="checkbox" checked={selectedAll} disabled={!selectableRows.length || bulkBusy}
@@ -845,11 +866,11 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       </>}
     </div>}
     {feedback && <p role="status" className="mt-3 rounded-lg border border-border bg-muted/50 p-3 text-sm text-foreground">{feedback}</p>}
-    {!loading && !registryLoading && !failed && view === "rows" && results.length > 0 &&
+    {!loading && !registryLoading && !failed && !catalogQueryIncomplete && view === "rows" && results.length > 0 &&
       <div aria-hidden="true" className="mt-4 hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 rounded-t-xl border border-b-0 border-border bg-muted/60 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
         <span>Profissional</span><span>Localidade</span><span>Especialidade</span><span>Situação</span><span>Ações</span>
       </div>}
-    {!loading && !registryLoading && !failed && <ul aria-label="Diretório operacional de técnicos" className={"grid min-w-0 gap-3 " +
+    {!loading && !registryLoading && !failed && !catalogQueryIncomplete && <ul aria-label="Diretório operacional de técnicos" className={"grid min-w-0 gap-3 " +
       (view === "rows" ? "grid-cols-1 gap-0 rounded-b-xl border border-border lg:border-t-0" : view === "cards" ? "mt-4 grid-cols-1 md:grid-cols-2" : "mt-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4")}>
       {results.map((row) => <li key={row.key}
         className={"min-w-0 bg-background p-3 transition-colors " + (view === "rows" ? "border-b border-border last:border-b-0 lg:px-4" : "rounded-xl border") + " " +
@@ -989,7 +1010,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           </p>}
       </li>)}
     </ul>}
-    {!loading && !registryLoading && !failed && results.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nenhum registro corresponde à busca.</p>}
+    {!loading && !registryLoading && !failed && !catalogQueryIncomplete && results.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nenhum registro corresponde à busca.</p>}
     {!loading && !registryLoading && !failed && total !== null && total > 0 && <nav aria-label="Paginação do diretório unificado"
       className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
       <button type="button" disabled={page === 0} onClick={() => { setPage((current) => Math.max(0, current - 1)); setSelectedKey(null); setImportKey(null); }}
