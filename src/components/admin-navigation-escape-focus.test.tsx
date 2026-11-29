@@ -102,6 +102,9 @@ describe("menu administrativo móvel: retorno de foco", () => {
     ).filter((element) => !element.closest("[hidden]"));
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
+    expect(first).toBeDefined();
+    expect(last).toBeDefined();
+    if (!first || !last) return;
 
     last.focus();
     fireEvent.keyDown(last, { key: "Tab", bubbles: true });
