@@ -50,11 +50,16 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
     const edit = route.slice(route.indexOf("function updateRequestField("),
       route.indexOf("function chooseTechnicianInWizard("));
     expect(edit).toContain("setShareNow(false)");
-    for (const key of ["title", "description", "category", "city", "region"]) {
+    for (const key of ["title", "description", "category", "region"]) {
       expect(route).toContain(`updateRequestField("${key}", e.target.value)`);
     }
     expect(route).toContain("receiving a different target never carries a prior opt-in");
-    const locationStart = route.indexOf("<CustomerLocationButton onLocated=");
+    const correctionStart = route.indexOf('<UnifiedMunicipalityChoice id="cliente-localidade"');
+    expect(correctionStart).toBeGreaterThan(-1);
+    const correction = route.slice(correctionStart, route.indexOf("}} />", correctionStart));
+    expect(correction).toContain("saveLiveDraft(nextForm,step)");
+    expect(correction).toContain("setShareNow(false)");
+    const locationStart = route.indexOf("<CustomerLocationButton autoIfGranted=");
     const locationEnd = route.indexOf("}} />", locationStart);
     const locationHandler = route.slice(locationStart, locationEnd);
     expect(locationStart).toBeGreaterThan(-1);

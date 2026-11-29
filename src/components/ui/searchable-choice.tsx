@@ -14,13 +14,15 @@ interface SearchableChoiceProps {
   customLabel?: string;
   /** Optional fields keep the confirmed value while browsing; commit changes only explicitly. */
   clearOnEdit?: boolean;
+  /** Opt-in automatic commitment of a unique exact match, never a guessed prefix. */
+  autoSelectExact?: (query: string, options: readonly ChoiceOption[]) => string | undefined;
   /** Optional domain-specific suggestions; the default remains literal ranking. */
   rankOptions?: (options: readonly ChoiceOption[], query: string) => ChoiceOption[];
 }
 
 // Keep a text query separate from the explicit, canonical selection. Never
 // silently replace a choice with an approximate match or keep a stale ID.
-export function SearchableChoice({ id, value, options, onChange, placeholder = "Digite para pesquisar", className, onCustom, customLabel = "Usar outra opção", clearOnEdit = true, rankOptions = rankChoices }: SearchableChoiceProps) {
+export function SearchableChoice({ id, value, options, onChange, placeholder = "Digite para pesquisar", className, onCustom, customLabel = "Usar outra opção", clearOnEdit = true, rankOptions = rankChoices, autoSelectExact }: SearchableChoiceProps) {
   const selected = options.find(option => option.value === value);
   const label = selected?.displayLabel ?? selected?.label ?? "";
   const [query, setQuery] = useState(label);
@@ -40,6 +42,19 @@ export function SearchableChoice({ id, value, options, onChange, placeholder = "
   useEffect(() => {
     if (open && active >= 0) list.current?.querySelector<HTMLElement>('[data-choice-index="' + active + '"]')?.scrollIntoView?.({ block: "nearest", behavior: "auto" });
   }, [active, open]);
+
+  useEffect(() => {
+    if (!autoSelectExact || !editing || !query.trim()) return;
+    const timer = window.setTimeout(() => {
+      const exact = autoSelectExact(query, options);
+      const option = exact && options.find(item => item.value === exact);
+      if (!option) return;
+      if (option.value !== value) onChange(option.value);
+      setQuery(option.displayLabel ?? option.label);
+      setEditing(false); setOpen(false); setActive(-1);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [autoSelectExact, editing, query, options, value, onChange]);
 
   function commit(index: number) {
     const option = results[index];
@@ -65,7 +80,7 @@ export function SearchableChoice({ id, value, options, onChange, placeholder = "
         value={query} maxLength={140} placeholder={placeholder}
         onFocus={e => { setOpen(true); setActive(-1); e.currentTarget.select(); }}
         onClick={() => setOpen(true)}
-        onBlur={() => { setOpen(false); setActive(-1); if (!clearOnEdit) setEditing(false); }}
+        onBlur={() => { if (editing && autoSelectExact) { const exact = autoSelectExact(query, options); if (exact && exact !== value) onChange(exact); } setOpen(false); setActive(-1); if (!clearOnEdit) setEditing(false); }}
         onChange={e => { setQuery(e.target.value); setEditing(true); setOpen(true); setActive(-1); if (clearOnEdit && value) onChange(""); }}
         onKeyDown={e => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {

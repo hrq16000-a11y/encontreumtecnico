@@ -8,6 +8,8 @@ import { saveTriageDraft } from "../lib/triage-draft";
 import { openFreeHelp } from "@/lib/free-search-help";
 import { buildTriageHandoff, triageAreaCandidate, type TriageHomeArea } from "@/lib/triage-handoff";
 import { useMunicipalities } from "@/hooks/use-municipalities";
+import { useNationalMunicipalities } from "@/hooks/use-national-municipalities";
+import { exactMunicipality } from "@/lib/service-locality";
 import type { ActiveCategory } from "@/hooks/use-active-categories";
 import type { ActiveService } from "@/hooks/use-active-services";
 
@@ -32,10 +34,14 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
   }, [draftReady, description]);
   const [result, setResult] = useState<TriageResult | null>(null);
 
-  const area: TriageHomeArea = result?.ok ? triageAreaCandidate(result, description, homeArea) : { city: "", uf: "" };
+  const candidate: TriageHomeArea = result?.ok ? triageAreaCandidate(result, description, homeArea) : { city: "", uf: "" };
+  const resolveCity = Boolean(candidate.city && !candidate.uf);
+  const { items: nationalMunicipalities, loading: resolvingCity } = useNationalMunicipalities(resolveCity);
+  const resolved = resolveCity ? exactMunicipality(nationalMunicipalities, candidate.city) : null;
+  const area: TriageHomeArea = resolved ? { city: resolved.name, uf: resolved.uf, source: "manual" } : candidate;
   const { cities, loading: citiesLoading } = useMunicipalities(area.uf);
   const handoff = result?.ok ? buildTriageHandoff(result, description, area, categories, services, cities) : null;
-  const preparing = catalogLoading || citiesLoading;
+  const preparing = catalogLoading || citiesLoading || resolvingCity;
   const confirmSuggestion = () => { if (handoff?.label) trackDiscoveryEvent("specialty_confirmed"); };
 
   async function onSubmit(e: React.FormEvent) {
