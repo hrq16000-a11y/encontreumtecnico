@@ -15,7 +15,7 @@ export const triageProblem = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ description: z.string().trim().min(10).max(1000) }).parse(data))
   .handler(async ({ data }): Promise<TriageResult> => {
     const fallback = triageLocally(data.description);
-    if (!process.env["LOVABLE_API_KEY"]) return fallback;
+    if (fallback.category !== "Todas" || !process.env["LOVABLE_API_KEY"]) return fallback;
 
     try {
       const { generateResponse } = await import("@lovable.dev/ai-gateway");
