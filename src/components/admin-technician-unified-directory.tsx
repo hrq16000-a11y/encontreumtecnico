@@ -20,7 +20,8 @@ import { canBulkAct, orderTechnicians, technicianState, matchesTechnicianCatalog
 import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
 import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
 import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult, executeTechnicianBulk,
-  verifyTechnicianRegistryBulk, type TechnicianBulkOutcome, type TechnicianBulkState } from "@/lib/admin-technician-bulk-confirmation";
+  verifyTechnicianRegistryBulk, technicianBulkReference, technicianBulkReasonFits, technicianBulkAuditReason,
+  type TechnicianBulkOutcome, type TechnicianBulkState } from "@/lib/admin-technician-bulk-confirmation";
 import { prepareRegistryCategoryAddition, categoryAdditionAuditReason, confirmedRegistryCategoryAddition,
   matchesRegistryCategoryAddition } from "@/lib/admin-technician-bulk-category";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
@@ -475,10 +476,10 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     event.preventDefault();
     const action = bulkAction;
     const reason = bulkReason.trim();
-    const justification = action === "add_category" ? categoryAdditionAuditReason(reason, bulkCategory) : reason;
+    const baseJustification = action === "add_category" ? categoryAdditionAuditReason(reason, bulkCategory) : reason;
     if (!action || bulkBusy || bulkLock.current || !bulkReady ||
-      reason.length < 8 || justification.length > 400) return;
-    if (publicTextProblem(justification, "identity")) {
+      reason.length < 8 || !technicianBulkReasonFits(baseJustification)) return;
+    if (publicTextProblem(baseJustification, "identity")) {
       setFeedback("Informe uma justificativa administrativa sem contatos ou links.");
       return;
     }
@@ -495,7 +496,12 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       action === "import" ? "cadastrar para edição" : action === "archive"
       ? "arquivar ou suspender" : "restaurar ou reativar";
     if (!window.confirm(`Confirmar ${operation} em ${eligible} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e conferida individualmente; respostas incertas não serão repetidas.`)) return;
-    const reference = window.crypto.randomUUID();
+    const reference = technicianBulkReference(window.crypto.randomUUID());
+    const justification = technicianBulkAuditReason(baseJustification, reference);
+    if (publicTextProblem(justification, "identity")) {
+      setFeedback("Não foi possível preparar uma referência de auditoria válida. Nenhuma alteração foi enviada.");
+      return;
+    }
     bulkLock.current = true;
     setBulkBusy(true);
     setFeedback(null);
@@ -783,7 +789,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-bold">{BULK_ACTION_LABEL[bulkReport.action]}</h3>
-          <p className="break-all text-xs text-muted-foreground">Referência local (não é ID de auditoria): {bulkReport.reference}</p>
+          <p className="break-all text-xs text-muted-foreground">Referência de correlação do lote: {bulkReport.reference}</p>
         </div>
         {bulkReport.finished && <button type="button" onClick={() => setBulkReport(null)} className="min-h-11 rounded-lg border border-input px-3 text-sm">Dispensar resultado</button>}
       </div>
@@ -800,7 +806,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           <p>{BULK_STATE_LABEL[item.state]}</p>
         </li>)}
       </ul>
-      <p className="text-xs text-muted-foreground">A auditoria permanece individual no servidor. Restaurar ficha administrativa não implica reativar conta ou contatos; o estado confirmado é o devolvido pelo banco. Este recibo é local à sessão; não repita resultados incertos sem conferir a ficha.</p>
+      <p className="text-xs text-muted-foreground">A referência acompanha o motivo de cada escrita auditada; não é o ID do evento nem garante que tentativas sem confirmação tenham sido gravadas. A auditoria permanece individual no servidor. Restaurar ficha administrativa não implica reativar conta ou contatos. Este recibo é local à sessão; não repita resultados incertos sem conferir a ficha.</p>
     </section>}
     <fieldset disabled={bulkBusy} className="min-w-0 border-0 p-0">
     <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -986,8 +992,8 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
             <textarea value={bulkReason} onChange={(event) => setBulkReason(event.target.value)}
               minLength={8} maxLength={400} required rows={2} className="min-w-0 rounded-lg border border-input bg-background p-3" />
           </label>
-          {effectiveBulkReason.length > 400 && <p role="status" className="text-sm text-muted-foreground">Reduza o motivo: o texto de auditoria, incluindo a categoria, deve ter até 400 caracteres.</p>}
-          <button type="submit" disabled={bulkBusy || !bulkReady || bulkReason.trim().length < 8 || effectiveBulkReason.length > 400 || !selectedRows.some((row) => applicable(row, bulkAction))}
+          {!technicianBulkReasonFits(effectiveBulkReason) && <p role="status" className="text-sm text-muted-foreground">Reduza o motivo: o texto de auditoria, incluindo a referência do lote e a categoria quando aplicável, deve ter até 400 caracteres.</p>}
+          <button type="submit" disabled={bulkBusy || !bulkReady || bulkReason.trim().length < 8 || !technicianBulkReasonFits(effectiveBulkReason) || !selectedRows.some((row) => applicable(row, bulkAction))}
             className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
             {bulkBusy ? "Executando e conferindo respostas…" : "Confirmar ação em lote"}
           </button>

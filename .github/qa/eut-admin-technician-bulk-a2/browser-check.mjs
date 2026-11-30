@@ -86,6 +86,10 @@ function verifyAudit(actor,target,reason,expected) {
   check(sql("SELECT count(*) FROM public.eut_admin_management_log WHERE actor_id=:'actor'::uuid AND target_key=:'target' AND reason=:'reason';",
     {actor:actor.id,target,reason})===String(expected),"Audit cardinality differs");
 }
+function verifyCorrelation(actor,reference,expected) {
+  check(sql("SELECT count(*) FROM public.eut_admin_management_log WHERE actor_id=:'actor'::uuid AND right(reason,length(:'suffix'))=:'suffix';",
+    {actor:actor.id,suffix:" [lote: "+reference+"]"})===String(expected),"Correlation cardinality differs");
+}
 function roleCount(u,role) {
   return sql("SELECT count(*) FROM public.user_roles WHERE user_id=:'id'::uuid AND role=:'role'::public.app_role;",{id:u.id,role});
 }
@@ -126,6 +130,7 @@ function checkLegacy(f,state) {
 async function select(page,names) {
   for(const name of names) await page.getByRole("checkbox",{name:"Selecionar "+name,exact:true}).check();
 }
+const seenReferences = new Set();
 async function runBulk(page,action,reason,confirmed,uncertain,skipped,category) {
   const controls=page.getByRole("group",{name:"Ações em massa",exact:true});
   await controls.getByRole("button",{name:action}).click();
@@ -140,8 +145,12 @@ async function runBulk(page,action,reason,confirmed,uncertain,skipped,category) 
   const result=await report.innerText();
   check(result.includes("Confirmadas: "+confirmed)&&result.includes("Sem confirmação: "+uncertain)&&result.includes("Não aplicáveis: "+skipped),"Receipt counters diverge");
   check((await report.getByText("Resposta auditada e estado persistido confirmados",{exact:true}).count())===confirmed,"Receipt per-item confirmed differs");
-  await report.getByText(/Referência local \(não é ID de auditoria\)/).waitFor({state:"visible"});
-  return report;
+  const label=await report.getByText(/^Referência de correlação do lote:/).innerText();
+  const reference=label.match(/^Referência de correlação do lote: ([cdefghijklmnpqrx]{32})$/)?.[1];
+  check(reference&&!seenReferences.has(reference),"Missing or reused correlation reference");
+  seenReferences.add(reference);
+  const baseReason=category?reason+" — acrescentar categoria "+category:reason;
+  return {report,auditedReason:baseReason+" [lote: "+reference+"]",reference};
 }
 async function browserLogin(page,u) {
   await page.goto(base);
@@ -206,39 +215,42 @@ async function run() {
         phase="mixed archive "+width;
         await select(p,[f.names.registry,f.names.portal,f.names.legacy]);
         const archiveReason="QA local archive "+width;
-        let report=await runBulk(p,/Arquivar \/ suspender/,archiveReason,3,0,0);
+        let {report,auditedReason,reference}=await runBulk(p,/Arquivar \/ suspender/,archiveReason,3,0,0);
         let rr=await registryExact(adminSession.token,f.names.registry,f.registryId);
         check(rr.archived===true&&rr.admin_active===false,"Registry archive state differs");
         checkPortal(f,"suspenso");checkLegacy(f,"excluido");
-        for(const key of [f.registryId,f.portalId,"wordpress_20261108:"+f.legacyId])verifyAudit(admin,key,archiveReason,1);
+        for(const key of [f.registryId,f.portalId,"wordpress_20261108:"+f.legacyId])verifyAudit(admin,key,auditedReason,1);
+        verifyCorrelation(admin,reference,3);
         await noOverflow(p);
         await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
         phase="mixed restore "+width;
         await select(p,[f.names.registry,f.names.portal,f.names.legacy]);
         const restoreReason="QA local restore "+width;
-        report=await runBulk(p,/Restaurar \/ reativar/,restoreReason,3,0,0);
+        ({report,auditedReason,reference}=await runBulk(p,/Restaurar \/ reativar/,restoreReason,3,0,0));
         rr=await registryExact(adminSession.token,f.names.registry,f.registryId);
         // The pinned 20261114040437 replay restores registry records inactive.
         // Do not infer reactivation from restoration or change that SQL.
         check(rr.archived===false&&rr.admin_active===false,"Registry restored state differs from pinned replay");
         checkPortal(f,"aprovado");checkLegacy(f,"pendente");
-        for(const key of [f.registryId,f.portalId,"wordpress_20261108:"+f.legacyId])verifyAudit(admin,key,restoreReason,1);
+        for(const key of [f.registryId,f.portalId,"wordpress_20261108:"+f.legacyId])verifyAudit(admin,key,auditedReason,1);
+        verifyCorrelation(admin,reference,3);
         await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
         phase="mixed import "+width;
         await select(p,[f.names.import,f.names.portal]);
         const importReason="QA local import "+width;
-        report=await runBulk(p,/Cadastrar selecionados/,importReason,1,0,1);
+        ({report,auditedReason,reference}=await runBulk(p,/Cadastrar selecionados/,importReason,1,0,1));
         const rows=await get(adminSession.token,"eut_admin_technician_registry_list",registryArgs(f.names.import));
         const imported=rows.filter(row=>row.origin==="wordpress"&&row.source_id==="wordpress_20261108:"+f.importId);
         check(imported.length===1&&imported[0].admin_active===true&&imported[0].archived===false&&imported[0].contact_last4===null,"Import exact state differs");
-        verifyAudit(admin,imported[0].technician_id,importReason,1);
-        verifyAudit(admin,f.portalId,importReason,0);
+        verifyAudit(admin,imported[0].technician_id,auditedReason,1);
+        verifyAudit(admin,f.portalId,auditedReason,0);
+        verifyCorrelation(admin,reference,1);
         await noOverflow(p);
         await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
         phase="category addition "+width;
         await select(p,[f.names.registry,f.names.import,f.names.portal,f.names.legacy]);
         const categoryReason="QA local classification "+width;
-        report=await runBulk(p,/Acrescentar categoria/,categoryReason,2,0,2,f.nextCategory);
+        ({report,auditedReason,reference}=await runBulk(p,/Acrescentar categoria/,categoryReason,2,0,2,f.nextCategory));
         const categorized=await registryExact(adminSession.token,f.names.registry,f.registryId);
         const categorizedImport=await registryExact(adminSession.token,f.names.import,imported[0].technician_id);
         check(JSON.stringify(categorized.category_slugs)===JSON.stringify([f.category,f.nextCategory]),"Manual classification replaced or missing");
@@ -248,7 +260,7 @@ async function run() {
         check(sql("SELECT array_to_string(service_modalities,',') FROM eut_moderation.admin_technician_records WHERE id=:'id'::uuid;",{id:f.registryId})==="remote","Declared modality changed");
         check(sql("SELECT count(*) FROM eut_moderation.admin_technician_record_contacts WHERE record_id IN (:'id'::uuid,:'imported'::uuid);",{id:f.registryId,imported:categorizedImport.technician_id})==="0","Unexpected contact created");
         checkPortal(f,"aprovado");checkLegacy(f,"pendente");
-        const auditedReason=categoryReason+" — acrescentar categoria "+f.nextCategory;
+        verifyCorrelation(admin,reference,2);
         verifyAudit(admin,f.registryId,auditedReason,1);verifyAudit(admin,categorizedImport.technician_id,auditedReason,1);
         verifyAudit(admin,f.portalId,auditedReason,0);verifyAudit(admin,"wordpress_20261108:"+f.legacyId,auditedReason,0);
         await noOverflow(p);
@@ -260,7 +272,7 @@ async function run() {
         await p.getByLabel("Motivo administrativo (obrigatório para cada alteração)").fill("QA duplicate classification");
         check(await p.getByRole("button",{name:"Confirmar ação em lote",exact:true}).isDisabled(),"Duplicate category still executable");
         check(await p.getByText(/Já possui esta categoria/).count()===2,"Duplicate preview absent");
-        verifyAudit(admin,f.registryId,"QA duplicate classification — acrescentar categoria "+f.nextCategory,0);
+        check(sql("SELECT count(*) FROM public.eut_admin_management_log WHERE actor_id=:\'actor\'::uuid AND starts_with(reason, :\'prefix\');",{actor:admin.id,prefix:"QA duplicate classification"})==="0","Duplicate classification audited");
         await p.getByRole("button",{name:"Limpar seleção",exact:true}).click();
         console.log("TECHNICIAN_CATEGORY_PASS width="+width+" writes=2 skipped=2 duplicate_noop=true exact_fields=true modality_preserved=true audit_exact=true");
         if(width===390) {
@@ -270,9 +282,10 @@ async function run() {
           const competitor="QA local concurrent mutation";
           await get(adminSession.token,"eut_admin_technician_record_archive",archiveArgs(current,"archive",competitor));
           const staleReason="QA local stale attempt";
-          report=await runBulk(p,/Arquivar \/ suspender/,staleReason,0,1,0);
+          ({report,auditedReason,reference}=await runBulk(p,/Arquivar \/ suspender/,staleReason,0,1,0));
           await report.getByText(/Resposta de gravação ausente ou divergente/).waitFor({state:"visible"});
-          verifyAudit(admin,f.registryId,staleReason,0);verifyAudit(admin,f.registryId,competitor,1);
+          verifyAudit(admin,f.registryId,auditedReason,0);verifyAudit(admin,f.registryId,competitor,1);
+          verifyCorrelation(admin,reference,0);
           check((await registryExact(adminSession.token,f.names.registry,f.registryId)).archived===true,"Concurrent state changed by stale attempt");
           await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
         }
@@ -281,6 +294,7 @@ async function run() {
         await waitText(p.getByRole("button",{name:"Entrar QA",exact:true}));
         check(sql("SELECT count(*) FROM auth.sessions WHERE id=:'id'::uuid;",{id:browserSession.id})==="0","Session not revoked by logout");
         check(q.external.length===0&&q.errors.length===0,"Browser external requests or JS errors");
+        console.log("TECHNICIAN_CORRELATION_PASS width="+width+" archive=3 restore=3 import=1 category=2 exact_audit=true distinct_reference=true");
         console.log("TECHNICIAN_BULK_PASS width="+width+" real_auth=true mixed_archive=3 mixed_restore=3 import=1 category=2 skipped=3 exact_readback=true audit_exact=true logout=true external=0 overflow=0");
       } finally { await q.ctx.close(); }
     }
@@ -293,6 +307,7 @@ async function run() {
     check(r.status===0&&!r.error,"Cannot verify disposable logs");
     check(![...sensitive].some(s=>((r.stdout||"")+(r.stderr||"")).includes(s)),"Synthetic credentials appeared in logs");
   }
+  check(seenReferences.size===13,"Unexpected number of distinct batches");
   check(roleCount(admin,"admin")==="1","Sole admin not preserved");
   console.log("TECHNICIAN_BULK_PASS real_permissions=true stale_revision=true no_retry=true audit=true log_privacy=true");
 }
