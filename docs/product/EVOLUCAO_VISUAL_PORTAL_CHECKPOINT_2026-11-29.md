@@ -8,6 +8,48 @@
 - [Expansão técnica](EXPANSAO_CATALOGO_TECNICO_2026-11-29.md): catálogo canônico ativo; TV, celular, tablet, rádio, som, consoles, eletrônicos e impressoras. Sem inferir oferta de um serviço não ativo, sem inventar perfis.
 - LP2, LP3 e LP4 congeladas. Visita ao endereço do cliente, coleta/reparo/entrega combinados ou suporte remoto; não encaminhar para residência do técnico por padrão.
 
+## Preparação seletiva V4.5 — continuidade das candidatas M1/M2/M3 (30/11/2026 BRT)
+
+**Referência: `EUT-V4.5-RELEASE-PREP-20261130-M2M3`.** Não é nova rodada executiva, não é publicação e não reinicia auditorias. Priorizar integração das entregas prontas e uma única janela de preview autorizada, coordenada com #630; não criar release concorrente, não promover main integralmente.
+
+### Feito e confirmado pelo Git
+
+- [#658 M3c](https://github.com/hrq16000-a11y/encontreumtecnico/pull/658) integrada em `9793343460777288cd4aa1f318ffaa7c5ce562c9`, HEAD aprovado `82178d662b9888639bc9f5413f375416172adc5e`: CI 5/5, React/SSR 5/5, Chromium 4/4 (320/390/768/1440), nove arquivos conferidos idênticos, capturas [QA 46359971239](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46359971239). Não equivale a QA hospedada.
+- [#641 M2](https://github.com/hrq16000-a11y/encontreumtecnico/pull/641) reconciliada **na própria branch**, por merge normal da main `9793343460777288cd4aa1f318ffaa7c5ce562c9` (37 commits novos em relação à base anterior). Único caminho sobreposto era este checkpoint; a main atual foi preservada, com histórico #638 na candidata. HEAD de reconciliação `9011206439aff72328a0badddf995da49feb7a9e`, compare de abertura 11 à frente/0 atrás, nove caminhos próprios, seis blobs técnicos + dois docs de skills idênticos ao HEAD `f58df66835cf7e64d7ea1a52a641b51e311e59cd` (14/14 CI e QA local anteriores). CI novo 14/14 SUCCESS no SHA reconciliado #641. Continua **Draft** até preview hospedado/QA; merge de reconciliação de branch não é merge à main. Sem repetir QA já comprovada.
+- [#643 M3](https://github.com/hrq16000-a11y/encontreumtecnico/pull/643) HEAD `0c67cae9398d18ced05762c63becc0cd652397f6`, CI 2/2 e QA local 3/3 anteriores, três arquivos próprios, 34 commits atrás no snapshot, nenhuma sobreposição com a main. Mantida Draft: não rebase/reexecutar CI só por divergência sem conflito enquanto gate hospedado não permite merge.
+- #655 triagem, #651/#656/#657 administração e alterações de handoff paralelas preservadas na main. #630, #619, #616, #555 e #595 permanecem independentes, com seus próprios gates; não transportar esses deltas pelo pacote visual.
+
+### Manifesto de transporte (somente após gates)
+
+Comparação read-only no READY `689aaf980e4dfb636696f0859707bf333e62300d` e nas fontes aprovadas/localmente homologadas: **16 entradas para 15 caminhos técnicos distintos**, 15/16 bases equivalentes ao READY (inclui 3 novos testes explicitamente ausentes/404). Única exceção é CSS M2: sua base coincide exatamente com o blob CSS final M1, portanto usar o CSS M2 cumulativo uma única vez **quando M2 for aprovada**; se M2 estiver fora da release, manter apenas CSS M1. Não copiar arquivos inteiros da main por aproximação; revalidar blobs e dependências contra READY vigente antes de qualquer transport/promoção. Os itens M2/M3 estão **condicionados**, não autorizados para publicação neste snapshot.
+
+| Frente | Caminho | Blob READY V4.2a | Blob seletivo candidato |
+|---|---|---|---|
+| M1 | `src/routes/index.tsx` | `7ff7ec74aa8aa6d536e40b81f6af80453af9c6f2` | `6f19d92e8a3f88ef8378ff17231153d4208ec506` |
+| M1 | `src/styles.css` | `b9bb34fd1c3d689a7014b80b98feb35210a4f8c9` | `9e20d720e1257fa6eb35f09c1bf4d5e4bdc4edea` |
+| M1 | `src/lib/home-editorial-motion.test.ts` | `accf762b3205568bbcf001fd3ed13e91d476ec83` | `074398d849416506209e0d5fc283cab4b3a57706` |
+| M2 | `src/components/back-to-top.test.tsx` | `d844279241dba5e15e5c45c78a648d45f562ada4` | `b82602d940eb22a05ebea2f112fb6488e97b3fd4` |
+| M2 | `src/components/back-to-top.tsx` | `47448fc9263eda71ad6e55a287d855069318d59f` | `9a747da0b4c856547470de607db500a6090494d7` |
+| M2 | `src/components/public-technician-profile.tsx` | `f222d2ea108170aefad07979785b391ee1bc0989` | `1d0031f25d14dc0c4d324175b915997dc6f10d8f` |
+| M2 | `src/components/technician-search-card.tsx` | `44c08f4ce4e1e9ffdffce043eb3e932ac49228f6` | `948ca7f3011e57eae3af3c775025d8cb099442d9` |
+| M2 | `src/lib/directory-profile-motion.test.ts` | ausente (404) | `844715ea0f2079015dd744b56fa9875db43e8765` |
+| M2 | `src/styles.css` | `b9bb34fd1c3d689a7014b80b98feb35210a4f8c9` | `a12f2b33898ce9002e818362e89ce52a7e119ddf` |
+| M3 | `src/lib/guide-hub-schema.test.tsx` | `53d8bdd03eb353ea797b45e00eecfdcaad217199` | `d0ca6a72b9d3621f54e74bf117c4ea8fe9f5b36f` |
+| M3 | `src/routes/-guias.index.navigation.test.tsx` | `88d8a8e35e2d304b7bcf74a00194274174dde28b` | `dda62fd8448ed38737ee6031293a3e4989a5f35d` |
+| M3 | `src/routes/guias.index.tsx` | `450c1b9c9f39b6d89647e39df8a132e8592c79c4` | `44908e1102255bf785a6ef7ccaf459e155a8ec70` |
+| M3b | `src/components/national-coverage-search.test.tsx` | ausente (404) | `714e6ec59f879482e47da1f46df28bae52065d41` |
+| M3b | `src/components/national-coverage.tsx` | `69b7ccbff201ab60bf842dacf85c52eaee10df7e` | `767e8feb131c54a9a92f51044ab4bb0b1ccf9903` |
+| M3c | `src/lib/service-catalog-discovery.test.tsx` | ausente (404) | `7acdbb2329f86569546c9c4d5a0435acd2f61d99` |
+| M3c | `src/routes/servicos.tsx` | `f60c508bf22f53c9c381ce242e2d4767e520a676` | `42c0beb651356d7b99e392fe683bf73ca1d64551` |
+
+**Fontes exatas:** M1 #635 `1c5a50f4de573eab16ac9a722f9458922f5eedd1` (13/13 CI, QA local 4/4 #646); M2 #641 `9011206439aff72328a0badddf995da49feb7a9e` (seis blobs técnicos do SHA anterior homologado, CI 14/14 SUCCESS do merge; gate hospedado pendente); M3 #643 `0c67cae9398d18ced05762c63becc0cd652397f6`; M3b #653 `b5a57531b375ee75d44ad10325087db5a7c4cda7` (CI 2/2, QA 3/3, 11/11 testes); M3c #658 `9793343460777288cd4aa1f318ffaa7c5ce562c9`. Os seis arquivos de QA/workflow M3c (`.github/qa/eut-service-catalog-m3c/**` e `.github/workflows/eut-catalog-discovery-qa.yml`) devem acompanhar o teste de release se aplicável, não são runtime; a fonte exata é #658. Checkpoints/doc de skills permanecem na main, não importar centenas de arquivos divergentes.
+
+### Em andamento / pendente de publicação
+
+- Alias oficial confirmado READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; branch oficial de release `release/eut-prod-baseline-lp2-20261129` coincide com esse SHA. Rollback V4.1 `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L` READY. HTTP 402 quota `api-deployments-free-per-day` retry-after 86400s ainda dentro da janela documentada em #630/#641; não realizar nova tentativa, alterar plano, equipe, proteção ou infraestrutura alternativa.
+- Na liberação da janela, coordenar a candidata prioritária #630 até QA hospedada e admin autorizada; reconsultar aliases, ref, candidatos e divergências. Validar preview de M2/M3, concluir integração das PRs existentes somente após seus gates, recomputar seleção no READY efetivo, rodar CI/QA da release exata (Home/diretório/perfil/guias/cobertura/serviços a 390/768/1440, toque/teclado, reduced-motion, scroll, perf/SSR/SEO, congelamento LP2/3/4, permissões e não-envio real), publicar somente SHA aprovado, confirmar aliases e rollback. Nenhuma nova release/ref de produção ou deployment nesta etapa; sem gastos Lovable.
+- **Sete macro-rodadas permanecem abertas**, em estágios diferentes, sem reinicialização (R1 painel/completude, R2 indicações, R3 benefícios, R4 catálogo, R5 especialidades, R6 SEO regional, R7 valorização). LP4 R8/10 congelada, R9/R10 apenas princípios transferidos ao portal. Este recorte reduz a incerteza de publicação e não cria uma oitava rodada.
+
 ## Continuidade V4.5-M3c — descoberta no catálogo oficial (30/11/2026 BRT)
 
 **Referência técnica: `EUT-V4.5-M3C-20261130-SERVICOS`.** Microentrega da frente M3, não nova macro-rodada. Aplicar à Home oficial e à navegação do portal; LP2/LP3/LP4 permanecem congeladas.
