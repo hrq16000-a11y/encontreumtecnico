@@ -35,6 +35,9 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       "LANGUAGE sql",
       "STABLE",
       "never by anonymous visitors",
+      "public.eut_process_referral_benefits()",
+      "eut-referral-benefit-activation",
+      "cron.schedule",
     ]) expect(migration).toContain(item);
     expect(migration).not.toMatch(/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+public\.eut_referral_benefits\s+TO\s+(?:anon|authenticated)/i);
   });

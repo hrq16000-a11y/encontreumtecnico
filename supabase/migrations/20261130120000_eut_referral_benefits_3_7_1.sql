@@ -180,6 +180,47 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.eut_process_referral_benefits()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE
+  v_user_id uuid;
+  v_scheduled integer;
+  v_total integer := 0;
+BEGIN
+  -- Bounded cron sweep: activate one queued benefit only when its beneficiary
+  -- is currently eligible and has no active/legacy benefit window.
+  FOR v_user_id IN
+    SELECT DISTINCT b.beneficiary_user_id
+    FROM public.eut_referral_benefits b
+    JOIN public.technicians t ON t.user_id = b.beneficiary_user_id
+    WHERE b.revoked_at IS NULL
+      AND b.starts_at IS NULL
+      AND b.benefit_type IN ('inviter_7d', 'invitee_24h')
+      AND eut_visibility.eut_public_technician_eligible(t.id)
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.eut_referral_benefits active
+        WHERE active.beneficiary_user_id = b.beneficiary_user_id
+          AND active.revoked_at IS NULL
+          AND active.starts_at IS NOT NULL
+          AND active.starts_at <= clock_timestamp()
+          AND (active.expires_at IS NULL OR active.expires_at > clock_timestamp())
+      )
+    ORDER BY b.beneficiary_user_id
+    LIMIT 250
+  LOOP
+    v_scheduled := public.eut_schedule_referral_benefits(v_user_id);
+    v_total := v_total + v_scheduled;
+  END LOOP;
+
+  RETURN v_total;
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.eut_grant_referral_benefits(
   _inviter_user_id uuid,
   _invited_user_id uuid
@@ -707,6 +748,7 @@ WHERE b.benefit_type = 'legacy_preserved'
 
 REVOKE ALL ON FUNCTION public.eut_referral_benefit_events_immutable() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.eut_schedule_referral_benefits(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.eut_process_referral_benefits() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.eut_grant_referral_benefits(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.eut_referral_benefits_sync_technician() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.eut_referral_benefits_sync_role() FROM PUBLIC, anon, authenticated, service_role;
@@ -720,5 +762,24 @@ GRANT EXECUTE ON FUNCTION public.eut_my_referral_dashboard() TO authenticated, s
 
 REVOKE ALL ON FUNCTION public.eut_public_referral_highlights(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.eut_public_referral_highlights(uuid[]) TO anon, authenticated, service_role;
+
+-- Supabase production has pg_cron. Keep migration replay portable when the
+-- extension is absent in local/CI, but schedule the server-only processor when
+-- cron is available. A minute cadence activates the next benefit at the first
+-- eligible instant after the previous window expires.
+DO $cron$
+BEGIN
+  IF to_regclass('cron.job') IS NOT NULL
+     AND to_regprocedure('cron.schedule(text, text, text)') IS NOT NULL THEN
+    EXECUTE $cmd$
+      SELECT cron.schedule(
+        'eut-referral-benefit-activation',
+        '* * * * *',
+        'SELECT public.eut_process_referral_benefits();'
+      )
+    $cmd$;
+  END IF;
+END
+$cron$;
 
 COMMIT;
