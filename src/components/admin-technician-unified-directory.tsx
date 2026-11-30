@@ -768,7 +768,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           <p>{BULK_STATE_LABEL[item.state]}</p>
         </li>)}
       </ul>
-      <p className="text-xs text-muted-foreground">A auditoria permanece individual nas funções administrativas do servidor. Este recibo é local à sessão; não repita resultados incertos sem conferir a ficha.</p>
+      <p className="text-xs text-muted-foreground">A auditoria permanece individual no servidor. Restaurar ficha administrativa não implica reativar conta ou contatos; o estado confirmado é o devolvido pelo banco. Este recibo é local à sessão; não repita resultados incertos sem conferir a ficha.</p>
     </section>}
     <fieldset disabled={bulkBusy} className="min-w-0 border-0 p-0">
     <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

@@ -212,7 +212,9 @@ async function run() {
         const restoreReason="QA local restore "+width;
         report=await runBulk(p,/Restaurar \/ reativar/,restoreReason,3,0,0);
         rr=await registryExact(adminSession.token,f.names.registry,f.registryId);
-        check(rr.archived===false&&rr.admin_active===true,"Registry restored state differs");
+        // The pinned 20261114040437 replay restores registry records inactive.
+        // Do not infer reactivation from restoration or change that SQL.
+        check(rr.archived===false&&rr.admin_active===false,"Registry restored state differs from pinned replay");
         checkPortal(f,"aprovado");checkLegacy(f,"pendente");
         for(const key of [f.registryId,f.portalId,"wordpress_20261108:"+f.legacyId])verifyAudit(admin,key,restoreReason,1);
         await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
