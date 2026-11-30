@@ -21,6 +21,8 @@ import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-co
 import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
 import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult, executeTechnicianBulk,
   verifyTechnicianRegistryBulk, type TechnicianBulkOutcome, type TechnicianBulkState } from "@/lib/admin-technician-bulk-confirmation";
+import { prepareRegistryCategoryAddition, categoryAdditionAuditReason, confirmedRegistryCategoryAddition,
+  matchesRegistryCategoryAddition } from "@/lib/admin-technician-bulk-category";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { portalTechnicianSearchOr } from "@/lib/admin-technician-locality-search";
 import { csvImportErrorText, prepareTechnicianCsv, type TechnicianImportRow } from "@/lib/admin-technician-csv-import";
@@ -48,6 +50,7 @@ const BULK_ACTION_LABEL: Record<TechnicianBulkAction, string> = {
   import: "Cadastro para edição",
   archive: "Arquivamento / suspensão",
   restore: "Restauração / reativação",
+  add_category: "Acréscimo de categoria",
 };
 
 type DirectoryRow = {
@@ -96,6 +99,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const [bulkAction, setBulkAction] = useState<TechnicianBulkAction | null>(null);
   const [bulkReason, setBulkReason] = useState("");
+  const [bulkCategory, setBulkCategory] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkLock = useRef(false);
   const [bulkReport, setBulkReport] = useState<TechnicianBulkReport | null>(null);
@@ -411,6 +415,13 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     ? (allLoaded ? merged.rows.length : null) : sourceTotal;
   const pages = unifiedPageCount(total ?? 0);
   const selectedRows = results.filter((row) => selected.has(row.key));
+  const activeCategorySlugs = categoriesLoading || categoriesError ? [] : categories.map((item) => item.slug);
+  const categoryPlanFor = (row: DirectoryRow) =>
+    canBulkAct(row, "add_category") ? prepareRegistryCategoryAddition(row.registry, bulkCategory, activeCategorySlugs) : null;
+  const applicable = (row: DirectoryRow, action: TechnicianBulkAction) =>
+    action === "add_category" ? categoryPlanFor(row) !== null : canBulkAct(row, action);
+  const effectiveBulkReason = bulkAction === "add_category" ?
+    categoryAdditionAuditReason(bulkReason, bulkCategory) : bulkReason.trim();
   const bulkReady = !loading && !registryLoading && registryAvailable && !failed && !catalogQueryIncomplete &&
     !csvBusy && !saving && !selectedKey && !manualSourceId && !detailKey &&
     cleanUnifiedSearch(draft) === term && cleanUnifiedSearch(regionDraft) === region &&
@@ -463,36 +474,56 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   async function runBulk(event: FormEvent) {
     event.preventDefault();
     const action = bulkAction;
-    const justification = bulkReason.trim();
+    const reason = bulkReason.trim();
+    const justification = action === "add_category" ? categoryAdditionAuditReason(reason, bulkCategory) : reason;
     if (!action || bulkBusy || bulkLock.current || !bulkReady ||
-      justification.length < 8 || justification.length > 400) return;
+      reason.length < 8 || justification.length > 400) return;
     if (publicTextProblem(justification, "identity")) {
       setFeedback("Informe uma justificativa administrativa sem contatos ou links.");
       return;
     }
-    const targets = selectedRows.map((row) => ({
-      key: row.key, name: row.name, row, eligible: canBulkAct(row, action),
-    }));
+    const targets = selectedRows.map((row) => {
+      const categoryPlan = action === "add_category" ? categoryPlanFor(row) : null;
+      return { key: row.key, name: row.name, row, categoryPlan,
+        eligible: action === "add_category" ? categoryPlan !== null : canBulkAct(row, action) };
+    });
     const eligible = targets.filter((target) => target.eligible).length;
     if (!eligible) return;
     const skipped = targets.length - eligible;
-    const operation = action === "import" ? "cadastrar para edição" : action === "archive"
+    const operation = action === "add_category" ? "acrescentar a categoria " +
+      (categories.find((item) => item.slug === bulkCategory)?.label ?? bulkCategory) :
+      action === "import" ? "cadastrar para edição" : action === "archive"
       ? "arquivar ou suspender" : "restaurar ou reativar";
     if (!window.confirm(`Confirmar ${operation} em ${eligible} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e conferida individualmente; respostas incertas não serão repetidas.`)) return;
     const reference = window.crypto.randomUUID();
     bulkLock.current = true;
     setBulkBusy(true);
     setFeedback(null);
-    const readRegistry = (search: string, expected: Parameters<typeof verifyTechnicianRegistryBulk>[1]) =>
+    const readRegistry = (search: string, expected: Parameters<typeof verifyTechnicianRegistryBulk>[1],
+      verifyFields?: (row: unknown) => boolean) =>
       verifyTechnicianRegistryBulk(async (offset) => {
         const { data, error } = await db.rpc("eut_admin_technician_registry_list", {
           _search: search.trim().slice(0, 80), _limit: 100, _offset: offset,
         });
         if (error) throw error;
         return data;
-      }, expected);
+      }, expected, verifyFields);
     try {
-      const outcomes = await executeTechnicianBulk(targets, async ({ row }) => {
+      const outcomes = await executeTechnicianBulk(targets, async ({ row, categoryPlan }) => {
+        if (action === "add_category") {
+          if (!categoryPlan) throw new Error("unsupported");
+          const { data, error } = await db.rpc("eut_admin_technician_record_save", {
+            _origin: categoryPlan.origin, _source_id: categoryPlan.sourceId,
+            _expected_updated_at: categoryPlan.revision,
+            _payload: categoryPlan.payload, _reason: justification,
+          });
+          const revision = confirmedRegistryCategoryAddition(data, categoryPlan);
+          if (error || !revision) throw new Error("not_confirmed");
+          return () => readRegistry(categoryPlan.payload.display_name, {
+            id: categoryPlan.id, sourceId: categoryPlan.sourceId, origin: categoryPlan.origin,
+            archived: false, active: categoryPlan.payload.admin_active, revision,
+          }, (checked) => matchesRegistryCategoryAddition(checked, categoryPlan));
+        }
         if (action === "import") {
           const origin = row.origin as "wordpress" | "guiafix";
           const sourceId = origin === "wordpress" ? `wordpress_20261108:${row.wpPostId}` : row.key;
@@ -560,6 +591,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       setBulkBusy(false);
       setBulkAction(null);
       setBulkReason("");
+      setBulkCategory("");
       setSelected(new Set());
     }
   }
@@ -923,9 +955,9 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-semibold text-foreground disabled:opacity-40">
             <Copy className="h-4 w-4" /> Copiar nomes ({selectedRows.length})
           </button>
-          {([{"value":"import","label":"Cadastrar selecionados"},{"value":"archive","label":"Arquivar / suspender"},{"value":"restore","label":"Restaurar / reativar"}] as const)
+          {([{"value":"import","label":"Cadastrar selecionados"},{"value":"archive","label":"Arquivar / suspender"},{"value":"restore","label":"Restaurar / reativar"},{"value":"add_category","label":"Acrescentar categoria"}] as const)
             .map((action) => <button type="button" key={action.value} disabled={bulkBusy}
-              aria-pressed={bulkAction === action.value} onClick={() => { setBulkAction(action.value); setBulkReason(""); }}
+              aria-pressed={bulkAction === action.value} onClick={() => { setBulkAction(action.value); setBulkReason(""); setBulkCategory(""); }}
               className={"min-h-11 rounded-lg border px-3 text-sm font-semibold " + (bulkAction === action.value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background text-foreground")}>
               {action.label} ({selectedRows.filter((row) => canBulkAct(row, action.value)).length})
             </button>)}
@@ -933,16 +965,29 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
             className="min-h-11 rounded-lg border border-input px-3 text-sm">Limpar seleção</button>
         </div>
         {bulkAction && <form onSubmit={(event) => void runBulk(event)} className="mt-3 grid gap-2 rounded-lg border border-border bg-background p-3">
-          <p className="text-sm text-foreground">{selectedRows.filter((row) => canBulkAct(row, bulkAction)).length} de {selectedRows.length} fichas permitem esta ação. As demais não serão modificadas.</p>
+          {bulkAction === "add_category" && <div className="grid gap-2">
+            <label className="grid gap-1 text-sm font-medium">Categoria a acrescentar
+              <select required value={bulkCategory} disabled={categoriesLoading || categoriesError}
+                onChange={(event) => setBulkCategory(event.target.value)}
+                className="min-h-11 min-w-0 w-full rounded-lg border border-input bg-background px-3">
+                <option value="">Selecione uma categoria ativa</option>
+                {categories.map((item) => <option key={item.slug} value={item.slug}>{item.label}</option>)}
+              </select>
+            </label>
+            {(categoriesLoading || categoriesError) && <p role="status" className="text-sm text-muted-foreground">Catálogo ativo indisponível. Aguarde ou recarregue antes de confirmar.</p>}
+            <p className="text-xs text-muted-foreground">Somente fichas administrativas não arquivadas, com classificação editável. Acrescenta uma categoria sem remover as existentes, sem declarar serviços novos e sem alterar contato, conta, situação ou localidade. Fichas já classificadas ou incompatíveis serão ignoradas.</p>
+          </div>}
+          <p className="text-sm text-foreground">{selectedRows.filter((row) => applicable(row, bulkAction)).length} de {selectedRows.length} fichas permitem esta ação. As demais não serão modificadas.</p>
           <ul aria-label="Prévia das fichas selecionadas" className="grid gap-1 text-sm">
-            {selectedRows.map((row) => <li key={row.key} className="break-words">{row.name} — {canBulkAct(row, bulkAction) ? "Será processada" : "Não aplicável"}</li>)}
+            {selectedRows.map((row) => <li key={row.key} className="break-words">{row.name} — {applicable(row, bulkAction) ? "Será processada" : bulkAction === "add_category" && row.registry?.category_slugs.includes(bulkCategory) ? "Já possui esta categoria" : "Não aplicável"}</li>)}
           </ul>
           {!bulkReady && <p role="status" className="text-sm text-muted-foreground">Aguarde a consulta integral e feche outras edições antes de confirmar.</p>}
           <label className="grid gap-1 text-sm font-medium">Motivo administrativo (obrigatório para cada alteração)
             <textarea value={bulkReason} onChange={(event) => setBulkReason(event.target.value)}
               minLength={8} maxLength={400} required rows={2} className="min-w-0 rounded-lg border border-input bg-background p-3" />
           </label>
-          <button type="submit" disabled={bulkBusy || !bulkReady || bulkReason.trim().length < 8 || bulkReason.trim().length > 400 || !selectedRows.some((row) => canBulkAct(row, bulkAction))}
+          {effectiveBulkReason.length > 400 && <p role="status" className="text-sm text-muted-foreground">Reduza o motivo: o texto de auditoria, incluindo a categoria, deve ter até 400 caracteres.</p>}
+          <button type="submit" disabled={bulkBusy || !bulkReady || bulkReason.trim().length < 8 || effectiveBulkReason.length > 400 || !selectedRows.some((row) => applicable(row, bulkAction))}
             className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
             {bulkBusy ? "Executando e conferindo respostas…" : "Confirmar ação em lote"}
           </button>

@@ -6,3 +6,8 @@ Fixtures fictícias: três grupos de quatro fichas (registro administrativo, por
 
 
 **Semântica do replay:** em `20261114040437_admin_technician_registry_additive_20261114.sql`, restaurar uma ficha de registro limpa `archived_at` mas mantém `admin_active=false`. O gate assertará esse estado exato, não uma reativação presumida. A proposta versionada em docs/sql tem semântica de restauração de estado anterior e pode divergir do replay; a UI verifica o estado retornado/reconsultado sem impor uma das versões. A1.9 continua exigindo paridade integral antes de qualquer ativação remota.
+
+
+## A2 — acréscimo de categoria em lote
+
+Mesma RPC existente `eut_admin_technician_record_save`, pela origem e source_id exatos e revisão otimista. Somente acrescentar uma categoria ativa, sem remover categorias/serviços, sem criar conta/contato ou alterar autorização, status, localidade ou modalidade. Registro arquivado/demo, categoria já presente, catálogo indisponível e fontes sem ficha editável ficam inelegíveis. Auditoria individual recebe motivo administrativo com marcador explícito da categoria acrescentada; o contrato atual não grava um ID agregado persistido nem o array completo de classificações no evento. O recibo verifica identidade, revisão, campos e estado devolvidos e reconsultados. QA amplia os três viewports com seis atualizações persistidas, seis incompatíveis ignoradas, repetição sem escrita, preservação de modalidade real, categoria/serviço/localidade, estados ativo/inativo e contatos, sem mudar o replay. Não implica publicação nem paridade hospedada.

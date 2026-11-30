@@ -6,6 +6,8 @@ on:
       - '.github/workflows/eut-admin-technician-bulk-authenticated-qa.yml'
       - 'src/components/admin-technician-unified-directory.tsx'
       - 'src/lib/admin-technician-bulk-confirmation.ts'
+      - 'src/lib/admin-technician-bulk-category.ts'
+      - 'src/lib/admin-technician-bulk-category.test.ts'
       - 'src/lib/admin-technician-directory-view.ts'
   workflow_dispatch:
 permissions:
