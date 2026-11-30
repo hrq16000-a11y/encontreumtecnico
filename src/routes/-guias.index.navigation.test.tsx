@@ -33,7 +33,8 @@ describe("Guias: caminhos contextuais para técnicos e atendimento", () => {
       getEnrichedServiceCategory(category.slug) !== null);
     for (const category of enriched) {
       const link = screen.getByRole("link", {
-        name: "Consultar técnicos de " + category.name + " →",
+        // The visual arrow is decorative and intentionally excluded from the accessible name.
+        name: "Consultar técnicos de " + category.name,
       });
       const url = new URL((link as HTMLAnchorElement).href);
       expect(url.pathname).toBe("/tecnicos");
