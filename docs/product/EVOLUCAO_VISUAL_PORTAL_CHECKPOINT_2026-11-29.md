@@ -378,3 +378,37 @@ Também coincidem entre main e Production READY os blobs:
 5. As sete rodadas executivas principais continuam abertas; nenhuma foi encerrada por esta paridade de blobs, pela documentação #628 ou pela release V4.2a.
 
 **Natureza deste adendo:** documentação de conciliação. Nenhum runtime, dado, banco, RLS, preço, LP2/LP3/LP4, deployment, alias ou configuração Lovable foi alterado.
+
+
+## Continuidade exclusivamente pelo Git — 29/11/2026 BRT (30/11 UTC)
+
+Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remotos são o caminho de execução; sem sessão Work, terminal local, Lovable/Max ou reexecução das etapas já comprovadas. Referências e gates anteriores continuam valendo; este adendo atualiza os estados observados.
+
+### FEITO nesta rodada
+
+- Production READY V4.2a permanece `689aaf980e4dfb636696f0859707bf333e62300d` / [deployment](https://vercel.com/msolus/encontreumtecnico/63jvi88zWn5hgCFq4oCH5Soze4fe), branch oficial de release e `lovable-editor` no mesmo SHA. Rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Não criar deploy repetido.
+- **#616:** merge normal do READY na branch existente, com lease do HEAD antigo `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`; novo HEAD `4858758f19034b97b8f684051ff80cfd87731764`. Compare com READY: 5 à frente, 0 atrás, exatamente 8 arquivos exclusivos. Os 8 blobs próprios são idênticos ao HEAD anterior, e os 4 blobs V4.2a recebidos são idênticos ao READY. PR permanece aberta.
+- **#619:** merge normal do READY na branch existente, com lease do HEAD antigo `33671861291aba51778e9fe82e7725d53c73ea93`; novo HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`. Compare com READY: 3 à frente, 0 atrás, exatamente 2 arquivos exclusivos. Os 2 blobs próprios são idênticos ao HEAD anterior, e os 4 blobs V4.2a recebidos são idênticos ao READY. PR permanece aberta.
+- Ambas as atualizações foram fast-forward, sem force-push, descartes de commits, modificações nos patches próprios ou mudança de escopo. As descrições dos PRs existentes também foram atualizadas. Os workflows do novo HEAD foram disparados automaticamente.
+- **#627:** o outro chat integrou a triagem à main no commit `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`; HEAD `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82` com 9/9 workflows SUCCESS. O checkpoint específico [AI_TRIAGE_DOSSIER](../qa/AI_TRIAGE_DOSSIER_2026-11-30.md) foi atualizado pelo responsável. Não reimplementar o composer/funil.
+- **#630:** a frente responsável abriu a release seletiva da triagem sobre READY V4.2a. Draft, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos, mergeável, 8/9 checks SUCCESS e CI em execução no momento da consulta. Não alterar seus arquivos nem abrir segunda release concorrente. Não publicada.
+
+### EM ANDAMENTO / FALTA
+
+| Frente | Estado e continuidade |
+| --- | --- |
+| [#616](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | Reconciliada; 19 workflows do novo HEAD iniciados, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334871150). Aguardar checks exatos e QA autenticada autorizada cliente/técnico, com permissões, contexto, foco e persistência. |
+| [#619](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | Reconciliada; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334896832) iniciada. Aguardar checks e QA autenticada autorizada Admin 360°, cursor, busca/filtros e persistência. |
+| [#630](https://github.com/hrq16000-a11y/encontreumtecnico/pull/630) | Release seletiva em curso no chat responsável; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334860365). QA 390/768/1440, teclado, foco, autorização administrativa e gate H4C conforme descrição vigente; sem lead real em QA. |
+| [#595](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | Draft; HEAD `d064780f13e623886d5c324c844061be8fa76e32`, 25 à frente/11 atrás da main `ce98d0d077ebf71810c6eef846c726012dd02c8e`. Manter a mesma frente; backup restaurável e paridade integral antes de migração. |
+| [#555](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | Draft/desativada; HEAD `a0399b5055a14f5d5e827edf5a27794a0922bd8a`, 14 à frente/8 atrás da mesma main. Reconciliar pela frente responsável, incluindo teste sintético de projeção do dossiê e verificação do limite de descrição; gates OAuth/retensão/lease/piloto continuam. Nenhuma sincronização efetiva. |
+| V4.2b / V4.3 | Paridade dos arquivos centrais já demonstrada; não republicar. QA visual e verificação factual/SEO são gates distintos. |
+| E2.2 / LP2–4 | Sem nova ativação: 26 propostas de serviços pendentes; LPs congeladas. Sete rodadas executivas continuam abertas. |
+
+### Coordenação entre chats
+
+1. Retomar sempre os mesmos PRs; não reconstruir, rebasear com força, promover a main divergente nem duplicar a frente de outro chat.
+2. Antes de publicar uma candidata privada ou de triagem, conferir SHA, CI, QA autorizada, READY e rollback atuais. Se uma candidata publicar primeiro, reconciliar as restantes com o novo READY e repetir apenas gates afetados.
+3. Não transformar checks de GitHub, QA sintética ou leitura de sessão em prova de persistência autenticada real. Não criar lead fictício em produção.
+4. Somente documentação deste checkpoint será integrada à main nesta rodada. Não houve escrita em banco, alteração de configuração ou nova publicação de runtime; o deployment oficial está preservado.
+
