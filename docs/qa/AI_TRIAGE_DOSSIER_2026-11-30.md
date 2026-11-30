@@ -106,3 +106,11 @@
 
 ### Próxima ação objetiva
 Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; criar um único preview protegido do SHA exato; concluir QA manual sem PII real; então promover seletivamente a #630, confirmar READY, aliases e rollback. Manter #638 e #555 em suas próprias frentes.
+
+
+## Atualização de conciliação — substituição M2 #638 → #641 (30/11/2026 BRT)
+
+- **#638 foi encerrada sem merge** para evitar duas candidatas da mesma entrega. Seu trabalho foi preservado e transportado para a PR substituta **#641**; não houve publicação nem perda do delta M2.
+- **#641 — V4.5-M2 diretório/perfis:** aberta em Draft, branch `feat/eut-v45-m2-reconciled-20261130`, HEAD consultado `735ec0e69307776a808b2013757b5461c1f3c3ef`, seis arquivos (três runtime: perfil público, cartão de busca e CSS; três documentação/skills). Compare com a main atual `1f06efa43e382633ca2a7b372b4bd9d8278c24bd`: seis commits à frente e um atrás, sendo o commit atrás apenas a atualização documental deste checkpoint. 12 gates específicos SUCCESS; CI geral ainda em execução no snapshot `46339230852`. QA visual real e preview continuam pendentes.
+- #641 permanece separada da release de triagem #630. Não importar CSS, cartões ou perfil público para #630.
+- **#630 permanece inalterada em runtime:** HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, 9/9 workflows SUCCESS, 14 commits à frente/0 atrás da base V4.2a, 13 arquivos. Sem preview Vercel para esse SHA; publicação segue bloqueada por quota e QA manual.
