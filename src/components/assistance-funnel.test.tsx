@@ -61,7 +61,7 @@ describe("Localidade do atendimento guiado", () => {
       mode: "managed" as const,
       service: "Computadores e notebooks",
       initialProblem: "Meu celular travou e não abre os aplicativos",
-      draftScope: "portal-home-sintoma",
+      draftScope: "portal-home-sintoma" as const,
       triagePrepared: true,
       triageDossier: {
         summary: "Celular com travamentos que impedem abrir aplicativos.",
