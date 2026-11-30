@@ -33,7 +33,7 @@
 - O destino privado existente foi localizado e conferido somente por metadados/cabeçalhos: **Encontre um Técnico — Registro de atendimentos (integração pendente)**, abas `Solicitações` e `Integração`. A aba `Solicitações` possui 24 cabeçalhos em A:X, incluindo serviço, descrição, urgência, município/UF/bairro, fonte da região, WhatsApp, e-mail, nome, consentimento e status. A aba `Integração` declara que nenhuma solicitação real foi sincronizada. Não foram lidas linhas de pedidos nem alteradas células.
 - **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem integração paralela. HEAD atual `82a4b5169da69646ef35325fba2d4ed8853e8360`: 17 commits exclusivos / 65 atrás da main atual (`64338d7f`), estado diverged. A branch acrescentou projeção integral do dossiê e regressão sintética para o último campo acima de 1.400 caracteres; `crm-sheets-pull.test.ts` 10/10, suíte 1.358/1.358 e 2/2 workflows SUCCESS no HEAD exato. Ainda requer reconciliação 3-way com a main atual e revalidação antes de qualquer integração.
 - O adaptador `src/lib/assistance-sheets-adapter.server.ts` da main é outra preparação staged metadata-only, sem caller ativo. Não conectá-lo em paralelo à PR #555.
-- O dossiê da PR #627 é incluído no campo `message` de `contact_messages`, após `Problema:` e antes do status. O parser de #555 extrai esse trecho para a coluna `Descrição`. A candidata #555 já cobre sinteticamente a projeção completa e o caso em que o último campo ultrapassa 1.400 caracteres, preservando o contrato sem truncamento silencioso. Essa correção está apenas na branch Draft `82a4b516`; precisa ser reconciliada e revalidada contra a main atual antes de ativação.
+- O dossiê da PR #627 é incluído no campo `message` de `contact_messages`, após `Problema:` e antes do status. O parser de #555 extrai esse trecho para a coluna `Descrição`. A candidata #555 (`82a4b516`) contém a correção sintética para descrições acima de 1.400 caracteres, mas permanece Draft, 17 commits à frente/83 atrás da main e sem integração ativa. A #630 não chama o projetor Sheets; não afirmar sincronização nem considerar a correção publicada. Reconciliar e revalidar #555 separadamente antes de ativar a planilha.
 - Portanto, **esta candidata ainda não sincroniza a planilha**. A gravação do dossiê ocorre apenas no registro canônico `contact_messages`/painel até #555 ser reconciliada, autorizada e ativada.
 - O pedido atual define a planilha privada como destino operacional desejado. Entretanto, a projeção completa inclui dados pessoais (nome, WhatsApp, e-mail e descrição). O contrato H4C exige autorização específica de finalidade/retensão e revisão de privacidade para essa transferência; não presumir prazo de retenção nem ampliar a projeção metadata-only sem essa decisão.
 - Próxima etapa: reconciliar #555 sobre a main atual, confirmar o escopo autorizado e retenção, concluir OAuth/identidade de serviço e segredos server-only, instalar lease/lock exclusivo, validar corte temporal e exclusão/reconciliação, e executar piloto sintético idempotente. Nenhuma credencial deve ser enviada pelo chat ou commitada no Git.
@@ -42,7 +42,7 @@
 
 - PR #627 integrada à `main` pelo squash commit `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`.
 - **PR #627:** 9/9 workflows de validação concluídos com SUCCESS no HEAD `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82`, incluindo CI, build/testes, triagem determinística, privacidade, WhatsApp, funil e viewport/teclado.
-- **PR #630:** 11/11 workflows concluídos com SUCCESS no HEAD atual `888db05d5c8a2fcc809cc042b2d46b8e63791543`. Esse gate precisa ser reexecutado no HEAD exato se houver qualquer novo commit antes da promoção.
+- **PR #630:** HEAD `77c29a2315266c1d1015504041d604a74428c40f` tem 12 checks SUCCESS e 2 SKIPPED (`Supabase Preview` e `CodeRabbit`); nenhum check falhou. A validação deve ser repetida no HEAD exato que será promovido.
 - Testes automatizados cobrem: dossiê local, urgência explícita, redação de e-mail/telefone/CPF/cartão/endereço/credenciais, handoff sem categoria forçada, etapa final pré-preenchida e inclusão do dossiê em `contact_messages`.
 - O fluxo não executou envio real de WhatsApp, nem gravação em planilha ou criação de lead real durante QA.
 
@@ -51,7 +51,7 @@
 - QA autenticada em `/admin/mensagens` com conta autorizada, sem inserir lead real.
 - Inspeção visual final do Preview da release em 390/768/1440 px, teclado, foco e leitor de tela.
 - Homologação e ativação da PR #555 para Google Sheets, com OAuth/identidade server-only, lease/lock exclusivo, corte temporal, idempotência e política de retenção.
-- CI completo da PR #630 no HEAD exato que será promovido; o HEAD `888db05d` passou 11/11 workflows. Qualquer alteração posterior exige nova validação antes da promoção.
+- **CI completo da PR #630 no HEAD exato que será promovido.** O HEAD consultado `77c29a23` passou 12 checks SUCCESS e 2 SKIPPED (`Supabase Preview`/`CodeRabbit`); qualquer commit posterior exige nova validação. O runtime selecionado para Preview continua sendo `e767252c`, cujo commit subject `release:` evita o ignored-build-step; o HEAD documental não deve substituir o SHA de runtime.
 - Só depois desses gates, promover a release seletiva e confirmar o novo Production READY.
 
 ## Estado desta rodada
@@ -120,8 +120,8 @@
 - **Precisão semântica:** câmera fotográfica recebe rótulo genérico, enquanto câmera de segurança/CFTV, DVR e NVR mantêm identificação explícita; negação de urgência é avaliada antes de sinais positivos.
 - **Resiliência regional:** consultas IBGE nacional e estadual passam a ter deadline de 8 segundos. Timeout/rejeição liquida loading e limpa o cache de promessa rejeitada; a triagem pode continuar com a localidade aproximada já disponível, sem deixar o visitante preso à espera da consulta.
 - **Validação dirigida adicionada:** casos sintéticos para segredo com rótulo descritivo, câmera fotográfica vs CFTV, urgência negada, dossiê opcional acima de 3.000, revisão do problema editado e helper de deadline.
-- **Achados separados:** o limite de 1.400 caracteres no projetor Sheets foi tratado na candidata #555 (R3, HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`); não duplicar a correção nesta PR. O gate CI desta release permanece obrigatório no HEAD final, não apenas no SHA anterior.
-- **Publicação:** ainda bloqueada pelo retry-after de 24h da quota Vercel Hobby. O commit desta correção usa prefixo `release:` para ser aceito pelo ignored-build-step configurado no projeto quando a criação manual do preview voltar a ser permitida. Não executar deploy nesta rodada enquanto a janela estiver ativa; preservar V4.2a READY e rollback V4.1.
+- **Achados separados:** o limite de 1.400 caracteres no projetor Sheets tem correção e regressão sintética na candidata Draft #555 (HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`), mas #555 ainda não foi reconciliada/ativada e continua fora do runtime #630. A #630 não sincroniza Sheets. O gate CI desta release permanece obrigatório no HEAD final, não apenas no SHA anterior.
+- **Publicação:** ainda bloqueada pelo retry-after de 24h da quota Vercel Hobby, registrado às 03:52 BRT de 30/11/2026. Às 16:56 BRT de 30/11 a janela ainda estava ativa; reconsultar somente a partir de 03:52 BRT de 01/12/2026. Fazer no máximo uma tentativa de Preview protegido, sem `forceNew`, alias ou target production. O runtime candidato é `e767252c`; preservar V4.2a READY e rollback V4.1.
 
 
 ### CI final do HEAD e767252c — 30/11/2026 BRT
@@ -130,3 +130,9 @@
 - Gates dirigidos de triagem→solicitação, PostgreSQL efêmero, privacidade, busca assistida, viewport/teclado, navegação/rascunho, localização e no-debounce: todos SUCCESS.
 - O resultado comprova CI e testes sintéticos deste SHA; não é preview Vercel, QA hospedada, persistência produtiva nem confirmação de WhatsApp enviado/entregue.
 - A PR #630 permanece aberta; Vercel Hobby ainda sob retry-after HTTP 402/86400s. Produção V4.2a READY e rollback V4.1 preservados. Nenhum deployment foi criado.
+
+### Revalidação das threads de revisão — 30/11/2026
+- Os seis findings de runtime foram verificados no código atual da #630 e estão corrigidos: sanitização de rótulos descritivos de senha antes da IA; revisão final exibe o texto editado; deadline de 8s nos dois lookups IBGE e liquidação do loading em erro/timeout; dossiê opcional omitido se exceder 3.000 chars preservando problema/campos base; câmera fotográfica separada de CFTV; negação de urgência processada antes de sinais positivos. O CI do HEAD `77c29a23` está verde.
+- O finding de CI documental foi atualizado para o HEAD atual e exige revalidação se houver novo commit.
+- O finding de 1.400 chars pertence exclusivamente ao projetor Sheets da #555. O fix e o teste estão na candidata #555, mas a PR segue Draft e 83 commits atrás da main; a integração não está ativa. A #630 não usa Sheets, e o gate de ativação #555 permanece explícito.
+- A última consulta de hora local foi 16:56 BRT de 30/11/2026; o retry-after conhecido expira somente às 03:52 BRT de 01/12/2026. Não tentar Preview antes de reconsultar a quota.
