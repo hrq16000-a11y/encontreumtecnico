@@ -149,3 +149,35 @@ Choose the level per page. Do not apply every effect to every route.
 - [ ] No material regression in LCP, CLS or INP.
 - [ ] Heavy assets are lazy-loaded with a static fallback.
 - [ ] Documentation and regression tests are updated.
+
+
+## Continuidade permanente — portal vivo e método Reanimate (29/11/2026 BRT)
+
+### Estado real das referências
+
+- **Emil Kowalski:** já adotado como norma em AGENTS.md e [EMIL_DESIGN_ENGINEERING](EMIL_DESIGN_ENGINEERING.md). Upstream reconsultado [`cdc447ac47ade70daa931b5134a56f9ba0b26e95`](https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95); `animate`, `emil-design-eng`. Não é biblioteca instalada no portal.
+- **Reanimate:** [fonte oficial](https://github.com/NiazMorshed2007/reanimate/tree/3f7a55a2986a84ca2173e86ee9127eefe31d046d), README, `skills/reanimate/SKILL.md` e LICENSE MIT consultados. A pesquisa Git por commits com “reanimate” não retornou resultados; AGENTS, documentação de skills e package.json examinados não indicavam integração. Adota-se nesta rodada o **método** de análise de movimento, não o software/CLI. A licença MIT do projeto não concede direitos aos sites/ativos usados nos exemplos. Não copiar interface distintiva, conteúdo, código proprietário, assets, fontes ou shaders de terceiros; usar especificações autorais sobre superfícies do EUT.
+- O upstream descreve primeira instalação de ferramentas de captura (~250 MB, Bun/Chromium/ffmpeg), normalmente várias iterações de comparação. Não executar setup, npx, captura GPU ou instalação por padrão. Usar apenas se referência específica autorizada e necessidade comprovada, com orçamento acordado; nenhuma execução Work/Lovable/Max. Para este recorte, CSS nativo e o stack existente bastam.
+
+### Contrato permanente: vivo em todas as jornadas, não movimento compulsório
+
+“100% dinâmico, animado, interativo e vivo” significa oferecer resposta útil à intenção do usuário e continuidade entre estados em todas as superfícies oficiais. Não animar 100% dos elementos, não atrasar informação, não competir com teclado, leitura, urgência ou conversão. Selecionar nível pelo uso: Home/editorial comportam narrativa progressiva; diretório e perfis usam feedback contextual; formulários e áreas privadas priorizam estados, foco e resposta imediata; administração não recebe efeitos caros/repetitivos. Preservar marca, SSR, LCP, CLS, INP, SEO, acessibilidade, dados reais, LPs e regras comerciais.
+
+### Método de aplicação incremental (adaptado de Reanimate, sem clone)
+
+1. Delimitar alvo, destino/rota e propósito: referência autorizada ou componente próprio. Registrar base Git, viewport, ação e quais elementos devem permanecer imóveis; não reproduzir visual de terceiro.
+2. Registrar especificação curta: gatilho, ordem, propriedade, estado inicial/final, duração/curva, interrupção, saída, fallback e preferência de redução de movimento. Usar tokens do projeto; adotar CSS/WAAPI/IntersectionObserver antes de biblioteca; sem capturas ou scripts pesados sem necessidade.
+3. Construir um único recorte no Git, dentro dos limites do contrato visual e sem novas dependências. Manter click/tap targets, foco, semântica, ordenação e conteúdo estável. Preferir transições interruptíveis; para narrativa por scroll, não sequestrar a rolagem e não ocultar conteúdo essencial.
+4. Se houver referência visual específica, comparar a **linguagem** do movimento em mesmo viewport/gatilho, não buscar pixel-perfect de interface ou ativos terceiros. Para recorte próprio, comparação antes/depois da mesma superfície, 390/768/1440, teclado/toque, reduced-motion, legibilidade e performance. Registrar medidas/restrições reais; sem alegar captura ou equivalência frame a frame não realizada. CI já existente uma vez para o SHA alterado; não repetir auditorias da mesma árvore. Novas rodadas só corrigem lacunas demonstradas.
+5. Publicar seletivamente a versão homologada e registrar feito/em andamento/falta no checkpoint central. Não misturar releases concorrentes (#616/#619/#630), alteração de dados ou LP2/LP3/LP4.
+
+### V4.5-M1 — especificação do recorte oficial
+
+| Alvo | Propósito/gatilho | Propriedade e duração | Interrupção/fallback |
+| --- | --- | --- | --- |
+| Ações “Encontrar agora” e “Pedir orientação” | Feedback de pressão de ponteiro/toque | Conteúdo interno scale(.97), 150ms, curva existente .2/.7/.2/1; botão mantém tamanho | Transição reversível; ação por teclado sem transform; foco, clique e CTA imediatos |
+| Cartões de especialidades/modalidades | Indicação do destino e resposta à pressão | Imagem existente scale(1.015), seta translateX(4px), pressão 1px, 150ms; somente filhos | Hover em fine pointer; toque sem hover; card, textos e hit target imóveis; sem stagger |
+| Três marcadores de seção | Ritmo de leitura ao entrar e sair do viewport | Regra decorativa 50→100% de escala horizontal; timeline de view e intervalo entry→cover 30%, linear | CSS progressivo em suporte nativo; marcador estático sem suporte/reduced-motion; nada escondido |
+| Hero, abas, campos, listagem e controles de teclado | Conteúdo e ação imediatos | Sem novo efeito | Nenhuma restrição de acesso ou atraso |
+
+Nenhuma dependência nova, loop, WebGL, mídia externa, hidden state adicional, scroll lock, alteração de rota/catálogo/consentimento ou envio. Hero e foto LCP seguem estáticos. O trabalho continua por micro-rodadas de V4.5, sem reabrir LP4 R9/R10 e sem declarar fechamento das sete rodadas executivas.

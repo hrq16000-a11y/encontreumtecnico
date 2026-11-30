@@ -70,6 +70,21 @@ describe("Home editorial P1 — FAQ, jornadas, institucional e rodapé", () => {
     expect(footer).not.toMatch(/href=["'](?:tel:|mailto:|https?:\/\/wa\.me)/i);
   });
 
+  it("limita o motion vivo à Home e preserva a superfície de toque/teclado", () => {
+    expect(home.match(/data-eut-home-motion="action"/g)).toHaveLength(2);
+    expect(home.match(/data-eut-home-motion="card"/g)).toHaveLength(2);
+    expect(home.match(/eut-home-scroll-mark/g)).toHaveLength(3);
+    expect(home).toContain('aria-hidden="true" className="eut-home-scroll-mark');
+    expect(styles).toContain('@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
+    expect(styles).toContain('[data-eut-home-motion="action"]:active:not(:focus-visible) [data-eut-home-motion-content]');
+    expect(styles).toContain('transition: transform 150ms cubic-bezier(.2,.7,.2,1)');
+    expect(styles).toContain('@supports (animation-timeline: view())');
+    for (const path of ["src/routes/lp2/index.tsx", "src/routes/lp2/route.tsx", "src/routes/lp3.tsx", "src/routes/lp4.tsx"]) {
+      expect(read(path)).not.toContain("data-eut-home-motion");
+      expect(read(path)).not.toContain("eut-home-scroll-mark");
+    }
+  });
+
   it("respeita preferências de movimento e preserva contraste da paleta P0", () => {
     expect(styles).toContain("@media (prefers-reduced-motion: reduce)");
     expect(styles).toContain(".eut-card-lift, .eut-menu-enter");

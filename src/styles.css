@@ -478,3 +478,45 @@ html {
   outline-offset: 2px;
 }
 .eut-assistance-viewport [data-assistance-header] button:focus-visible { outline-color: white; }
+
+
+/* Official Home only: stable interactive targets; animate their decorative/content
+ * children, never the form, list layout, first-fold photograph or frozen LPs. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-eut-home-motion] [data-eut-home-motion-content],
+  [data-eut-home-motion] [data-eut-home-motion-arrow],
+  [data-eut-home-motion] [data-eut-home-motion-image] {
+    transition: transform 150ms cubic-bezier(.2,.7,.2,1);
+  }
+  [data-eut-home-motion="action"]:active:not(:focus-visible) [data-eut-home-motion-content] {
+    transform: scale(.97);
+  }
+  [data-eut-home-motion="card"]:active:not(:focus-visible) [data-eut-home-motion-arrow] {
+    transform: translateX(1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  [data-eut-home-motion="card"]:hover [data-eut-home-motion-image] {
+    transform: scale(1.015);
+  }
+  [data-eut-home-motion="card"]:hover:not(:active) [data-eut-home-motion-arrow] {
+    transform: translateX(4px);
+  }
+}
+
+/* Do not obscure content in older browsers or when reduced motion is requested.
+ * Scroll-driven movement is reversible and applies only to the small section rule. */
+@keyframes eut-home-section-rule {
+  from { transform: scaleX(.5); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .eut-home-scroll-mark {
+      transform-origin: left center;
+      animation: eut-home-section-rule 1ms linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+    }
+  }
+}
