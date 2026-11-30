@@ -32,6 +32,9 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       "ON CONFLICT (beneficiary_user_id, benefit_type, sequence_number) DO NOTHING",
       "REVOKE ALL ON TABLE public.eut_referral_benefits",
       "GRANT EXECUTE ON FUNCTION public.eut_public_referral_highlights(uuid[]) TO anon, authenticated, service_role",
+      "LANGUAGE sql",
+      "STABLE",
+      "never by anonymous visitors",
     ]) expect(migration).toContain(item);
     expect(migration).not.toMatch(/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+public\.eut_referral_benefits\s+TO\s+(?:anon|authenticated)/i);
   });

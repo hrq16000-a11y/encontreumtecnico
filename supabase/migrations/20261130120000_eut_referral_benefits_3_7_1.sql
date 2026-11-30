@@ -638,41 +638,18 @@ $function$;
 
 CREATE OR REPLACE FUNCTION public.eut_public_referral_highlights(_technician_ids uuid[])
 RETURNS TABLE (technician_id uuid)
-LANGUAGE plpgsql
-VOLATILE
+LANGUAGE sql
+STABLE
 SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $function$
-DECLARE
-  v_user_id uuid;
-BEGIN
-  IF _technician_ids IS NULL OR cardinality(_technician_ids) NOT BETWEEN 1 AND 200 THEN
-    RETURN;
-  END IF;
-
-  -- Lazy activation is server-side and only touches an earned, pending benefit
-  -- for a profile that is publicly eligible at this exact lookup.
-  FOR v_user_id IN
-    SELECT DISTINCT t.user_id
-    FROM public.technicians t
-    WHERE t.id = ANY(_technician_ids)
-      AND t.user_id IS NOT NULL
-      AND eut_visibility.eut_public_technician_eligible(t.id)
-      AND EXISTS (
-        SELECT 1 FROM public.eut_referral_benefits b
-        WHERE b.beneficiary_user_id = t.user_id
-          AND b.revoked_at IS NULL
-          AND b.starts_at IS NULL
-          AND b.benefit_type IN ('inviter_7d', 'invitee_24h')
-      )
-  LOOP
-    PERFORM public.eut_schedule_referral_benefits(v_user_id);
-  END LOOP;
-
-  RETURN QUERY
-  SELECT t.id
+  -- Pure public read: activation is performed only by authenticated dashboard
+  -- refresh or trusted profile/role/contact triggers, never by anonymous visitors.
+  SELECT t.id AS technician_id
   FROM public.technicians t
-  WHERE t.id = ANY(_technician_ids)
+  WHERE _technician_ids IS NOT NULL
+    AND cardinality(_technician_ids) BETWEEN 1 AND 200
+    AND t.id = ANY(_technician_ids)
     AND eut_visibility.eut_public_technician_eligible(t.id)
     AND EXISTS (
       SELECT 1 FROM public.eut_referral_benefits b
@@ -683,7 +660,6 @@ BEGIN
         AND (b.expires_at IS NULL OR b.expires_at > now())
     )
   ORDER BY t.id;
-END;
 $function$;
 
 -- Preserve only users who already qualified under the legacy two-approved-
