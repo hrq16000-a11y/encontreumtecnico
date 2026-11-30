@@ -1,3 +1,9 @@
+## 2026-11-30 — V4.5-M2 reconciliada sobre main atual
+
+- Transportado seletivamente o delta M2 dos cartões públicos e perfis para branch baseada em `e25c76ceb1e137877e21ee5b5502236b57f28a13`, preservando o estado mais recente de main e a documentação concorrente.
+- Alterações limitadas aos três componentes/estilos públicos; nenhum dado, contrato de busca, SEO/SSR, funil, banco, dependência ou LP congelada foi alterado.
+- CI e QA visual do novo SHA ainda são gates; a versão anterior da candidata teve deployment Vercel CANCELED. Não declarar merge, preview ou publicação.
+
 # Skill usage changelog
 
 ## 2026-11-30 — Emil + Reanimate / V4.5-M1
