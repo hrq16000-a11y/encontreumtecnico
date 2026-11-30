@@ -59,7 +59,7 @@ export function buildLocalTriageDossier(description: string): TriageDossier {
     /\b(amanha)\b/.test(text) ? "tomorrow" :
     /\b(sem pressa|quando puder|sem urgencia)\b/.test(text) ? "flexible" : "unknown";
   return {
-    summary: description.trim().replace(/\s+/g, " ").slice(0, 180),
+    summary: sanitizeTriageForAI(description).trim().replace(/\s+/g, " ").slice(0, 180),
     equipment,
     symptoms,
     urgency,
