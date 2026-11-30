@@ -75,6 +75,8 @@ export function sanitizeTriageForAI(description: string): string {
     .replace(/\b(?:\+?55[\s.-]?)?(?:\(?[1-9]\d\)?[\s.-]?)?9?\d{4}[\s.-]?\d{4}\b/g, value =>
       value.replace(/\D/g, "").length >= 10 ? "[telefone removido]" : value)
     .replace(/\b(?:senha|password|token|c[oó]digo de acesso)\s*(?:[:=]|é|são)\s*[^\s,;]+/gi, "[dado de acesso removido]")
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, value => value.replace(/\D/g, "").length >= 13 ? "[cartão removido]" : value)
+    .replace(/\b(?:rua|avenida|av\.?|travessa|tv\.?|alameda|rodovia|estrada|praça|praca)\s+[^,\n;]{2,80},?\s*(?:n[ºo\.]?\s*)?\d{1,6}\b/gi, "[endereço removido]")
     .slice(0, 1000);
 }
 
