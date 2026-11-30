@@ -11,7 +11,7 @@ This is a **runbook only**, not an upload, DNS change, or claim that restoration
 - New index `public.eut_legacy_url_routes`: 615 public historical paths at last read.
 - Cloudinary `encontreumtecnico/legacy/`: exactly **1 item** observed, `wp-candidate-530.webp` (96x96, 1070 bytes). The existing allowlist references it.
 - Internal comment mentions **16 other verified originals not yet transferred**.
-- Supabase storage: no objects returned by last count. This is NOT proof that backup images have been restored.
+- Supabase storage (read-only 30/11/2026): 4 buckets and 7 policies; `eut-technician-avatars` contains 2 objects, while the other three buckets including `eut-legacy-media` contain 0. The two avatar objects do NOT prove that the original backup images have been restored.
 
 ## Hard stop: original archive bytes not currently accessible
 
@@ -95,3 +95,8 @@ verificação do titular e upload controlado para hospedagem independente.
 ## Reconciliação com a main (12/11/2026)
 
 As correções de 404 real da PR #66 já estão presentes nas rotas `src/routes/tecnico.$slug.tsx` e `src/routes/cliente.$slug.tsx`, com testes idênticos em `src/lib/legacy-route-loaders.test.ts`. Este roteiro e as ferramentas foram migrados separadamente como **auditoria offline**, sem executar restauro, SQL ou publicar imagens. Os números de acervo descritos acima são observações históricas, não confirmação atual de integridade ou disponibilidade dos arquivos. O SQL de backfill original permanece somente na branch histórica da [PR #66](https://github.com/hrq16000-a11y/encontreumtecnico/pull/66) e requer autorização de staging e validação de privacidade antes de qualquer uso. A presença deste arquivo na main não aprova cutover nem mudança de DNS.
+
+## Read-only inventory refresh — 30/11/2026
+The current Supabase project has four buckets and seven Storage policies. Only `eut-technician-avatars` contains objects (2); `eut-legacy-media`, `eut-ad-assets` and `eut-ad-delivery` contain 0. This supersedes the older zero-object observation and does not satisfy the legacy media restore gate.
+
+The original WXR export, media ZIP and old SQL dump remain visible in Library metadata at their recorded sizes, but authorized raw-byte materialization failed for all three. No SHA-256, ZIP CRC, extraction, WXR-to-media mapping or isolated restore has been completed. Keep the restore gate closed until an authorized operator can access private raw copies outside Git and verify them locally.
