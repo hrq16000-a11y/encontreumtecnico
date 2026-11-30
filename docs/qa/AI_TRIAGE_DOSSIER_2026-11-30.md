@@ -120,3 +120,11 @@
 - **Validação dirigida adicionada:** casos sintéticos para segredo com rótulo descritivo, câmera fotográfica vs CFTV, urgência negada, dossiê opcional acima de 3.000, revisão do problema editado e helper de deadline.
 - **Achados separados:** o limite de 1.400 caracteres no projetor Sheets foi tratado na candidata #555 (R3, HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`); não duplicar a correção nesta PR. O gate CI desta release permanece obrigatório no HEAD final, não apenas no SHA anterior.
 - **Publicação:** ainda bloqueada pelo retry-after de 24h da quota Vercel Hobby. O commit desta correção usa prefixo `release:` para ser aceito pelo ignored-build-step configurado no projeto quando a criação manual do preview voltar a ser permitida. Não executar deploy nesta rodada enquanto a janela estiver ativa; preservar V4.2a READY e rollback V4.1.
+
+
+### CI final do HEAD e767252c — 30/11/2026 BRT
+- **11/11 workflows SUCCESS** no SHA `e767252c2cc93ef51a5602a56ccc4db050da8342`.
+- CI geral: **1.247 testes aprovados em 221 arquivos**, incluindo `assistance-funnel.test.tsx` (34), `assistance-intent.test.ts` (13), `problem-triage-local.test.ts` (17) e `with-deadline.test.ts` (2); build TanStack Start/Nitro concluído.
+- Gates dirigidos de triagem→solicitação, PostgreSQL efêmero, privacidade, busca assistida, viewport/teclado, navegação/rascunho, localização e no-debounce: todos SUCCESS.
+- O resultado comprova CI e testes sintéticos deste SHA; não é preview Vercel, QA hospedada, persistência produtiva nem confirmação de WhatsApp enviado/entregue.
+- A PR #630 permanece aberta; Vercel Hobby ainda sob retry-after HTTP 402/86400s. Produção V4.2a READY e rollback V4.1 preservados. Nenhum deployment foi criado.
