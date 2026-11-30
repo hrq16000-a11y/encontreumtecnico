@@ -38,6 +38,7 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
   return (
     <Link to="/tecnicos/$tecnicoId" params={{ tecnicoId: t.public_slug }}
       aria-label={"Ver perfil e serviços de " + t.display_name}
+      data-eut-directory-motion="card"
       className={"eut-card-lift group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[26px] border-2 bg-card transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none " +
         (t.online_now
           ? "border-emerald-400/75 shadow-[0_0_0_1px_rgba(16,185,129,0.2),0_12px_32px_-18px_rgba(16,185,129,0.7)] hover:border-emerald-300 hover:shadow-lg"
@@ -48,15 +49,17 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
               : "border-primary/20 shadow-sm hover:border-primary/60 hover:shadow-xl")}>
       <div className="relative isolate bg-gradient-to-br from-brand-navy via-[#194467] to-[#0c2d4e] px-5 pb-10 pt-6 text-brand-navy-foreground sm:px-6 sm:pt-7">
         <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-52 w-52 rounded-full bg-brand-glow/20 blur-3xl" />
-        <Wrench aria-hidden="true" className="pointer-events-none absolute -right-3 top-6 h-24 w-24 rotate-[-20deg] text-white/10" strokeWidth={1} />
+        <Wrench aria-hidden="true" data-eut-directory-motion-wrench className="pointer-events-none absolute -right-3 top-6 h-24 w-24 rotate-[-20deg] text-white/10" strokeWidth={1} />
         {(t.online_now || enrichedProfile || hasPhoto) && (
           <span aria-hidden="true" className={"pointer-events-none absolute right-4 top-3 h-2.5 w-2.5 rounded-full ring-4 " +
             (t.online_now ? "bg-emerald-300 ring-emerald-300/20" : enrichedProfile
               ? "bg-sky-300 ring-sky-300/20" : "bg-violet-300 ring-violet-300/20")} />
         )}
         <div className="relative flex min-w-0 items-start gap-4">
-          <TechnicianAvatar name={t.display_name} avatarPath={t.avatar_path}
-            className="h-[76px] w-[76px] shrink-0 rounded-2xl border-2 border-white/35 ring-4 ring-white/10 shadow-lg sm:h-[84px] sm:w-[84px]" />
+          <div data-eut-directory-motion-avatar className="shrink-0">
+            <TechnicianAvatar name={t.display_name} avatarPath={t.avatar_path}
+              className="h-[76px] w-[76px] shrink-0 rounded-2xl border-2 border-white/35 ring-4 ring-white/10 shadow-lg sm:h-[84px] sm:w-[84px]" />
+          </div>
           <div className="min-w-0 flex-1">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-white/80">
               <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Perfil profissional
@@ -143,7 +146,7 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
 
         <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 text-sm font-bold text-primary">
           <span className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none">
-            Ver perfil completo <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            Ver perfil completo <ArrowUpRight data-eut-directory-motion-arrow className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
       </div>
