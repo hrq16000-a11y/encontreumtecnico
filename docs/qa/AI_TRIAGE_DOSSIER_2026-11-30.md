@@ -31,9 +31,9 @@
 
 - `contact_messages` registra a solicitação para o painel administrativo após consentimento e confirmação do insert.
 - O destino privado existente foi localizado e conferido somente por metadados/cabeçalhos: **Encontre um Técnico — Registro de atendimentos (integração pendente)**, abas `Solicitações` e `Integração`. A aba `Solicitações` possui 24 cabeçalhos em A:X, incluindo serviço, descrição, urgência, município/UF/bairro, fonte da região, WhatsApp, e-mail, nome, consentimento e status. A aba `Integração` declara que nenhuma solicitação real foi sincronizada. Não foram lidas linhas de pedidos nem alteradas células.
-- **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem uma integração paralela. Após a integração da #627, sua branch foi comparada à main `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`: 14 commits exclusivos e 7 commits atrás. Precisa ser reconciliada e revalidada pela própria frente responsável antes de qualquer integração.
+- **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem integração paralela. HEAD atual `82a4b5169da69646ef35325fba2d4ed8853e8360`: 17 commits exclusivos / 65 atrás da main atual (`64338d7f`), estado diverged. A branch acrescentou projeção integral do dossiê e regressão sintética para o último campo acima de 1.400 caracteres; `crm-sheets-pull.test.ts` 10/10, suíte 1.358/1.358 e 2/2 workflows SUCCESS no HEAD exato. Ainda requer reconciliação 3-way com a main atual e revalidação antes de qualquer integração.
 - O adaptador `src/lib/assistance-sheets-adapter.server.ts` da main é outra preparação staged metadata-only, sem caller ativo. Não conectá-lo em paralelo à PR #555.
-- O dossiê da PR #627 é incluído no campo `message` de `contact_messages`, após `Problema:` e antes do status. O parser de #555 extrai esse trecho para a coluna `Descrição`; a frente responsável deve acrescentar teste sintético de projeção do dossiê e conferir o limite atual de 1.400 caracteres para não truncar os campos estruturados.
+- O dossiê da PR #627 é incluído no campo `message` de `contact_messages`, após `Problema:` e antes do status. O parser de #555 extrai esse trecho para a coluna `Descrição`. A candidata #555 já cobre sinteticamente a projeção completa e o caso em que o último campo ultrapassa 1.400 caracteres, preservando o contrato sem truncamento silencioso. Essa correção está apenas na branch Draft `82a4b516`; precisa ser reconciliada e revalidada contra a main atual antes de ativação.
 - Portanto, **esta candidata ainda não sincroniza a planilha**. A gravação do dossiê ocorre apenas no registro canônico `contact_messages`/painel até #555 ser reconciliada, autorizada e ativada.
 - O pedido atual define a planilha privada como destino operacional desejado. Entretanto, a projeção completa inclui dados pessoais (nome, WhatsApp, e-mail e descrição). O contrato H4C exige autorização específica de finalidade/retensão e revisão de privacidade para essa transferência; não presumir prazo de retenção nem ampliar a projeção metadata-only sem essa decisão.
 - Próxima etapa: reconciliar #555 sobre a main atual, confirmar o escopo autorizado e retenção, concluir OAuth/identidade de serviço e segredos server-only, instalar lease/lock exclusivo, validar corte temporal e exclusão/reconciliação, e executar piloto sintético idempotente. Nenhuma credencial deve ser enviada pelo chat ou commitada no Git.
@@ -41,7 +41,8 @@
 ## Validação concluída
 
 - PR #627 integrada à `main` pelo squash commit `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`.
-- **9/9 workflows de validação concluídos com SUCCESS** no HEAD conciliado `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82`, incluindo CI, build/testes, triagem determinística, privacidade, WhatsApp, funil e viewport/teclado.
+- **PR #627:** 9/9 workflows de validação concluídos com SUCCESS no HEAD `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82`, incluindo CI, build/testes, triagem determinística, privacidade, WhatsApp, funil e viewport/teclado.
+- **PR #630:** 11/11 workflows concluídos com SUCCESS no HEAD atual `888db05d5c8a2fcc809cc042b2d46b8e63791543`. Esse gate precisa ser reexecutado no HEAD exato se houver qualquer novo commit antes da promoção.
 - Testes automatizados cobrem: dossiê local, urgência explícita, redação de e-mail/telefone/CPF/cartão/endereço/credenciais, handoff sem categoria forçada, etapa final pré-preenchida e inclusão do dossiê em `contact_messages`.
 - O fluxo não executou envio real de WhatsApp, nem gravação em planilha ou criação de lead real durante QA.
 
@@ -50,6 +51,7 @@
 - QA autenticada em `/admin/mensagens` com conta autorizada, sem inserir lead real.
 - Inspeção visual final do Preview da release em 390/768/1440 px, teclado, foco e leitor de tela.
 - Homologação e ativação da PR #555 para Google Sheets, com OAuth/identidade server-only, lease/lock exclusivo, corte temporal, idempotência e política de retenção.
+- CI completo da PR #630 no HEAD exato que será promovido; o HEAD `888db05d` passou 11/11 workflows. Qualquer alteração posterior exige nova validação antes da promoção.
 - Só depois desses gates, promover a release seletiva e confirmar o novo Production READY.
 
 ## Estado desta rodada
