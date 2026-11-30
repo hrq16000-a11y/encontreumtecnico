@@ -235,3 +235,47 @@ Vercel listagem por cada SHA de #616/#619/#630 retornou zero deployments. Um sta
 >
 > Atualize o registro canônico em cada micro-rodada com feito, em andamento, pendente, bloqueado, evidências, commits/PRs, gates, publicação, responsabilidade e próxima ação. Preserve as sete macro-rodadas executivas e LP2/LP3/LP4 congeladas, sem dados fictícios, alterações comerciais/DNS, fila Lovable, Max mode ou gastos. Trabalhe pelo GitHub/Actions, sem sessão Work; não reexecute gates homologados sem delta material. Não pare em diagnóstico quando houver ação segura e autorizada.
 
+
+
+## Checkpoint conciliado após integração da #636 — A1.9, triagem e Admin 360° (29/11 BRT / 30/11 UTC)
+
+### Estado de referência atualizado
+- **Main:** `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`. A main avançou durante a conciliação; a atualização documental foi rebaseada sobre este SHA, não sobre o checkpoint anterior.
+- **Produção:** V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, aliases .com/.com.br e www confirmados, sem erro de alias.
+- **Rollback:** V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`, aliases oficiais presentes.
+- **Fila #306:** snapshot em `01:57:12Z` listava 40 PRs e ainda mostrava #636 como QA pendente; esse snapshot antecede o merge da #636 às `01:59:19Z`. A consulta direta posterior retornou 39 PRs abertas. Aguardando o workflow guardian atualizar a fila; não editar manualmente o relatório automatizado nem alterar labels de QA.
+
+### Entregas novas conciliadas
+- **#635 — Motion M1:** integrada anteriormente à main, 13/13 workflows SUCCESS, CI 1.349/1.349 em 238 arquivos e build PASS. Continua fora da produção; não há novo deployment de runtime.
+- **#636 — composer autoral e resiliência:** integrada à main em `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1` às `01:59:19Z`; 4/4 workflows SUCCESS. Inclui exemplos editáveis sem iniciar atendimento, preservação de rascunho, foco no campo, expansão progressiva, feedback de processamento, bloqueio de submissão repetida e fallback local determinístico se a função server-side falhar. A validação automatizada passou (7/7 testes Home, 1.351/1.351 testes totais e build PASS, conforme checkpoint da PR #630). Não foi criado deployment/preview para o SHA da #636; QA visual real em 390/768/1440, toque, teclado e reduced-motion ainda não está comprovada.
+- **#627/#628/#634:** permanecem integradas. Não refazer o dossiê, a skill de motion ou a correção do teste de compartilhamento.
+
+### Frentes abertas — status reconsultado
+| PR / frente | Estado e evidência | Falta |
+| --- | --- | --- |
+| **#595 — A1.9 / banco** | Draft; CI, OTP local e P0 local 3/3 SUCCESS no HEAD `d064780f13e623886d5c324c844061be8fa76e32`. Consulta read-only ao projeto dedicado EUT `pqtzhctvjbfcunmrvxne`: `ACTIVE_HEALTHY`, PostgreSQL 17.11, 86 versões de migration listadas. As cinco versões baseline `20261110000000`, `20261110050000`, `20261111000000`, `20261111000001` e `20261129000000` não constam no registro remoto consultado. `public.contact_messages` existe com RLS habilitado e `whatsapp_e164` nullable. | Backup externo restaurável não comprovado; comparação integral atual de funções, triggers, policies, grants/ACL e storage não concluída. As leituras de migrations/tabelas são apenas metadados. Manter Draft/HOLD; sem DDL, `db push`, `migration repair`, alteração de Auth/RLS, flags ou dados. |
+| **#616 — áreas privadas** | Aberta, 19/19 workflows SUCCESS, HEAD `4858758f19034b97b8f684051ff80cfd87731764`, baseada no READY V4.2a. Nenhum deployment encontrado para o SHA. | QA autenticada autorizada de cliente/técnico, roles, localização, serviços, foco e persistência. |
+| **#619 — paginação Admin** | Aberta, CI 1/1 SUCCESS, HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`. Chromium anterior foi com API em memória, sem Auth real nem persistência Supabase. Nenhum deployment encontrado para o SHA. | QA autenticada de cursor, busca, filtros, ficha, gravação/releitura e permissões; coordenar com #616. |
+| **#630 — release triagem/dossiê** | Aberta, 9/9 workflows SUCCESS, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos próprios sobre V4.2a. Nenhum deployment encontrado para o SHA. | QA manual 390/768/1440, teclado/foco e sessão administrativa autorizada. Preview anterior bloqueado por Vercel HTTP 402 `api-deployments-free-per-day`; nenhum contorno, novo plano ou alias. A #636 foi integrada à main depois da criação da #630; transportar seu delta para esta mesma candidata após reconciliar o READY, sem criar release concorrente. |
+| **#555 — Google Sheets R3/H4C** | Draft, 2/2 workflows SUCCESS, 10/10 testes R3, suíte 1.358/1.358 e build PASS no HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`. Planilha privada existente é única; sem sincronização ativa. | OAuth mínimo, finalidade/retensão, ACL, segredo server-only, writer único, lease durável, corte temporal e piloto sintético idempotente. Não transferir PII nem declarar sincronização. |
+
+### Produção versus desenvolvimento
+- Main contém #635 e #636, mas o domínio oficial permanece na V4.2a. A integração de código não publica automaticamente.
+- Vercel não encontrou deployment para os SHAs das candidatas #616, #619 e #630. Não afirmar preview, QA real ou publicação.
+- #630 permanece a única release seletiva de triagem. A #636 é refinamento de desenvolvimento já integrado à main e deve ser transportada para a #630, ou para uma candidata recriada sobre o READY futuro, somente após os gates.
+- O AdminShell, topbar, sidebar, breadcrumbs e módulos existentes devem ser preservados. A1.8/#585 permanece encerrada; não repetir seu Chromium sem delta material.
+
+### Próximas ações executivas
+1. A1.9/#595: obter backup lógico externo, provar restauração isolada e completar comparação integral; solicitar autorização específica antes da sequência A1.2→A1.3→A1.5→A1.6. Não executar DDL produtiva nesta etapa.
+2. #616/#619: agendar/obter sessão autenticada autorizada para QA direcionada, sem criar credenciais de atalho nem usar dados reais destrutivos.
+3. #630: aguardar quota/ambiente de preview permitido, validar triagem e dossiê sem lead real, e incorporar seletivamente #636 sobre o READY atual.
+4. #555: fechar autorização de finalidade/retensão e OAuth, lease, corte e piloto sintético isolado; manter desativada até aceite.
+5. Admin A2–A12/B1–B2: avançar sobre módulos existentes, apenas nas lacunas comprovadas, com CRUD persistido, permissões e auditoria.
+
+### Contagem sem misturar planos
+- A1.8 encerrada; A1.9 ainda aberta. A1–A12/B1–B2 são 14 frentes de aceite no roteiro, não 14 implementações novas.
+- As sete macro-rodadas de produto permanecem como plano superior. As seis frentes transversais do relatório são agrupamentos, não outra contagem de rodadas.
+- Estado desta micro-rodada: reconciliação de main, #636, fila, Vercel e metadados Supabase concluída; documentação desta conciliação em andamento; nenhuma alteração de runtime, banco, credenciais, flags ou produção.
+
+### Prompt de continuidade atualizado
+> Continue de `main 99fbbe326dbf08a5d0a92224baffacbfadb7b2d1` e produção V4.2a `689aaf980e4dfb636696626`? Consulte o SHA completo neste roteiro, AGENTS.md, checkpoint da triagem e issue #306 antes de qualquer alteração. A1.8/#585 está encerrada. #635 e #636 estão integradas à main, mas não publicadas. #636 passou 4/4 workflows; faça QA visual real 390/768/1440, toque, teclado e reduced-motion quando houver preview permitido. A #630 continua sendo a única release seletiva de triagem: incorpore o delta #636 nela ou rebaseie seletivamente sobre o próximo READY, sem abrir release concorrente ou promover main divergente. #616 (19/19) e #619 (CI 1/1) continuam aguardando QA autenticada autorizada; seus SHAs não têm deployment encontrado. #555 continua Draft e desativada até OAuth mínimo, finalidade/retensão, ACL, lease, corte e piloto sintético. #595 continua Draft/HOLD: 86 migrations registradas, cinco baselines ausentes, backup externo restaurável e paridade integral ainda não comprovados; nenhuma DDL produtiva. Obtenha backup/restauração e paridade, depois solicite autorização específica para A1.2→A1.3→A1.5→A1.6. Preserve AdminShell e módulos existentes; avance A2–A12/B1–B2 apenas nas lacunas reais. Publique uma candidata por vez, com SHA, READY, domínio, rotas e rollback confirmados. Atualize o roteiro e concilie os outros chats em cada micro-rodada; não use Lovable/Max, não contorne quotas e não repita gates sem delta material.
