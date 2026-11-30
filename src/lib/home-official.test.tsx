@@ -12,7 +12,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({useServerFn: () => mocked.triage}));
 vi.mock("@/lib/problem-triage.functions", () => ({triageProblem: vi.fn()}));
-vi.mock("@/lib/technical-expansion", () => ({expandedLocalTriage: () => null}));
+vi.mock("@/lib/technical-expansion", async importActual => ({
+  ...await importActual<typeof import("@/lib/technical-expansion")>(),
+  expandedLocalTriage: () => null,
+}));
 vi.mock("@/hooks/use-active-categories", () => ({useActiveCategories: () => ({
   categories: [{slug:"computadores",label:"Informática",description:"Manutenção"}], loading:false, error:false,
 })}));
