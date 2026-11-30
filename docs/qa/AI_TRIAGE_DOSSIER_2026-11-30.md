@@ -31,24 +31,30 @@
 
 - `contact_messages` registra a solicitação para o painel administrativo após consentimento e confirmação do insert.
 - O destino privado existente foi localizado e conferido somente por metadados/cabeçalhos: **Encontre um Técnico — Registro de atendimentos (integração pendente)**, abas `Solicitações` e `Integração`. A aba `Solicitações` possui 24 cabeçalhos em A:X, incluindo serviço, descrição, urgência, município/UF/bairro, fonte da região, WhatsApp, e-mail, nome, consentimento e status. A aba `Integração` declara que nenhuma solicitação real foi sincronizada. Não foram lidas linhas de pedidos nem alteradas células.
-- **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem uma integração paralela. Na reconciliação de 30/11, sua branch tinha 14 commits exclusivos e 4 commits atrás da main atual; precisa ser reconciliada e revalidada pela própria frente responsável antes de qualquer integração.
+- **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem uma integração paralela. Após a integração da #627, sua branch foi comparada à main `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`: 14 commits exclusivos e 7 commits atrás. Precisa ser reconciliada e revalidada pela própria frente responsável antes de qualquer integração.
 - O adaptador `src/lib/assistance-sheets-adapter.server.ts` da main é outra preparação staged metadata-only, sem caller ativo. Não conectá-lo em paralelo à PR #555.
 - O dossiê da PR #627 é incluído no campo `message` de `contact_messages`, após `Problema:` e antes do status. O parser de #555 extrai esse trecho para a coluna `Descrição`; a frente responsável deve acrescentar teste sintético de projeção do dossiê e conferir o limite atual de 1.400 caracteres para não truncar os campos estruturados.
 - Portanto, **esta candidata ainda não sincroniza a planilha**. A gravação do dossiê ocorre apenas no registro canônico `contact_messages`/painel até #555 ser reconciliada, autorizada e ativada.
 - O pedido atual define a planilha privada como destino operacional desejado. Entretanto, a projeção completa inclui dados pessoais (nome, WhatsApp, e-mail e descrição). O contrato H4C exige autorização específica de finalidade/retensão e revisão de privacidade para essa transferência; não presumir prazo de retenção nem ampliar a projeção metadata-only sem essa decisão.
 - Próxima etapa: reconciliar #555 sobre a main atual, confirmar o escopo autorizado e retenção, concluir OAuth/identidade de serviço e segredos server-only, instalar lease/lock exclusivo, validar corte temporal e exclusão/reconciliação, e executar piloto sintético idempotente. Nenhuma credencial deve ser enviada pelo chat ou commitada no Git.
 
-## Validação pendente
+## Validação concluída
 
-- CI da branch e testes direcionados de classificação, sanitização, handoff, persistência do dossiê e WhatsApp.
-- QA visual e funcional em 390, 768 e 1440 px; teclado, foco, Escape, leitor de tela e `prefers-reduced-motion`.
-- Verificar que a modal abre uma única vez, mantém o rascunho, não repete perguntas e apresenta o serviço ativo ou “Outro serviço” quando não houver correspondência segura.
-- Validar `/admin/mensagens` com a sessão administrativa autorizada, sem criar lead real durante QA.
-- Validar o handoff WhatsApp com dados sintéticos; não alegar envio/recebimento.
-- Homologar H4C separadamente, conforme os gates acima.
+- PR #627 integrada à `main` pelo squash commit `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`.
+- **9/9 workflows de validação concluídos com SUCCESS** no HEAD conciliado `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82`, incluindo CI, build/testes, triagem determinística, privacidade, WhatsApp, funil e viewport/teclado.
+- Testes automatizados cobrem: dossiê local, urgência explícita, redação de e-mail/telefone/CPF/cartão/endereço/credenciais, handoff sem categoria forçada, etapa final pré-preenchida e inclusão do dossiê em `contact_messages`.
+- O fluxo não executou envio real de WhatsApp, nem gravação em planilha ou criação de lead real durante QA.
+
+## Validação manual e publicação pendentes
+
+- QA autenticada em `/admin/mensagens` com conta autorizada, sem inserir lead real.
+- Inspeção visual final do Preview da release em 390/768/1440 px, teclado, foco e leitor de tela.
+- Homologação e ativação da PR #555 para Google Sheets, com OAuth/identidade server-only, lease/lock exclusivo, corte temporal, idempotência e política de retenção.
+- Só depois desses gates, promover a release seletiva e confirmar o novo Production READY.
 
 ## Estado desta rodada
 
-- Branch reconciliada com a main atual `c8344859edf6e27661f63677d3e5d66a42970cbb` por merge de dois pais, sem rebase/force-push. Merge commit de conciliação: `ba66814d6b575e950a6340aefd14e144d232f560`.
-- O CI deve ser executado novamente no HEAD conciliado; o resultado verde do SHA anterior não substitui a validação do merge head.
-- **Código e testes continuam em PR #627; ainda não integrado à main nem publicado em produção.** Não promover enquanto CI, QA e sincronização seletiva com o Production READY não estiverem concluídos. A main diverge da árvore de produção; nunca publicar a main inteira como substituição da release.
+- **PR #627 integrada à main**: `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`.
+- **Produção avançou em paralelo para V4.2a**: READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Esta é a nova base obrigatória para a release seletiva; não usar mais `7caa7bda` como base atual.
+- A comparação dos 12 arquivos de runtime/teste alterados pela #627 confirmou que todos são idênticos entre o pai da integração na main (`c89bbd797e6d5e3c073e7d387d01d4f17d1d5ccf`) e o Production READY V4.2a. Isso permite transportar o diff seletivamente sem copiar a main inteira.
+- **Ainda não houve deploy da nova triagem em produção.** A main diverge da release; preservar V4.2a e publicar somente o patch validado, após os gates manuais e de Sheets.
