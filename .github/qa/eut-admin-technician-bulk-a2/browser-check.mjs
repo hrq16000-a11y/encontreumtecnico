@@ -12,16 +12,20 @@ const service = process.env.SERVICE_ROLE_KEY;
 const base = "http://127.0.0.1:4179";
 const sensitive = new Set();
 let phase = "local guard";
-function check(value, context) { if (!value) throw Error(context); }
+class QAFailure extends Error {}
+function check(value, context) { if (!value) throw new QAFailure(context); }
 check(api === "http://127.0.0.1:54321" && !!anon && !!service, "Local API required");
 const pg = new URL(process.env.DB_URL || "http://invalid.invalid");
 check(pg.hostname === "127.0.0.1" && pg.port === "54322" && pg.pathname === "/postgres", "Local database required");
 function sql(query, vars = {}) {
   try {
-    return execFileSync("psql", [process.env.DB_URL, "-X", "-Aqt", "-v", "ON_ERROR_STOP=1",
+    return execFileSync("psql", [process.env.DB_URL, "-X", "-Aqt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
       ...Object.entries(vars).flatMap(([k,v])=>["-v",k+"="+v])],
       { input:query, encoding:"utf8", stdio:["pipe","pipe","pipe"] }).trim();
-  } catch { throw Error("Local SQL assertion failed"); }
+  } catch (error) {
+    const code=String(error?.stderr??"").match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1]??"unknown";
+    throw new QAFailure("Local SQL error state="+code);
+  }
 }
 async function http(path, {token, key=anon, body, method="POST"} = {}) {
   check(path.startsWith("/auth/v1/") || path.startsWith("/rest/v1/"),"Expected local API path");
@@ -88,13 +92,17 @@ function roleCount(u,role) {
 async function fixture(adminToken,group,offset) {
   const prefix="QA Lote "+group;
   const names={registry:prefix+" Registro",portal:prefix+" Portal",legacy:prefix+" Legado",import:prefix+" Importacao"};
+  phase="seed "+group+" real technician";
   const tech=await seed("tecnico",names.portal);
+  phase="seed "+group+" portal row";
   const portalId=sql("INSERT INTO public.technicians(user_id,display_name,city,state_uf,status) VALUES (:'uid'::uuid,:'name','Curitiba','PR','aprovado') RETURNING id;",{uid:tech.id,name:names.portal});
   check(/^[0-9a-f-]{36}$/.test(portalId),"Portal fixture absent");
+  phase="seed "+group+" legacy rows";
   const legacyId=900101+offset*10, importId=legacyId+1;
   for(const [id,name] of [[legacyId,names.legacy],[importId,names.import]]) {
     sql("INSERT INTO public.legacy_review_profiles(source_key,wp_post_id,wp_user_id,kind,slug,title,source_status,review_status,demo_candidate) VALUES ('wordpress_20261108',:'id'::bigint,:'id'::bigint,'candidate',:'slug',:'name','publish','pending_review',false);",{id:String(id),slug:"qa-bulk-"+id,name});
   }
+  phase="seed "+group+" registry RPC";
   const registry=await get(adminToken,"eut_admin_technician_record_save",saveArgs("manual","manual:qa-bulk-"+group.toLowerCase(),names.registry,"QA fixture local"));
   check(registry.ok===true&&registry.created===true,"Registry fixture not created");
   return {prefix,names,portalId,legacyId,importId,registryId:registry.technician_id};
@@ -152,8 +160,11 @@ async function noOverflow(page) {
 async function waitText(locator) { await locator.waitFor({state:"visible"}); }
 
 async function run() {
-  phase="seed";
-  const admin=await seed("admin","QA Bulk Administrator"), client=await seed("cliente","QA Bulk Client");
+  phase="seed administrator";
+  const admin=await seed("admin","QA Bulk Administrator");
+  phase="seed client";
+  const client=await seed("cliente","QA Bulk Client");
+  phase="login API identities";
   const adminSession=await login(admin), nonAdmin=await login(client);
   const fixtures=[];
   for(const [offset,group] of ["Alfa","Beta","Gama"].entries()) fixtures.push(await fixture(adminSession.token,group,offset));
@@ -244,4 +255,4 @@ async function run() {
   check(roleCount(admin,"admin")==="1","Sole admin not preserved");
   console.log("TECHNICIAN_BULK_PASS real_permissions=true stale_revision=true no_retry=true audit=true log_privacy=true");
 }
-run().catch(()=>{ console.error("TECHNICIAN_BULK_FAIL phase="+phase+" (details withheld to protect credentials)"); process.exitCode=1; });
+run().catch(error=>{ console.error("TECHNICIAN_BULK_FAIL phase="+phase+" reason="+(error instanceof QAFailure ? error.message : "unexpected failure; details withheld")); process.exitCode=1; });
