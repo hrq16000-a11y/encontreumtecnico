@@ -276,3 +276,12 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Quota 402/retry-after 86400s registrada às 03:52 BRT de 30/11; às 15:39 BRT a janela ainda está ativa. Reconsultar após 03:52 BRT de 01/12, sem tentativa antecipada.
 - Próxima ação: Preview protegido da #630 somente após quota liberada; QA hospedada e GO; release seletiva; depois transportar R3.1/R4.1/R5.1 sobre o novo READY.
 - Referência: `EUT-20261130-MAIN91B025-CLIMA665-MOTION641-GUIDES643-P3-666`.
+
+
+### Correção de checkpoint — EUT-20261130-MAIN59CD-RECONCILE-DOC-OVERLAP (30/11/2026, 15:39 BRT)
+
+- Main final após a integração #665 e preservação do checkpoint de Motion: `59cd536939031c9dfdaeeb3f6b12601b82fa6b3a`. O arquivo `docs/product/EVOLUCAO_VISUAL_PORTAL_CHECKPOINT_2026-11-29.md` foi restaurado exatamente ao conteúdo do commit-base `77cb5c88` para evitar sobreposição com o diff documental da #641; o checkpoint compartilhado mais recente permanece neste dossiê e no corpo da #630.
+- #641 compara contra a main atual em 13 commits à frente/4 atrás; #643 em 5 à frente/4 atrás. Ambos têm `mergeable=true`, mas permanecem Draft/HOLD até Preview protegido e QA hospedada. O diff próprio continua restrito aos arquivos documentados; não rebasear/mesclar às cegas.
+- #630 segue `mergeable=true`, HEAD `77c29a2315266c1d1015504041d604a74428c40f`, CI 11/11 SUCCESS e base seletiva V4.2a. A listagem Vercel não apresentou deployment correspondente ao SHA de runtime `e767252c2cc93ef51a5602a56ccc4db050da8342` ou à branch da release. Não há Preview comprovado.
+- A produção permanece V4.2a READY; o último deployment conhecido continua sendo o cancelamento M2 por ignored-build-step. A quota 402/86400s continua sem janela expirada às 15:39 BRT; aguardar 03:52 BRT de 01/12 para reconsulta.
+- Referência: `EUT-20261130-MAIN59CD-RECONCILE-DOC-OVERLAP`.
