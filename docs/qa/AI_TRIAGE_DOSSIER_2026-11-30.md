@@ -188,7 +188,7 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Regressões sintéticas adicionadas para os casos acima e para o helper de deadline. O finding de 1.400 caracteres da projeção Sheets continua tratado separadamente na #555.
 
 ### CI e Vercel
-- No snapshot desta atualização: 10/11 workflows SUCCESS no novo HEAD; CI geral ainda `in_progress`. Não declarar o SHA aprovado até 11/11.
+- **11/11 workflows SUCCESS** no novo HEAD `e767252c2cc93ef51a5602a56ccc4db050da8342`; CI geral [run 46363958308](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46363958308) concluiu com **1.247 testes em 221 arquivos** e build TanStack Start/Nitro aprovado.
 - A mensagem de commit começa com `release:` para satisfazer o ignored-build-step do projeto (que só deixa prosseguir mensagens `release:` ou `[publish]`). O antigo prefixo `release(triage):` não correspondia a essa expressão.
 - O último erro HTTP 402 `api-deployments-free-per-day` / `retry-after: 86400s` permanece como bloqueio de quota Hobby. Nenhum preview foi criado para #630; não repetir a tentativa antes da janela.
 - Um deployment recente da M2 foi cancelado pelo ignored-build-step com exit code 0; esse cancelamento é distinto do HTTP 402 e não representa falha de runtime.
