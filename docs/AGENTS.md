@@ -12,3 +12,5 @@
 - Checkpoint operacional de continuidade (30/11/2026, 16:52 BRT): [EXECUCAO_CONTINUIDADE_2026-11-30_1652.md](product/EXECUCAO_CONTINUIDADE_2026-11-30_1652.md). Atualizar os HEADs/CI/Preview antes de qualquer ação; o documento não substitui os contratos e runbooks.
 
 - Checkpoint operacional atualizado (30/11/2026, 19:22 BRT): [EXECUCAO_CONTINUIDADE_2026-11-30_1922.md](product/EXECUCAO_CONTINUIDADE_2026-11-30_1922.md). Inclui reconsulta dos HEADs/CI, skills Emil/Reanimate, estado M1/M2/M3 e quota Vercel. Consultar antes de retomar.
+
+- Checkpoint conciliado com os HEADs das frentes paralelas (30/11/2026, 19:27 BRT): [EXECUCAO_CONTINUIDADE_2026-11-30_1927.md](product/EXECUCAO_CONTINUIDADE_2026-11-30_1927.md). Este é o snapshot operacional mais recente; confirma CI por SHA e mantém gates de Preview, backup e autorização.
