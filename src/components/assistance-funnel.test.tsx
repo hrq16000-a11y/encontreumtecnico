@@ -73,7 +73,7 @@ describe("Localidade do atendimento guiado", () => {
       modalityGuidance: "A modalidade será confirmada pela equipe após entender o problema.",
     };
     render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
-    expect(screen.getByText(/Dossiê preparado/)).toBeTruthy();
+    expect(screen.getByText(/falta confirmar seu contato/)).toBeTruthy();
     expect(screen.getByText(/Celular \/ smartphone/)).toBeTruthy();
     expect(screen.queryByRole("button", {name:/Continuar/})).toBeNull();
     expect(screen.queryByRole("textbox", {name:/Qual problema está acontecendo/})).toBeNull();
