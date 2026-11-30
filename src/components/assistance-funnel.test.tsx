@@ -60,7 +60,7 @@ describe("Localidade do atendimento guiado", () => {
     const context = {
       mode: "managed" as const,
       service: "Computadores e notebooks",
-      initialProblem: "Meu celular travou e não abre os aplicativos",
+      initialProblem: "Meu celular Samsung A54 travou e não abre os aplicativos; erro: E-01; contexto: empresa.",
       draftScope: "portal-home-sintoma" as const,
       triagePrepared: true,
       triageDossier: {
@@ -75,6 +75,14 @@ describe("Localidade do atendimento guiado", () => {
     render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
     expect(screen.getByText(/falta confirmar seu contato/)).toBeTruthy();
     expect(screen.getByText(/Celular \/ smartphone/)).toBeTruthy();
+    expect(screen.getByText("Marca relatada:")).toBeTruthy();
+    expect(screen.getByText("Samsung")).toBeTruthy();
+    expect(screen.getByText("Modelo relatado:")).toBeTruthy();
+    expect(screen.getByText("A54")).toBeTruthy();
+    expect(screen.getByText("Erro relatado:")).toBeTruthy();
+    expect(screen.getByText("E-01")).toBeTruthy();
+    expect(screen.getByText("Contexto relatado:")).toBeTruthy();
+    expect(screen.getByText("Empresarial")).toBeTruthy();
     expect(screen.queryByRole("button", {name:/Continuar/})).toBeNull();
     expect(screen.queryByRole("textbox", {name:/Qual problema está acontecendo/})).toBeNull();
     fireEvent.change(screen.getByRole("textbox", {name:/Seu nome/}), {target:{value:"Cliente sintético"}});
@@ -87,7 +95,37 @@ describe("Localidade do atendimento guiado", () => {
     expect(insert.mock.calls[0]?.[0].message).toContain("Equipamento identificado: Celular / smartphone");
     expect(insert.mock.calls[0]?.[0].message).toContain("Sintomas relatados: Travamentos ou congelamentos");
     expect(insert.mock.calls[0]?.[0].message).toContain("Urgência: A combinar — não informado");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Marca relatada: Samsung");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Modelo relatado: A54");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Erro relatado: E-01");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Contexto relatado: Empresarial");
     expect(screen.getByRole("link", {name:/Abrir WhatsApp com mensagem pronta/})).toBeTruthy();
+  });
+
+  it("não reaproveita detalhes declarados quando o visitante corrige o relato", async () => {
+    const insert = vi.fn().mockResolvedValue({error:null});
+    const {supabase} = await import("@/integrations/supabase/client");
+    vi.mocked(supabase.from).mockReturnValue({insert} as never);
+    render(<AssistanceFunnel context={{
+      mode:"managed", service:"Computadores e notebooks", draftScope:"portal-home-sintoma", triagePrepared:true,
+      initialProblem:"Meu notebook Dell XPS13 não liga; erro: E-01.",
+      triageDossier:{summary:"Notebook não liga.",equipment:"Notebook",symptoms:[],urgency:"unknown",nextStep:"Revisar."},
+    }} onClose={vi.fn()} />);
+    expect(screen.getByText("Dell")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Voltar ao problema"}));
+    fireEvent.change(screen.getByRole("textbox",{name:/Qual problema está acontecendo/}),{target:{value:"Minha impressora deixou de funcionar."}});
+    fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+    expect(screen.queryByText("Dell")).toBeNull();
+    expect(screen.getByText(/O dossiê inicial será desconsiderado/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox",{name:/Seu nome/}),{target:{value:"Cliente sintético"}});
+    fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"41999991234"}});
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button",{name:"Registrar pedido"}));
+    await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeTruthy());
+    const message=insert.mock.calls[0]?.[0].message;
+    expect(message).toContain("Minha impressora deixou de funcionar.");
+    expect(message).not.toContain("Marca relatada:");
+    expect(message).not.toContain("Dossiê inicial da triagem");
   });
 
   it("reaproveita uma localização já escolhida na Home sem perguntar novamente", async () => {
