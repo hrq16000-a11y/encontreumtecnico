@@ -297,3 +297,57 @@ Vercel listagem por cada SHA de #616/#619/#630 retornou zero deployments. Um sta
 - **#638 — V4.5-M2:** CI geral e os 12 gates específicos concluíram SUCCESS (13/13). HEAD `4dc55ed90ec9b0dda0d5596fd50040c919b18ef4`, seis arquivos próprios. Compare com a main atual: branch 1 commit à frente e 6 atrás; os seis arquivos do escopo M2 continuam identificados. Não integrar ainda: reconciliar a base atual e concluir QA visual real 390/768/1440, teclado, toque e reduced-motion. Sem deployment/produção.
 - **Fila #306:** última versão consultada `02:02:24Z` ainda declara 41 PRs abertas e lista #637, já integrada às `02:02:16Z`; a consulta direta posterior retorna 40 PRs abertas. #639 também foi integrada depois do snapshot. Trata-se de defasagem do workflow guardian, não de 41 pendências atuais. Aguardar a próxima atualização automática; não editar manualmente a fila gerada.
 - **Produção:** permanece V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Nenhum deployment novo foi criado nesta sequência documental.
+
+
+## Checkpoint executivo — contagem de rodadas e conciliação #630/#641 (30/11/2026)
+
+### Fonte de verdade
+- Main observada antes deste adendo: `ce1ed9f61273142501d5303e4080f445a3838ceb`. A atualização anterior da main foi somente documental em `docs/qa/AI_TRIAGE_DOSSIER_2026-11-30.md`; preservada.
+- Produção reconsultada: V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; aliases oficiais sem erro.
+- Rollback: V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- AGENTS.md foi conferido integralmente: deploy automático por push desativado; CI, READY e QA real são estados distintos; publicação exige SHA exato, gates, rollback e QA; não usar force-push nem promover main divergente.
+- Issue #306, atualizada em `02:13:28Z`, informa 40 PRs abertas e já lista #641, sem #638. A listagem direta também retorna 40 PRs abertas. O snapshot anterior de 02:10:23Z estava defasado; o guardian atualizou a fila.
+
+### Quantas rodadas faltam
+**Sete macro-rodadas continuam abertas** no plano de produto:
+1. R1 — Admin/V3/persistência/homologação: em andamento; A1.8 concluída, A1.9 pendente.
+2. R2 — infraestrutura de indicações: aceite pendente.
+3. R3 — dashboards e recompensas: aceite pendente.
+4. R4 — expansão E2: parcialmente evoluída; cobertura/ativação pendente.
+5. R5 — expansão multissetorial: aceite pendente.
+6. R6 — SEO regional: parcialmente evoluída; consolidação/aceite pendente.
+7. R7 — avaliações reais: aceite pendente.
+
+**14 frentes administrativas ainda aguardam aceite integral:** A1–A12 e B1–B2. A1.8/#585 está encerrada; A1 continua aberta por A1.9. As frentes A2–A12/B1–B2 são critérios de aceite, não reconstruções obrigatórias. Reutilizar módulos e homologações existentes. Macro-rodadas, frentes de aceite e micro-rodadas são contagens diferentes.
+
+### Estado atualizado das frentes
+| Frente | Evidência | Situação / próximo gate |
+| --- | --- | --- |
+| **#595 — A1.9** | Draft, HEAD `d064780f13e623886d5c324c844061be8fa76e32`; CI, OTP local e P0 local 3/3 SUCCESS. Consulta read-only anterior: 86 versões remotas e cinco baselines ausentes. | HOLD: backup externo restaurável e paridade integral de funções, triggers, policies, grants/ACL e storage não comprovados. Sem DDL, `db push` ou `migration repair`. |
+| **#616 — áreas privadas** | HEAD `4858758f19034b97b8f684051ff80cfd87731764`; 19/19 workflows SUCCESS. | QA autenticada autorizada, roles e persistência pendentes. Não repetir CI sem delta. |
+| **#619 — Admin/paginação** | HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`; CI 1/1 SUCCESS. | QA autenticada de cursor, busca, filtros, persistência/releitura e permissões pendente. Chromium anterior com API em memória não prova persistência Supabase. |
+| **#630 — triagem + #636** | HEAD `5795891d368677e4c75a00d7c1ba60318672190d`; 13 arquivos próprios; #636 transportada seletivamente em três caminhos. **9/9 workflows SUCCESS** no SHA exato. | Sem preview/QA visual válido. A tentativa anterior de preview retornou HTTP 402 `api-deployments-free-per-day`. Faltam QA 390/768/1440, teclado/foco/reduced-motion e QA autenticada em `/admin/mensagens`, sem lead real. Preservar esta candidata; não abrir outra release. |
+| **#555 — Google Sheets/H4C** | Draft, HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`; 2/2 workflows SUCCESS, 10/10 testes R3 e suíte 1.358/1.358 no checkpoint do HEAD. | Desativada. Faltam OAuth mínimo, finalidade/retensão, ACL, segredo server-only, writer único, lease durável, corte temporal e piloto sintético idempotente isolado. Nenhuma PII transferida. |
+| **#638 — M2 original** | Fechada sem merge; deployment do SHA original estava CANCELED. | Histórico preservado; substituída pela #641. |
+| **#641 — V4.5-M2 reconciliada** | Draft; HEAD `1a1fdb730f1599d0b4cdb4863f6ccbc5bb219f54`; seis arquivos próprios (3 runtime + 3 docs); 8 commits à frente e 2 atrás da main no snapshot de 02:13:09Z. Os dois commits atrás são somente atualizações de `docs/qa/AI_TRIAGE_DOSSIER_2026-11-30.md`. Os 13 workflows do novo HEAD foram disparados e estavam `in_progress`. | Não há preview válido confirmado. Falta conciliar os dois commits documentais sem sobrescrever o trabalho paralelo, concluir CI do HEAD exato e QA visual 390/768/1440, teclado, toque e reduced-motion. Não integrar/publicar runtime ainda. |
+
+### Concluído nesta micro-rodada
+- A #638 foi encerrada sem merge, preservando histórico e transferindo o delta M2 para a #641.
+- A #641 foi atualizada por outra frente no mesmo branch; suas alterações documentais foram preservadas, sem edição concorrente desta execução.
+- A #630 recebeu #636 seletivamente e atingiu 9/9 workflows SUCCESS.
+- A fila #306 voltou a listar #641 e removeu #638, com contagem direta de 40 PRs abertas.
+- Produção e rollback foram reconsultados. Nenhum deployment de runtime, DDL, mudança de Auth/RLS, credenciais, flags, dados ou DNS foi executado.
+
+### Próximas micro-rodadas executivas
+1. Acompanhar CI da #641 no HEAD `1a1fdb7...`; reconciliar as duas atualizações documentais da main antes de integrar, sem sobrescrever o branch paralelo.
+2. #630: com CI 9/9, aguardar preview permitido e concluir QA real. Não contornar a quota Vercel.
+3. A1.9/#595: obter backup externo, provar restauração isolada e concluir paridade; somente depois, com autorização específica e gates, aplicar A1.2→A1.3→A1.5→A1.6.
+4. #616/#619: realizar apenas QA autenticada pendente.
+5. #555: fechar OAuth, finalidade/retensão, ACL, lease, corte e piloto sintético antes de ativar a planilha.
+6. R2–R7 e A2–A12/B1–B2: evoluir sobre módulos existentes, uma lacuna comprovada por micro-rodada, com persistência, permissões e auditoria.
+
+### Estimativa de execução
+Há **cinco frentes imediatas**: A1.9; homologação #616/#619; release #630; CRM/Sheets #555; motion M2 #641. São frentes paralelas, não cinco rodadas sequenciais fixas. O total de micro-rodadas depende de backup/restauração, sessão autenticada e preview autorizado. O plano superior continua com **7 macro-rodadas abertas** e **14 frentes administrativas sem aceite integral**.
+
+### Prompt de retomada
+> Continue da main `ce1ed9f61273142501d5303e4080f445a3838ceb` e Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`. Leia AGENTS.md e este roteiro; confira main, #306, PRs, workflows e Vercel antes de cada mudança. Preserve #630 no HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, com #636 seletivamente integrada e 9/9 workflows SUCCESS; aguarde preview permitido e QA real 390/768/1440, teclado/foco/reduced-motion e sessão admin autorizada. #641 substitui #638; seu HEAD observado é `1a1fdb730f1599d0b4cdb4863f6ccbc5bb219f54`, com dois commits documentais da main atrás e 13 workflows em execução no snapshot. Concilie sem sobrescrever o branch paralelo. #616/#619 aguardam QA autenticada; #555 permanece Draft/desativada; #595 permanece HOLD até backup restaurável e paridade integral. Não executar DDL, não contornar quota, não promover main divergente, não repetir gates verdes nem criar PR concorrente. Publique uma candidata seletiva por vez, com SHA, READY, aliases, rotas e rollback confirmados. Mantenha as sete macro-rodadas e as 14 frentes de aceite, documentando cada micro-rodada.
