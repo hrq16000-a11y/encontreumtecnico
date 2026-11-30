@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { guiafixAdminSourceId, normalizeGuiafixSearch, readGuiafixStaging } from "@/lib/guiafix-staging-normalizer";
@@ -19,7 +19,8 @@ import { canBulkAct, orderTechnicians, technicianState, matchesTechnicianCatalog
   type TechnicianSortMode, type TechnicianStateFilter, type TechnicianViewMode } from "@/lib/admin-technician-directory-view";
 import { confirmedAdminTechnicianAction } from "@/lib/admin-technician-action-confirmation";
 import { confirmedTechnicianArchiveResult } from "@/lib/admin-technician-archive-confirmation";
-import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult } from "@/lib/admin-technician-bulk-confirmation";
+import { confirmedLegacyTechnicianBulkAction, confirmedTechnicianRegistryImportResult, executeTechnicianBulk,
+  verifyTechnicianRegistryBulk, type TechnicianBulkOutcome, type TechnicianBulkState } from "@/lib/admin-technician-bulk-confirmation";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { portalTechnicianSearchOr } from "@/lib/admin-technician-locality-search";
 import { csvImportErrorText, prepareTechnicianCsv, type TechnicianImportRow } from "@/lib/admin-technician-csv-import";
@@ -32,6 +33,22 @@ const captures = import.meta.glob("../../data/external-staging/guiafix-*.capture
 const guiafix = readGuiafixStaging(Object.values(captures));
 const db = supabase as unknown as SupabaseClient;
 const FETCH_CHUNK = 200;
+type TechnicianBulkReport = {
+  reference: string; action: TechnicianBulkAction; finished: boolean;
+  outcomes: TechnicianBulkOutcome[];
+};
+const BULK_STATE_LABEL: Record<TechnicianBulkState, string> = {
+  pending: "Aguardando processamento",
+  not_applicable: "Não aplicável: ficha incompatível com a ação",
+  write_unconfirmed: "Resposta de gravação ausente ou divergente; confira antes de repetir",
+  read_unconfirmed: "Banco respondeu, mas a releitura da ficha não confirmou a alteração; confira antes de repetir",
+  confirmed: "Resposta auditada e estado persistido confirmados",
+};
+const BULK_ACTION_LABEL: Record<TechnicianBulkAction, string> = {
+  import: "Cadastro para edição",
+  archive: "Arquivamento / suspensão",
+  restore: "Restauração / reativação",
+};
 
 type DirectoryRow = {
   key: string;
@@ -80,6 +97,8 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   const [bulkAction, setBulkAction] = useState<TechnicianBulkAction | null>(null);
   const [bulkReason, setBulkReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkLock = useRef(false);
+  const [bulkReport, setBulkReport] = useState<TechnicianBulkReport | null>(null);
   const [page, setPage] = useState(0);
   const [legacy, setLegacy] = useState<DirectoryRow[]>([]);
   const [operational, setOperational] = useState<DirectoryRow[]>([]);
@@ -392,6 +411,11 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     ? (allLoaded ? merged.rows.length : null) : sourceTotal;
   const pages = unifiedPageCount(total ?? 0);
   const selectedRows = results.filter((row) => selected.has(row.key));
+  const bulkReady = !loading && !registryLoading && registryAvailable && !failed && !catalogQueryIncomplete &&
+    !csvBusy && !saving && !selectedKey && !manualSourceId && !detailKey &&
+    cleanUnifiedSearch(draft) === term && cleanUnifiedSearch(regionDraft) === region &&
+    cleanUnifiedSearch(specialtyDraft) === specialty &&
+    selectedRows.length === selected.size && new Set(selectedRows.map((row) => row.key)).size === selectedRows.length;
 
   function clearDirectoryFilters() {
     setDraft("");
@@ -422,7 +446,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     setSelected(new Set());
     setBulkAction(null);
     setDetailKey(null);
-  }, [page, sort, stateFilter, recentOnly, region, specialty, categoryFilter, serviceFilter, catalogFilter]);
+  }, [page, term, sort, stateFilter, recentOnly, region, specialty, categoryFilter, serviceFilter, catalogFilter]);
 
   function toggleSelected(key: string) {
     setSelected((before) => {
@@ -438,20 +462,38 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
 
   async function runBulk(event: FormEvent) {
     event.preventDefault();
-    if (!bulkAction || bulkBusy || bulkReason.trim().length < 8 || bulkReason.trim().length > 400) return;
-    const actionable = selectedRows.filter((row) => canBulkAct(row, bulkAction));
-    if (!actionable.length) return;
-    const skipped = selectedRows.length - actionable.length;
-    const operation = bulkAction === "import" ? "cadastrar para edição" : bulkAction === "archive"
+    const action = bulkAction;
+    const justification = bulkReason.trim();
+    if (!action || bulkBusy || bulkLock.current || !bulkReady ||
+      justification.length < 8 || justification.length > 400) return;
+    if (publicTextProblem(justification, "identity")) {
+      setFeedback("Informe uma justificativa administrativa sem contatos ou links.");
+      return;
+    }
+    const targets = selectedRows.map((row) => ({
+      key: row.key, name: row.name, row, eligible: canBulkAct(row, action),
+    }));
+    const eligible = targets.filter((target) => target.eligible).length;
+    if (!eligible) return;
+    const skipped = targets.length - eligible;
+    const operation = action === "import" ? "cadastrar para edição" : action === "archive"
       ? "arquivar ou suspender" : "restaurar ou reativar";
-    if (!window.confirm(`Confirmar ${operation} em ${actionable.length} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e confirmada individualmente; respostas incertas não serão repetidas.`)) return;
+    if (!window.confirm(`Confirmar ${operation} em ${eligible} técnico(s) desta página? ${skipped ? `${skipped} ficha(s) sem ação compatível serão ignoradas. ` : ""}Cada alteração será auditada e conferida individualmente; respostas incertas não serão repetidas.`)) return;
+    const reference = window.crypto.randomUUID();
+    bulkLock.current = true;
     setBulkBusy(true);
     setFeedback(null);
-    let done = 0;
-    let unconfirmed = 0;
-    for (const row of actionable) {
-      try {
-        if (bulkAction === "import") {
+    const readRegistry = (search: string, expected: Parameters<typeof verifyTechnicianRegistryBulk>[1]) =>
+      verifyTechnicianRegistryBulk(async (offset) => {
+        const { data, error } = await db.rpc("eut_admin_technician_registry_list", {
+          _search: search.trim().slice(0, 80), _limit: 100, _offset: offset,
+        });
+        if (error) throw error;
+        return data;
+      }, expected);
+    try {
+      const outcomes = await executeTechnicianBulk(targets, async ({ row }) => {
+        if (action === "import") {
           const origin = row.origin as "wordpress" | "guiafix";
           const sourceId = origin === "wordpress" ? `wordpress_20261108:${row.wpPostId}` : row.key;
           const { data, error } = await db.rpc("eut_admin_technician_record_save", {
@@ -461,50 +503,65 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
               region_approx: row.regionKey?.slice(0, 120) || null,
               category_slugs: [], service_slugs: [], admin_active: true,
               is_demo: false, phone_action: "keep",
-            }, _reason: bulkReason.trim(),
+            }, _reason: justification,
           });
           if (error || !confirmedTechnicianRegistryImportResult(data)) throw new Error("not_confirmed");
-        } else if (row.registry) {
-          const action = bulkAction === "archive" ? "archive" : "restore";
+          return () => readRegistry(row.name, { id: data.technician_id, sourceId, origin,
+            archived: false, active: true, revision: data.updated_at });
+        }
+        if (row.registry) {
+          const record = row.registry;
+          const actionName = action === "archive" ? "archive" : "restore";
           const { data, error } = await db.rpc("eut_admin_technician_record_archive", {
-            _technician_id: row.registry.technician_id,
-            _expected_updated_at: row.registry.updated_at,
-            _action: action,
-            _reason: bulkReason.trim(),
+            _technician_id: record.technician_id, _expected_updated_at: record.updated_at,
+            _action: actionName, _reason: justification,
           });
-          if (error || !confirmedTechnicianArchiveResult(data, row.registry.technician_id, action))
+          if (error || !confirmedTechnicianArchiveResult(data, row.registry.technician_id, actionName))
             throw new Error("not_confirmed");
-        } else if (row.portalId) {
-          const action = bulkAction === "archive" ? "suspender" : "reativar";
-          const previousStatus = bulkAction === "archive" ? "aprovado" : "suspenso";
+          return () => readRegistry(record.display_name, { id: record.technician_id,
+            sourceId: record.source_id, origin: record.origin, archived: actionName === "archive",
+            active: data.admin_active, revision: data.updated_at });
+        }
+        if (row.portalId) {
+          const id = row.portalId;
+          const actionName = action === "archive" ? "suspender" : "reativar";
+          const previousStatus = action === "archive" ? "aprovado" : "suspenso";
           const { data, error } = await db.rpc("eut_admin_technician_action", {
-            p_id: row.portalId, p_action: action,
-            p_value: {}, p_reason: bulkReason.trim(),
+            p_id: id, p_action: actionName, p_value: {}, p_reason: justification,
           });
-          if (error || !confirmedAdminTechnicianAction(data, row.portalId, action, previousStatus, row.name))
+          if (error || !confirmedAdminTechnicianAction(data, row.portalId, actionName, previousStatus, row.name))
             throw new Error("not_confirmed");
-        } else if (row.wpPostId !== undefined) {
-          const action = bulkAction === "archive" ? "arquivar" : "restaurar";
+          return async () => {
+            const checked = await db.from("technicians").select("id,status").eq("id", id).maybeSingle();
+            return !checked.error && checked.data?.id === id && checked.data.status === data.status;
+          };
+        }
+        if (row.wpPostId !== undefined) {
+          const id = row.wpPostId;
+          const actionName = action === "archive" ? "arquivar" : "restaurar";
           const { data, error } = await db.rpc("eut_admin_legacy_action", {
-            p_ids: [row.wpPostId], p_action: action,
-            p_value: "", p_reason: bulkReason.trim(),
+            p_ids: [id], p_action: actionName, p_value: "", p_reason: justification,
           });
-          if (error || !confirmedLegacyTechnicianBulkAction(data, action))
-            throw new Error("not_confirmed");
-        } else throw new Error("unsupported");
-        done += 1;
-      } catch {
-        // The request may have committed before a transport/response failure.
-        // Do not retry automatically or describe an uncertain result as saved.
-        unconfirmed += 1;
-      }
+          if (error || !confirmedLegacyTechnicianBulkAction(data, actionName)) throw new Error("not_confirmed");
+          return async () => {
+            const checked = await db.from("eut_legacy_profile_management").select("wp_post_id,record_state")
+              .eq("source_key", "wordpress_20261108").eq("wp_post_id", id).maybeSingle();
+            return !checked.error && checked.data?.wp_post_id === id &&
+              checked.data.record_state === (actionName === "arquivar" ? "excluido" : "pendente");
+          };
+        }
+        throw new Error("unsupported");
+      }, (outcomes) => setBulkReport({ reference, action, finished: false, outcomes }));
+      setBulkReport({ reference, action, finished: true, outcomes });
+      refreshAfterSaved();
+      setFeedback("Lote encerrado. Consulte o resultado individual; a listagem está sendo atualizada.");
+    } finally {
+      bulkLock.current = false;
+      setBulkBusy(false);
+      setBulkAction(null);
+      setBulkReason("");
+      setSelected(new Set());
     }
-    setBulkBusy(false);
-    setBulkAction(null);
-    setBulkReason("");
-    setSelected(new Set());
-    if (done || unconfirmed) refreshAfterSaved();
-    setFeedback(`${done} alteração(ões) com resposta exata confirmada. ${unconfirmed ? `${unconfirmed} operação(ões) sem confirmação completa; confira o estado no diretório antes de repetir. ` : ""}${skipped ? `${skipped} ficha(s) sem ação compatível foram ignoradas.` : ""}`);
   }
 
   function filterRegion(value: string) {
@@ -569,7 +626,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
 
   async function submitCsvImport() {
     const auditReason = csvReason.trim();
-    if (csvBusy || !registryAvailable || !csvRows.length || !csvAcknowledged ||
+    if (bulkLock.current || csvBusy || !registryAvailable || !csvRows.length || !csvAcknowledged ||
       auditReason.length < 8 || auditReason.length > 400 || publicTextProblem(auditReason, "identity")) return;
     if (!window.confirm(`Cadastrar ${csvRows.length} técnicos já habilitados? Os telefones continuarão privados e não será criada conta de acesso.`)) return;
     setCsvBusy(true);
@@ -623,7 +680,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   }
 
   function selectRow(row: DirectoryRow) {
-    if (row.demo) return;
+    if (row.demo || bulkLock.current) return;
     if (selectedKey === row.key) {
       setSelectedKey(null);
       setImportKey(null);
@@ -640,7 +697,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
 
   async function submitWordPress(event: FormEvent, row: DirectoryRow) {
     event.preventDefault();
-    if (saving || row.origin !== "wordpress" || row.demo || row.wpPostId === undefined) return;
+    if (bulkLock.current || saving || row.origin !== "wordpress" || row.demo || row.wpPostId === undefined) return;
     if (reason.trim().length < 8 || reason.trim().length > 400) {
       setFeedback("Informe a justificativa administrativa (8 a 400 caracteres).");
       return;
@@ -690,6 +747,30 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
       Encontre o profissional pelo nome, região ou categoria. Toque em Editar técnico para atualizar
       nome, cidade, especialidades e contato privado no celular ou computador.
     </p>
+    {bulkReport && <section aria-label="Resultado individual do lote de técnicos" className="mt-4 space-y-3 rounded-xl border border-border bg-background p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-bold">{BULK_ACTION_LABEL[bulkReport.action]}</h3>
+          <p className="break-all text-xs text-muted-foreground">Referência local (não é ID de auditoria): {bulkReport.reference}</p>
+        </div>
+        {bulkReport.finished && <button type="button" onClick={() => setBulkReport(null)} className="min-h-11 rounded-lg border border-input px-3 text-sm">Dispensar resultado</button>}
+      </div>
+      <p role="status" className="text-sm text-foreground">
+        Selecionadas: {bulkReport.outcomes.length} · Processadas: {bulkReport.outcomes.filter((item) => item.state !== "pending" && item.state !== "not_applicable").length}/{bulkReport.outcomes.filter((item) => item.state !== "not_applicable").length}
+        {" · "}Confirmadas: {bulkReport.outcomes.filter((item) => item.state === "confirmed").length}
+        {" · "}Sem confirmação: {bulkReport.outcomes.filter((item) => item.state === "write_unconfirmed" || item.state === "read_unconfirmed").length}
+        {" · "}Não aplicáveis: {bulkReport.outcomes.filter((item) => item.state === "not_applicable").length}
+      </p>
+      <ul aria-label="Resultados por ficha" className="grid gap-2 text-sm">
+        {bulkReport.outcomes.map((item) => <li key={item.key} className="min-w-0 rounded-lg border border-border p-2">
+          <strong className="block break-words">{item.name}</strong>
+          <p className="break-all text-xs text-muted-foreground">{item.key}</p>
+          <p>{BULK_STATE_LABEL[item.state]}</p>
+        </li>)}
+      </ul>
+      <p className="text-xs text-muted-foreground">A auditoria permanece individual no servidor. Restaurar ficha administrativa não implica reativar conta ou contatos; o estado confirmado é o devolvido pelo banco. Este recibo é local à sessão; não repita resultados incertos sem conferir a ficha.</p>
+    </section>}
+    <fieldset disabled={bulkBusy} className="min-w-0 border-0 p-0">
     <div className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <button type="button" onClick={openManualForm}
         aria-haspopup="dialog" aria-expanded={Boolean(manualSourceId)}
@@ -853,15 +934,19 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
         </div>
         {bulkAction && <form onSubmit={(event) => void runBulk(event)} className="mt-3 grid gap-2 rounded-lg border border-border bg-background p-3">
           <p className="text-sm text-foreground">{selectedRows.filter((row) => canBulkAct(row, bulkAction)).length} de {selectedRows.length} fichas permitem esta ação. As demais não serão modificadas.</p>
+          <ul aria-label="Prévia das fichas selecionadas" className="grid gap-1 text-sm">
+            {selectedRows.map((row) => <li key={row.key} className="break-words">{row.name} — {canBulkAct(row, bulkAction) ? "Será processada" : "Não aplicável"}</li>)}
+          </ul>
+          {!bulkReady && <p role="status" className="text-sm text-muted-foreground">Aguarde a consulta integral e feche outras edições antes de confirmar.</p>}
           <label className="grid gap-1 text-sm font-medium">Motivo administrativo (obrigatório para cada alteração)
             <textarea value={bulkReason} onChange={(event) => setBulkReason(event.target.value)}
               minLength={8} maxLength={400} required rows={2} className="min-w-0 rounded-lg border border-input bg-background p-3" />
           </label>
-          <button type="submit" disabled={bulkBusy || bulkReason.trim().length < 8 || !selectedRows.some((row) => canBulkAct(row, bulkAction))}
+          <button type="submit" disabled={bulkBusy || !bulkReady || bulkReason.trim().length < 8 || bulkReason.trim().length > 400 || !selectedRows.some((row) => canBulkAct(row, bulkAction))}
             className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-primary-foreground disabled:opacity-50">
             {bulkBusy ? "Executando e conferindo respostas…" : "Confirmar ação em lote"}
           </button>
-          <p className="text-xs text-muted-foreground">Somente esta página (até 18). Importações ficam sem contato e sem ativação automática; arquivamentos preservam histórico e podem ser restaurados.</p>
+          <p className="text-xs text-muted-foreground">Somente esta página (até 18). Importações criam ficha administrativa habilitada, sem contato nem conta de acesso; arquivamentos preservam histórico.</p>
         </form>}
       </>}
     </div>}
@@ -1059,6 +1144,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
           {csvBusy ? "Importando no banco…" : `Importar ${csvRows.length} técnicos agora`}
         </button>
       </div>}
+    </fieldset>
     </fieldset>
   </section>;
 }
