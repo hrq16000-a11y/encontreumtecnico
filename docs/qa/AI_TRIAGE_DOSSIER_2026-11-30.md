@@ -79,3 +79,30 @@
 - Preservar a planilha privada única #555, com autorização de finalidade/retenção e OAuth de escopo mínimo, segredos server-only, escritor único, corte e piloto sintético. Não ativar enquanto pendente.
 - Anexos e voz permanecem opcionais e fora desta rodada até confirmar infraestrutura privada compatível; nenhum botão decorativo. Evoluir modalidade, marca/modelo e fatos inferidos apenas quando evidência e contrato existentes suportarem.
 - Publicar uma release seletiva coordenada quando elegível, verificar domínio/READY e registrar SHA/deployment/rollback. Não usar Max ou fila Lovable. 
+
+
+## Checkpoint compartilhado — release seletiva da triagem após #636 (30/11/2026 BRT)
+
+### Feito e integrado
+- **#627 — motor de triagem e dossiê:** integrada à main anteriormente; não reconstruir.
+- **#628 — método de motion:** integrado; não repetir.
+- **#635 — V4.5-M1 Emil + Reanimate:** integrada à main, mas fora da release seletiva atual.
+- **#636 — composer premium/resiliente:** integrada à main em `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`; 4/4 workflows SUCCESS, 1.351/1.351 testes e build PASS.
+- **#637 e #639:** conciliações documentais integradas; o último checkpoint main consultado antes deste registro era `e25c76ceb1e137877e21ee5b5502236b57f28a13`. Sem alteração de runtime ou produção.
+- **#638 — V4.5-M2:** frente independente, HEAD `4dc55ed90ec9b0dda0d5596fd50040c919b18ef4`, 13/13 workflows SUCCESS. Ainda requer QA visual real em 390/768/1440, toque, teclado e reduced-motion; permanece fora da #630.
+
+### Em andamento — única release seletiva da triagem
+- PR [#630](https://github.com/hrq16000-a11y/encontreumtecnico/pull/630), branch `release/eut-ai-triage-dossier-on-ready-20261130`, sobre Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`.
+- HEAD atual da candidata: `5795891d368677e4c75a00d7c1ba60318672190d`; compare com a base da release: 14 commits à frente, 0 atrás, 13 arquivos próprios. A main divergente não foi promovida.
+- O delta #636 foi transportado seletivamente em três arquivos que já pertenciam à candidata: `src/components/problem-assistant.tsx`, `src/lib/home-official.test.tsx` e este checkpoint. A aplicação do patch foi conferida contra os blobs da main; composer e testes coincidem integralmente. Nenhum arquivo M1/M2 ou outro delta da main foi importado.
+- **Validação do SHA exato `5795891d368677e4c75a00d7c1ba60318672190d`: 9/9 workflows SUCCESS**, incluindo CI geral (run `46339112322`), triagem determinística, handoff, privacidade, drafts, shell e viewport/teclado. A aprovação automatizada não substitui QA visual/manual e sessão autenticada.
+
+### Publicação — ainda pendente
+- **Production atual:** V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`.
+- **Rollback preservado:** V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- Nenhum preview Vercel existe para o HEAD `5795891d...`. A última tentativa de preview protegido foi recusada por HTTP 402 `api-deployments-free-per-day`, `retry-after: 86400s`. Não contornar quota nem trocar equipe/plano.
+- Faltam preview permitido e QA manual em 390/768/1440, toque, teclado, foco, leitor de tela/reduced-motion e sessão administrativa autorizada em `/admin/mensagens`. Não inserir lead real em QA. Não promover a release antes desses gates.
+- **#555 / Google Sheets H4C permanece Draft e desativada.** A candidata #630 não ativa nem chama o adaptador Sheets; solicitações continuam no registro canônico `contact_messages` e o handoff WhatsApp ocorre após insert confirmado. Não declarar sincronização. OAuth mínimo, finalidade/retensão, ACL, segredo server-only, lease durável e piloto sintético permanecem necessários para uma futura ativação independente.
+
+### Próxima ação objetiva
+Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; criar um único preview protegido do SHA exato; concluir QA manual sem PII real; então promover seletivamente a #630, confirmar READY, aliases e rollback. Manter #638 e #555 em suas próprias frentes.
