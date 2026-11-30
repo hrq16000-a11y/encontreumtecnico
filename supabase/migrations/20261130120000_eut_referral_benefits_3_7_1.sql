@@ -97,7 +97,7 @@ SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE
   v_technician_id uuid;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_benefit record;
   v_duration interval;
   v_expires_at timestamptz;
@@ -111,6 +111,7 @@ BEGIN
     WHERE singleton IS TRUE
     FOR UPDATE;
   IF NOT FOUND THEN RETURN 0; END IF;
+  v_now := clock_timestamp();
 
   SELECT t.id INTO v_technician_id
   FROM public.technicians t
@@ -526,7 +527,7 @@ DECLARE
   v_public_eligible boolean := false;
   v_online boolean := false;
   v_effective_at timestamptz;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_benefits jsonb := '[]'::jsonb;
 BEGIN
   IF v_user IS NULL OR eut_migration.confirmed_current_email() IS NULL
@@ -538,6 +539,7 @@ BEGIN
   END IF;
 
   PERFORM public.eut_schedule_referral_benefits(v_user);
+  v_now := clock_timestamp();
 
   INSERT INTO public.eut_technician_invite_codes (technician_user_id, code)
   VALUES (v_user, replace(gen_random_uuid()::text, '-', ''))
