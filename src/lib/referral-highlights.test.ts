@@ -64,7 +64,7 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
     expect(inviteRoute).toContain("if (!valid || !discoveryAnalyticsAllowed()) return;");
     const tableDefinition = dashboardMigration.slice(
       dashboardMigration.indexOf("CREATE TABLE IF NOT EXISTS public.eut_technician_invite_clicks"),
-      dashboardMigration.indexOf("CREATE INDEX IF NOT EXISTS public.eut_technician_invite_clicks_owner_time_idx"),
+      dashboardMigration.indexOf("CREATE INDEX IF NOT EXISTS eut_technician_invite_clicks_owner_time_idx"),
     );
     expect(tableDefinition).not.toMatch(/ip_address|user_agent|phone|email/i);
   });
