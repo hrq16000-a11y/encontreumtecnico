@@ -95,7 +95,12 @@ async function fixture(adminToken,group,offset) {
   phase="seed "+group+" real technician";
   const tech=await seed("tecnico",names.portal);
   phase="seed "+group+" portal row";
-  const portalId=sql("INSERT INTO public.technicians(user_id,display_name,city,state_uf,status) VALUES (:'uid'::uuid,:'name','Curitiba','PR','aprovado') RETURNING id;",{uid:tech.id,name:names.portal});
+  // The existing approval trigger requires a confirmed municipality and a
+  // reviewed specialty. Use an active category/service from this local catalog.
+  const catalog=sql("SELECT c.slug||'|'||s.slug FROM public.eut_service_categories c JOIN public.eut_service_types s ON s.category_slug=c.slug WHERE c.active AND s.active ORDER BY c.slug,s.slug LIMIT 1;");
+  const [category,service]=catalog.split("|");
+  check(!!category&&!!service,"Active local catalog fixture absent");
+  const portalId=sql("INSERT INTO public.technicians(user_id,display_name,city,state_uf,status,specialties,service_slugs) VALUES (:'uid'::uuid,:'name','Curitiba','PR','aprovado',ARRAY[:'category'],ARRAY[:'service']) RETURNING id;",{uid:tech.id,name:names.portal,category,service});
   check(/^[0-9a-f-]{36}$/.test(portalId),"Portal fixture absent");
   phase="seed "+group+" legacy rows";
   const legacyId=900101+offset*10, importId=legacyId+1;
