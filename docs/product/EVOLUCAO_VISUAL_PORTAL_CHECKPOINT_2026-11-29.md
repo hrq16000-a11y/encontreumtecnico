@@ -591,3 +591,15 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 `EUT-STATUS-20261130-GIT-97933434`
 
 Ao retomar, consultar este código, `AGENTS.md`, este checkpoint, o roteiro administrativo e os PRs acima. Reconfirmar main/PRs/Actions/Production READY antes de qualquer escrita. Preservar o trabalho dos demais chats, usar Git como fonte de código e não declarar publicação até haver deployment READY e verificação do domínio.
+
+
+## Atualização conciliada de candidatas e cobertura — 30/11/2026
+- **Main consultada:** `4045bf76a463998ce9bd15a6e04e167262ca4c08` no momento da comparação. A integração documental #644 está em main; o checkpoint de cobertura e sua continuidade permanecem preservados.
+- **#653 — V4.5-M3B cobertura nacional:** MERGED em `b5a57531b375ee75d44ad10325087db5a7c4cda7`. Catálogo nacional de 104 localidades, busca por cidade/UF e normalização de acentos. CI e testes focais concluídos antes do merge.
+- **#654 — continuidade documental:** MERGED em `9ecc843d71c00fdb816085b2d0760eb3c86312bf`. Registro da integração #653 e conciliação das frentes visuais/admin.
+- **#641 — V4.5-M2 diretório/perfis:** HEAD atual `9011206439aff72328a0badddf995da49feb7a9e`; 14/14 workflows SUCCESS no SHA exato. Comparação com main: 11 commits à frente / 7 atrás, nove caminhos próprios, incluindo o próprio checkpoint visual. Continua Draft/HOLD: branch precisa conciliar o checkpoint/main mais recente; preview hospedado e QA visual real 390/768/1440 continuam pendentes. CI verde não autoriza merge ou release.
+- **#643 — V4.5-M3 /guias:** HEAD `0c67cae9398d18ced05762c63becc0cd652397f6`; CI geral e legal SUCCESS (2/2). Comparação com main: 3 commits à frente / 41 atrás; o diff próprio está restrito a `src/routes/guias.index.tsx` e dois testes. Continua Draft/HOLD por falta de preview hospedado e QA funcional/visual. Não promover apenas por CI verde.
+- **#630 — triagem inteligente:** mantém 9/9 workflows SUCCESS e QA local documentada, mas sem preview hospedado para o SHA. Não promover a release sem preview, smoke hospedado e QA administrativa autorizada.
+- **Produção:** READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` permanece como release oficial; rollback preservado. Não há novo deployment confirmado para #641/#643/#630. A quota Vercel e o HTTP 402/retry-after continuam sendo bloqueios de preview; nenhuma tentativa repetida ou mudança de plano.
+- **Contagem executiva:** permanecem 7 macro-rodadas e 14 frentes sem aceite integral no roteiro administrativo. M3B (#653) está integrada; M2 (#641) e M3 (#643) seguem em homologação; M4 só depois do GO funcional. A1.9/#595, #616, #619 e #555 continuam com os gates próprios registrados no roteiro; nenhuma DDL, gravação produtiva, ativação de Sheets ou alteração de regras comerciais.
+- **Próxima sequência:** reconsultar main e conciliar #641 sem perder os 9 caminhos próprios; revalidar #643 contra a main atual preservando seus 3 caminhos; aguardar janela de preview; executar uma única homologação hospedada por candidata; publicar seletivamente e confirmar aliases/rollback. Sem Lovable/Max, sem Work, sem SQL ou dados reais.
