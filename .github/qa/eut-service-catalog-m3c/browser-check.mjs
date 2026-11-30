@@ -26,10 +26,10 @@ try {
     await search.waitFor();
     const status = page.getByRole("status");
     assert.match(await status.innerText(), /4 especialidades · 5 serviços específicos/);
-    const dims = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth }));
-    assert.equal(dims.width, width);
-    assert.ok(dims.scroll <= dims.width, "Horizontal overflow " + width + ": " + JSON.stringify(dims));
     await page.screenshot({ path: captures + "/initial-" + width + ".png" });
+    const dims = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, width: innerWidth, client: document.documentElement.clientWidth, offenders: [...document.querySelectorAll("main *")].filter(el => el.scrollWidth > el.clientWidth + 2).slice(0, 8).map(el => ({ tag: el.tagName, class: el.getAttribute("class"), scroll: el.scrollWidth, client: el.clientWidth })) }));
+    assert.equal(dims.width, width, "Unexpected mobile layout viewport: " + JSON.stringify(dims));
+    assert.ok(dims.scroll <= dims.width, "Horizontal overflow " + width + ": " + JSON.stringify(dims));
     await search.fill("manutencao notebook");
     assert.match(await status.innerText(), /1 especialidade · 1 serviço específico/);
     const result = page.getByRole("link", { name: "Manutenção de notebooks" });

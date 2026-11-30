@@ -178,25 +178,25 @@ export function ServiceCatalogDiscovery({ categories, services, servicesUnavaila
           </Link>
         </div>
       ) : (
-        <ul aria-label="Especialidades do catálogo" className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-label="Especialidades do catálogo" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {matches.map(({ category: service, items }) => (
             <li key={service.slug} className="group flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 shadow-sm motion-safe:transition-colors motion-safe:duration-150 focus-within:border-primary/40 hover:border-primary/40">
               <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary motion-safe:transition-colors motion-safe:duration-150 group-hover:bg-primary group-hover:text-primary-foreground"><ServiceIcon slug={service.slug} /></span>
-              <h2 className="break-words font-semibold text-card-foreground">{service.label}</h2>
-              <p className="mt-2 flex-1 break-words text-sm leading-6 text-muted-foreground">{service.description}</p>
+              <h2 className="min-w-0 [overflow-wrap:anywhere] font-semibold text-card-foreground">{service.label}</h2>
+              <p className="mt-2 min-w-0 flex-1 [overflow-wrap:anywhere] text-sm leading-6 text-muted-foreground">{service.description}</p>
               {items.length > 0 && (
                 <div className="mt-4 border-t border-border pt-3">
                   <h3 className="text-xs font-semibold text-muted-foreground">Serviços específicos disponíveis</h3>
-                  <ul className="mt-2 flex flex-wrap gap-2" aria-label={`Serviços de ${service.label}`}>
+                  <ul className="mt-2 flex min-w-0 flex-wrap gap-2" aria-label={`Serviços de ${service.label}`}>
                     {items.map((item) => (
                       <li key={item.slug} className="min-w-0 max-w-full">
                         <Link
                           to="/tecnicos"
                           search={{ especialidade: service.slug, servico: item.slug, cidade: "", regiao: "" }}
                           title={item.description || undefined}
-                          className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary break-words hover:border-primary/50 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary hover:border-primary/50 hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {item.label}
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
                         </Link>
                       </li>
                     ))}
