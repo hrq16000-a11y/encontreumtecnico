@@ -701,3 +701,26 @@ Essas contagens são um snapshot da comparação com a main indicada, não instr
 - O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
 - Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
 - Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.
+
+
+## Reconciliação global — main `f0fe805bb2db5e37f1dbf087c97b027a6ed36da4` (30/11/2026, 14h BRT)
+
+### Estado das branches/PRs fora da main
+- **#595 migrations:** Draft/HOLD, 28 commits próprios / 37 atrás, diverged; mergeable=false. Bloqueio: backup externo restaurável, paridade e reconciliação de migrations. Não rebasear/mesclar automaticamente.
+- **#555 Google Sheets:** Draft/desativada, 17 commits próprios / 74 atrás, diverged; CI da branch SUCCESS. Não ativar OAuth/pull/planilha nem promover sem ACL, retenção, lease e autorização de piloto.
+- **#641 V4.5 M2 diretório/perfis:** Draft, 12 commits próprios / 4 atrás, diverged; 15 workflows SUCCESS. Sem preview/QA visual hospedada; preservar os arquivos exclusivos e reconciliar 3-way.
+- **#643 V4.5 M3 /guias:** Draft, 4 commits próprios / 4 atrás, diverged; 3 workflows SUCCESS. Sem preview/QA hospedada; manter o escopo editorial isolado.
+- **#630 triagem/dossiê:** release candidata não-Draft sobre baseline de produção V4.2a; 12 workflows SUCCESS. Sem deployment/preview para o SHA; bloqueio de quota Vercel já documentado. Não promover sem preview protegido e homologação.
+- **#616 UX privado e #619 Admin 360°:** candidatas seletivas não-Draft sobre a mesma baseline V4.2a; ainda sem deployment/preview. Aguardar a janela coordenada de homologação; não misturar seus deltas com #630.
+- **#664 P2 3/7/1:** Draft, HEAD `e4b592c5`, empilhada sobre #595; 12 workflows SUCCESS, sem deployment.
+- **#666 P3 dashboard:** Draft, HEAD `ca615b8f`, empilhada sobre #664; 7 workflows SUCCESS (CI geral, Auth local, build, workflow P3, localização, serviços, legal e queue guardian); Supabase Preview SKIPPED e Vercel sem deployment para o SHA.
+- **#397 referências compartilhadas:** Draft documental; não é pré-requisito para Emil/Reanimate, que já estão documentadas em AGENTS/skills e aplicadas na M1 #635.
+
+### Produção e publicação
+- Produção permanece **V4.2a READY**, SHA `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Consultas por SHA para #630/#641/#643/#664/#666 retornaram zero deployments.
+- O commit `f0fe805b` e os commits documentais anteriores estão na main; nenhum dos runtimes candidatos acima foi promovido.
+- Main é fonte de verdade; branches divergidas precisam de integração deliberada, nunca force-push/rebase cego.
+
+### Contagem executiva
+- Permanecem **7 macro-rodadas abertas**: R1 painéis/completude; R2 indicações; R3 dashboard/benefícios; R4 catálogo; R5 ampliação setorial; R6 SEO regional; R7 avaliações/valorização.
+- P2 e P3 têm implementação candidata e CI verde, mas não estão na main nem operacionais em produção. R2/R3 não podem ser contadas como concluídas até a sequência #595 → #664 → #666, migration aprovada/aplicada, homologação e release.

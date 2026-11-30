@@ -44,3 +44,10 @@ Concluir CI do HEAD atual; revisar comentários; manter PRs empilhadas; somente 
 - O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
 - Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
 - Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.
+
+
+## Resultado final da CI — HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c`
+- **Todos os workflows associados ao HEAD passaram:** CI geral (Test + Build), workflow P3 (contrato, build, TypeScript, privacidade), Auth local + Mailpit, gates de localização, serviços, legal e queue guardian.
+- A consulta Vercel por SHA retornou zero deployments; Supabase Preview foi SKIPPED por se tratar de PR empilhada.
+- PR #666 segue Draft, não integrada à main. Nenhum DDL, migration ou cron foi executado no Supabase produtivo.
+- Main no checkpoint global: `f0fe805bb2db5e37f1dbf087c97b027a6ed36da4`; produção segue V4.2a READY.
