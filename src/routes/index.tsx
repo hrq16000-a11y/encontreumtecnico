@@ -237,8 +237,8 @@ function HomePage() {
                         placeholder="Ex.: manutenção de notebooks"
                         className="h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                     </div>
-                    <button type="submit" className="group flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
-                      <Search className="h-4 w-4" aria-hidden="true" /> Encontrar agora
+                    <button type="submit" data-eut-home-motion="action" className="group flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none">
+                      <span data-eut-home-motion-content="" className="inline-flex items-center justify-center gap-2"><Search className="h-4 w-4" aria-hidden="true" /> Encontrar agora</span>
                     </button>
                   </div>
                   {(categoriesLoading || servicesLoading) && <p role="status" className="text-xs text-white/80">Carregando serviços…</p>}
@@ -302,7 +302,7 @@ function HomePage() {
         <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">Explore por área</p>
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><span aria-hidden="true" className="eut-home-scroll-mark h-0.5 w-6 shrink-0 rounded-full bg-primary" />Explore por área</p>
             <h2 id="home-visual-servicos" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Especialidades técnicas</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Escolha uma área e encontre profissionais por serviço e localidade.
@@ -319,17 +319,17 @@ function HomePage() {
             return (
             <li key={item.slug} className={index === 0 || index === 3 ? "lg:col-span-4" : "lg:col-span-2"}>
               <Link to={active ? "/tecnicos" : "/servicos"} onClick={clearDirectoryTriageHandoff} search={active ? { especialidade: item.slug, cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "" } : {}}
-                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
+                data-eut-home-motion="card" className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
                 <div className="overflow-hidden bg-brand-navy/10">
                   <img src={item.src} alt={item.alt} width={1200} height={630} loading="lazy" decoding="async"
-                    className="aspect-[40/21] max-h-56 w-full object-cover transition-transform duration-150 group-hover:scale-[1.015] motion-reduce:transform-none motion-reduce:transition-none" />
+                    data-eut-home-motion-image="" className="aspect-[40/21] max-h-56 w-full object-cover" />
                 </div>
                 <div className="flex flex-1 items-center justify-between gap-3 p-5">
                   <div>
                     <h3 className="font-bold text-foreground">{item.title}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{item.subtitle}</p>
                   </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden="true" />
+                  <ArrowRight data-eut-home-motion-arrow="" className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 </div>
               </Link>
             </li>
@@ -349,18 +349,18 @@ function HomePage() {
 
       <section aria-labelledby="home-modalidades" className="border-b border-border bg-muted/30 px-4 py-10 sm:py-14">
         <div className="mx-auto max-w-6xl">
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">Como funciona</p>
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><span aria-hidden="true" className="eut-home-scroll-mark h-0.5 w-6 shrink-0 rounded-full bg-primary" />Como funciona</p>
           <h2 id="home-modalidades" className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">Três modalidades de atendimento</h2>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Busque pelo formato adequado ao seu problema. A disponibilidade e a logística precisam ser combinadas com o profissional.</p>
           <ul className="mt-6 grid gap-4 md:grid-cols-3">
             {HOME_MODALITIES.map(({code, icon: Icon, title, description}) => (
               <li key={code}>
                 <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: city, uf: locationUf, bairro: locationNeighborhood, regiao: "", prioridade: locationUf ? "regiao" : "", modalidade: code }}
-                  className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors duration-150 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
+                  data-eut-home-motion="card" className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 transition-colors duration-150 hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none">
                   <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-6 w-6" aria-hidden="true" /></span>
                   <h3 className="mt-4 text-lg font-bold text-foreground">{title}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Buscar nesta modalidade <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Buscar nesta modalidade <ArrowRight data-eut-home-motion-arrow="" className="h-4 w-4 shrink-0" aria-hidden="true" /></span>
                 </Link>
               </li>
             ))}
@@ -396,7 +396,7 @@ function HomePage() {
       <section aria-labelledby="home-suporte" className="px-4 py-10 sm:py-14">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
           <div className="max-w-xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-primary">Suporte</p>
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"><span aria-hidden="true" className="eut-home-scroll-mark h-0.5 w-6 shrink-0 rounded-full bg-primary" />Suporte</p>
             <h2 id="home-suporte" className="mt-2 text-2xl font-bold text-foreground">Precisa de orientação?</h2>
             <p className="mt-2 text-sm text-muted-foreground">Tire dúvidas sobre a busca ou peça ajuda ao portal pelo atendimento orientado.</p>
           </div>
@@ -419,7 +419,7 @@ function HomePage() {
                 <Link to="/faq" className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">Ver todas as perguntas</Link>
               </DialogContent>
             </Dialog>
-            <button type="button" onClick={() => openFreeHelp(portalHelpContext("home"))} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary">Pedir orientação <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" onClick={() => openFreeHelp(portalHelpContext("home"))} data-eut-home-motion="action" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"><span data-eut-home-motion-content="" className="inline-flex items-center gap-2">Pedir orientação <ArrowRight className="h-4 w-4" aria-hidden="true" /></span></button>
           </div>
           <Link to="/faq" className="text-xs font-medium text-primary underline underline-offset-4">Consultar a central de perguntas</Link>
         </div>

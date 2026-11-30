@@ -47,6 +47,7 @@
 
 - Para qualquer trabalho visual autorizado, ler `docs/skills/EMIL_DESIGN_ENGINEERING.md` antes de editar runtime. Aplicar diagnóstico, direção de arte autoral, decisão de motion por frequência/propósito, performance, reduced motion e QA 390/768/1440; reaproveitar tokens e bibliotecas existentes.
 - Referência oficial: https://github.com/emilkowalski/skills. As regras específicas deste repositório permanecem prioritárias. Esta documentação não autoriza execução automática de scripts, instalações, mudanças de código ou deploy.
+- Motion vivo e progressivo: aplicar a combinação Emil + [Cinematic Motion / método Reanimate](docs/skills/CINEMATIC_MOTION_SCROLL_EXPERIENCE.md) por jornada, sem copiar referências ou executar ferramentas externas automaticamente; preservar leitura, toque/teclado, reduced-motion, SEO e desempenho.
 
 ## Padrão universal de contato e seleção contextual (27/11/2026)
 

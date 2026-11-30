@@ -1,5 +1,10 @@
 # Skill usage changelog
 
+## 2026-11-30 — Emil + Reanimate / V4.5-M1
+
+- Emil já adotado documentalmente; atualizada referência oficial e complementado método Reanimate (MIT) como técnica de escopo, especificação e comparação de motion autoral. Não instalar pacote/CLI, duplicar engine, copiar interfaces, nem executar Work/Lovable.
+- Aplicação M1: Home oficial, feedback localizado em CTAs e cartões, regra decorativa progressiva por scroll, CSS nativo, fallback estático, toque/teclado/reduced motion preservados. Nenhuma LP congelada alterada. Evidências e gates no checkpoint central; CI e QA visual não são equivalentes.
+
 ## 2026-11-30 — Skill Cinematic Motion & Scroll Experience
 
 - Incorporada a referência visual enviada como linguagem de movimento, sem copiar identidade, conteúdo, componentes ou organização do site de origem.
