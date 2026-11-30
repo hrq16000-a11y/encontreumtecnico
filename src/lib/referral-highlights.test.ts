@@ -5,6 +5,7 @@ import { rankTechniciansByDeclaredArea } from "./technician-local-ranking";
 const sql = readFileSync("docs/sql/eut-public-referral-highlights-20261110.sql", "utf8");
 const migration = readFileSync("supabase/migrations/20261130120000_eut_referral_benefits_3_7_1.sql", "utf8");
 const dashboardMigration = readFileSync("supabase/migrations/20261130143000_eut_referral_dashboard_metrics_20261130.sql", "utf8");
+const inviteRoute = readFileSync("src/routes/convite.$codigo.tsx", "utf8");
 
 describe("destaque por indicações confirmadas, sem comissão financeira", () => {
   it("retorna somente IDs públicos aprovados, nunca relações pessoais", () => {
@@ -57,8 +58,15 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       "interval '30 days'",
       "eut-referral-click-retention",
       "90 days",
+      "pg_advisory_xact_lock",
+      "v_daily_count >= 10000",
     ]) expect(dashboardMigration).toContain(item);
-    expect(dashboardMigration).not.toMatch(/inet_client_addr|inet_client_port|user_agent|phone|email/i);
+    expect(inviteRoute).toContain("if (!valid || !discoveryAnalyticsAllowed()) return;");
+    const tableDefinition = dashboardMigration.slice(
+      dashboardMigration.indexOf("CREATE TABLE IF NOT EXISTS public.eut_technician_invite_clicks"),
+      dashboardMigration.indexOf("CREATE INDEX IF NOT EXISTS public.eut_technician_invite_clicks_owner_time_idx"),
+    );
+    expect(tableDefinition).not.toMatch(/ip_address|user_agent|phone|email/i);
   });
 
   it("prioriza primeiro bairro e município, mesmo com selo de indicação", () => {

@@ -20,7 +20,7 @@ ALTER TABLE public.eut_technician_invite_clicks ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.eut_technician_invite_clicks FROM PUBLIC, anon, authenticated, service_role;
 
 COMMENT ON TABLE public.eut_technician_invite_clicks IS
-  'Visitas únicas consentidas por convite/dia; armazena hash diário não reversível, sem IP, user-agent ou dados de contato; retenção de 90 dias.';
+  'Visitas únicas consentidas por convite/dia; armazena hash diário não reversível, sem IP, user-agent ou dados de contato; limite 10 mil por indicador/dia; retenção de 90 dias.';
 
 CREATE OR REPLACE FUNCTION public.eut_record_technician_invite_click(
   _code text,
@@ -33,6 +33,7 @@ SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE
   v_inviter uuid;
+  v_daily_count integer := 0;
   v_now timestamptz := clock_timestamp();
   v_day date := (timezone('UTC', v_now))::date;
 BEGIN
@@ -49,6 +50,25 @@ BEGIN
   IF v_inviter IS NULL OR auth.uid() = v_inviter THEN
     RETURN true;
   END IF;
+
+  -- Serialize by inviter/day to bound anonymous writes; one browser/day is
+  -- counted once and the daily ceiling limits token-rotation abuse.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_inviter::text || ':' || v_day::text, 0));
+
+  IF EXISTS (
+    SELECT 1 FROM public.eut_technician_invite_clicks
+    WHERE inviter_user_id = v_inviter
+      AND clicked_on = v_day
+      AND visitor_hash = md5(_visitor_token::text || ':' || v_inviter::text || ':' || v_day::text)
+  ) THEN
+    RETURN true;
+  END IF;
+
+  SELECT count(*)::integer INTO v_daily_count
+  FROM public.eut_technician_invite_clicks
+  WHERE inviter_user_id = v_inviter AND clicked_on = v_day;
+
+  IF v_daily_count >= 10000 THEN RETURN true; END IF;
 
   INSERT INTO public.eut_technician_invite_clicks
     (inviter_user_id, clicked_on, visitor_hash, created_at)
