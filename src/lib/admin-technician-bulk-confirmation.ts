@@ -1,4 +1,27 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Correlation only: individual server audit events remain authoritative.
+// Encode all UUID bits in a digit-free alphabet so the existing contact guard
+// cannot mistake a generated reference for a telephone number.
+const BULK_REFERENCE_ALPHABET = "cdefghijklmnpqrx";
+const BULK_REFERENCE = /^[cdefghijklmnpqrx]{32}$/;
+const BULK_REASON_MAX = 400;
+const BULK_REFERENCE_SUFFIX_LENGTH = " [lote: ]".length + 32;
+
+export function technicianBulkReference(uuid: string): string {
+  if (!UUID.test(uuid)) throw new Error("invalid_bulk_reference");
+  return uuid.replace(/-/g, "").toLowerCase().split("")
+    .map((digit) => BULK_REFERENCE_ALPHABET[Number.parseInt(digit, 16)]).join("");
+}
+
+export function technicianBulkReasonFits(reason: string): boolean {
+  return reason.trim().length + BULK_REFERENCE_SUFFIX_LENGTH <= BULK_REASON_MAX;
+}
+
+export function technicianBulkAuditReason(reason: string, reference: string): string {
+  if (!BULK_REFERENCE.test(reference) || !technicianBulkReasonFits(reason))
+    throw new Error("invalid_bulk_audit_reason");
+  return reason.trim() + " [lote: " + reference + "]";
+}
 
 export function confirmedTechnicianRegistryImportResult(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;

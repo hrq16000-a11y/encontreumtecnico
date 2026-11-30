@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { publicTextProblem } from "./public-profile-text";
 import {
   confirmedLegacyTechnicianBulkAction,
   confirmedTechnicianRegistryImportResult,
   executeTechnicianBulk,
   verifyTechnicianRegistryBulk,
+  technicianBulkReference, technicianBulkReasonFits, technicianBulkAuditReason,
 } from "./admin-technician-bulk-confirmation";
 
 const id = "11111111-1111-4111-8111-111111111111";
@@ -107,8 +109,33 @@ describe("recibo individual e releitura independente de lote", () => {
     expect(directory).toContain('readRegistry(record.display_name,');
     expect(directory).toContain('.select("id,status").eq("id", id).maybeSingle()');
     expect(directory).toContain('.eq("source_key", "wordpress_20261108").eq("wp_post_id", id).maybeSingle()');
-    expect(directory).toContain("Referência local (não é ID de auditoria)");
+    expect(directory).toContain("Referência de correlação do lote:");
+    expect(directory).toContain("technicianBulkAuditReason(baseJustification, reference)");
+    expect(directory.match(/(?:_reason|p_reason): justification/g)).toHaveLength(5);
     expect(directory).toContain("bulkLock.current");
     expect(directory).toContain("cleanUnifiedSearch(draft) === term");
+  });
+});
+
+describe("referência persistida no motivo individual", () => {
+  const reference = technicianBulkReference("12345678-1234-4234-9234-123456789abc");
+  it("codifica o UUID completo sem dígitos nem contato, com referências distintas", () => {
+    expect(reference).toMatch(/^[cdefghijklmnpqrx]{32}$/);
+    expect(technicianBulkReference("12345678-1234-4234-9234-123456789abd")).not.toBe(reference);
+    expect(technicianBulkReference("12345678-1234-4234-9234-123456789ABC")).toBe(reference);
+    expect(() => technicianBulkReference("inválido")).toThrow();
+    expect(publicTextProblem(technicianBulkAuditReason("Revisão de cadastro 1234567", reference), "identity")).toBeNull();
+  });
+  it("preserva motivo e categoria com o mesmo marcador exato", () => {
+    expect(technicianBulkAuditReason("  Revisar ficha — acrescentar categoria redes  ", reference))
+      .toBe("Revisar ficha — acrescentar categoria redes [lote: " + reference + "]");
+  });
+  it("reserva espaço para a referência sem truncar motivos", () => {
+    const max = 400 - (" [lote: " + reference + "]").length;
+    expect(technicianBulkReasonFits("x".repeat(max))).toBe(true);
+    expect(technicianBulkAuditReason("x".repeat(max), reference)).toHaveLength(400);
+    expect(technicianBulkReasonFits("x".repeat(max + 1))).toBe(false);
+    expect(() => technicianBulkAuditReason("x".repeat(max + 1), reference)).toThrow();
+    expect(() => technicianBulkAuditReason("Motivo válido", "ref inválida")).toThrow();
   });
 });
