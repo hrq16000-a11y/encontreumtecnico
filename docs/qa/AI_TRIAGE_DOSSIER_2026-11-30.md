@@ -49,4 +49,6 @@
 
 ## Estado desta rodada
 
-**Código e testes adicionados à branch; ainda não integrado à main nem publicado em produção.** Não promover enquanto CI, QA e sincronização seletiva com o Production READY não estiverem concluídos. A main diverge da árvore de produção; nunca publicar a main inteira como substituição da release.
+- Branch reconciliada com a main atual `c8344859edf6e27661f63677d3e5d66a42970cbb` por merge de dois pais, sem rebase/force-push. Merge commit de conciliação: `ba66814d6b575e950a6340aefd14e144d232f560`.
+- O CI deve ser executado novamente no HEAD conciliado; o resultado verde do SHA anterior não substitui a validação do merge head.
+- **Código e testes continuam em PR #627; ainda não integrado à main nem publicado em produção.** Não promover enquanto CI, QA e sincronização seletiva com o Production READY não estiverem concluídos. A main diverge da árvore de produção; nunca publicar a main inteira como substituição da release.
