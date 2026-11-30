@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { withDeadline } from "@/lib/with-deadline";
 import type { LocalityOption } from "@/lib/service-locality";
+
+const MUNICIPALITY_LOOKUP_DEADLINE_MS = 8_000;
 
 /** Loaded only in a voluntary correction editor, never in the primary search.
  * Reuse the existing public IBGE catalogue, not a new geocoding provider. */
@@ -26,7 +29,11 @@ export function useNationalMunicipalities(enabled = true) {
     if (!enabled) return;
     let active = true;
     setLoading(true); setError(false);
-    pending ??= loadNationalMunicipalities().catch(error => { pending = undefined; throw error; });
+    pending ??= withDeadline(
+      loadNationalMunicipalities(),
+      MUNICIPALITY_LOOKUP_DEADLINE_MS,
+      "National municipality lookup exceeded its deadline",
+    ).catch(error => { pending = undefined; throw error; });
     void pending.then(rows => { if (active) { setItems(rows); setLoading(false); } })
       .catch(() => { if (active) { setError(true); setLoading(false); } });
     return () => { active = false; };

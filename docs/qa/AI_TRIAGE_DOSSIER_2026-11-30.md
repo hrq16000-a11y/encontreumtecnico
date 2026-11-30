@@ -109,3 +109,14 @@
 2. Quando a quota Vercel permitir, criar um único preview protegido do SHA exato e executar QA manual focada, sem dados reais.
 3. Com os gates visuais e administrativos aprovados, publicar seletivamente a candidata sobre a linha de produção vigente, confirmar o novo READY, aliases e rollback, e atualizar este checkpoint.
 4. Continuar #555 em sua própria frente; manter #638 separada até homologação visual e reconciliação documental.
+
+
+## Correções de revisão da candidata #630 — 30/11/2026 BRT
+
+- **Sanitização de acesso:** rótulos descritivos `senha de acesso`, `senha do login` e `senha do sistema` agora são removidos antes do refinamento opcional por IA, além de `senha`, `password`, `token` e `código de acesso`. A regressão usa somente segredos sintéticos. Este finding de segurança bloqueava a liberação até a correção.
+- **Dossiê e pedido:** quando o dossiê orientativo opcional ultrapassa 3.000 caracteres, o construtor omite o bloco opcional e preserva a descrição integral e os campos obrigatórios; só rejeita se a mensagem-base ainda exceder o limite. A tela final mostra a descrição editada e mantém o aviso de que o dossiê original foi descartado.
+- **Precisão semântica:** câmera fotográfica recebe rótulo genérico, enquanto câmera de segurança/CFTV, DVR e NVR mantêm identificação explícita; negação de urgência é avaliada antes de sinais positivos.
+- **Resiliência regional:** consultas IBGE nacional e estadual passam a ter deadline de 8 segundos. Timeout/rejeição liquida loading e limpa o cache de promessa rejeitada; a triagem pode continuar com a localidade aproximada já disponível, sem deixar o visitante preso à espera da consulta.
+- **Validação dirigida adicionada:** casos sintéticos para segredo com rótulo descritivo, câmera fotográfica vs CFTV, urgência negada, dossiê opcional acima de 3.000, revisão do problema editado e helper de deadline.
+- **Achados separados:** o limite de 1.400 caracteres no projetor Sheets foi tratado na candidata #555 (R3, HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`); não duplicar a correção nesta PR. O gate CI desta release permanece obrigatório no HEAD final, não apenas no SHA anterior.
+- **Publicação:** ainda bloqueada pelo retry-after de 24h da quota Vercel Hobby. O commit desta correção usa prefixo `release:` para ser aceito pelo ignored-build-step configurado no projeto quando a criação manual do preview voltar a ser permitida. Não executar deploy nesta rodada enquanto a janela estiver ativa; preservar V4.2a READY e rollback V4.1.

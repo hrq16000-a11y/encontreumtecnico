@@ -358,15 +358,15 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             <summary className="min-h-11 cursor-pointer py-2 font-semibold break-words">
               {preparedTriage ? "Dossiê preparado · " + service : "Revisar pedido · " + service}
             </summary>
-            {preparedTriage && context.triageDossier ? <>
+            {preparedTriage && context.triageDossier && problem.trim() === (context.initialProblem ?? "").trim() ? <>
               <p className="whitespace-pre-wrap break-words text-foreground">{context.triageDossier.summary}</p>
               {context.triageDossier.equipment && <p className="mt-1 text-muted-foreground">Equipamento: <strong>{context.triageDossier.equipment}</strong></p>}
               {context.triageDossier.symptoms.length > 0 && <p className="mt-1 text-muted-foreground">Sintomas: {context.triageDossier.symptoms.join(", ")}</p>}
               <p className="mt-1 text-muted-foreground">Urgência: {({urgent:"Declarada como urgente",tomorrow:"Amanhã",flexible:"Sem urgência",unknown:"A combinar"} as const)[context.triageDossier.urgency]}</p>
               {context.modalityGuidance && <p className="mt-1 text-muted-foreground">Modalidade: {context.modalityGuidance}</p>}
               <p className="mt-1 text-muted-foreground">{context.triageDossier.nextStep}</p>
-              {problem.trim() !== (context.initialProblem ?? "").trim() && <p className="mt-2 text-xs text-muted-foreground">A descrição foi alterada. O dossiê inicial será desconsiderado e a equipe receberá o texto revisado.</p>}
             </> : <p className="whitespace-pre-wrap break-words text-muted-foreground">{problem}</p>}
+            {preparedTriage && context.triageDossier && problem.trim() !== (context.initialProblem ?? "").trim() && <p className="mt-2 text-xs text-muted-foreground">A descrição foi alterada. O dossiê inicial será desconsiderado e a equipe receberá o texto revisado.</p>}
             <p className="mt-1 text-xs text-muted-foreground">Prazo: {when}. {context.serviceModality && <>Preferência: {SERVICE_MODALITIES.find(item => item.code === context.serviceModality)?.label}. </>}Use Voltar ao problema para corrigir.</p>
           </details>}
           <div className="rounded-xl border border-border bg-background p-3">

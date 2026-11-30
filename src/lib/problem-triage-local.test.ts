@@ -43,14 +43,22 @@ describe("triagem local sem gateway pago", () => {
     expect(result.dossier.nextStep).toContain("confirmar a modalidade");
   });
 
-  it("só identifica urgência quando o visitante a declara", () => {
+  it("só identifica urgência quando o visitante a declara e respeita a negação", () => {
     expect(triageLocally("Meu notebook não liga hoje, é urgente").dossier.urgency).toBe("urgent");
     expect(triageLocally("Pode verificar amanhã").dossier.urgency).toBe("tomorrow");
     expect(triageLocally("Sem pressa, quando puder").dossier.urgency).toBe("flexible");
+    expect(triageLocally("Meu notebook não liga, sem urgência").dossier.urgency).toBe("flexible");
+    expect(triageLocally("Meu notebook não liga, não é urgente").dossier.urgency).toBe("flexible");
+  });
+
+  it("não classifica câmera fotográfica como CFTV", () => {
+    expect(triageLocally("Minha câmera fotográfica não liga").dossier.equipment).toBe("Câmera");
+    expect(triageLocally("Minha câmera de segurança não grava").dossier.equipment).toBe("CFTV / câmera de segurança");
+    expect(triageLocally("Instalar DVR e NVR").dossier.equipment).toBe("CFTV / câmera de segurança");
   });
 
   it("remove contatos e segredos antes do refinamento opcional por IA", () => {
-    const safe = sanitizeTriageForAI("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com, CPF 123.456.789-00, cartão 4111 1111 1111 1111, Rua das Flores, 123, senha: segredo123");
+    const safe = sanitizeTriageForAI("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com, CPF 123.456.789-00, cartão 4111 1111 1111 1111, Rua das Flores, 123, senha: segredo123, senha de acesso: segredo456");
     expect(safe).toContain("[telefone removido]");
     expect(safe).not.toContain("WhatsApp (");
     expect(safe).toContain("[e-mail removido]");
@@ -58,7 +66,7 @@ describe("triagem local sem gateway pago", () => {
     expect(safe).toContain("[dado de acesso removido]");
     expect(safe).toContain("[cartão removido]");
     expect(safe).toContain("[endereço removido]");
-    expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|4111 1111|Rua das Flores|segredo123/);
+    expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|4111 1111|Rua das Flores|segredo123|segredo456/);
     expect(triageLocally("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com").dossier.summary)
       .not.toMatch(/99999-1234|ana@example/);
   });

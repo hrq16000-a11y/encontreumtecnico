@@ -90,6 +90,32 @@ describe("Localidade do atendimento guiado", () => {
     expect(screen.getByRole("link", {name:/Abrir WhatsApp com mensagem pronta/})).toBeTruthy();
   });
 
+  it("mostra a descrição revisada quando o problema muda e não exibe o dossiê antigo", () => {
+    const context = {
+      mode: "managed" as const,
+      service: "Computadores e notebooks",
+      initialProblem: "Meu celular travou e não abre os aplicativos",
+      draftScope: "portal-home-sintoma" as const,
+      triagePrepared: true,
+      triageDossier: {
+        summary: "Celular com travamentos que impedem abrir aplicativos.",
+        equipment: "Celular / smartphone",
+        symptoms: ["Travamentos ou congelamentos"],
+        urgency: "unknown" as const,
+        nextStep: "A equipe vai revisar o relato e confirmar a modalidade adequada antes de qualquer atendimento.",
+      },
+      modalityGuidance: "A modalidade será confirmada pela equipe após entender o problema.",
+    };
+    render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar ao problema" }));
+    const issue = screen.getByRole("textbox", { name: /Qual problema está acontecendo/i });
+    fireEvent.change(issue, { target: { value: "Meu notebook não liga após uma queda." } });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/i }));
+    expect(screen.getByText("Meu notebook não liga após uma queda.")).toBeTruthy();
+    expect(screen.queryByText("Celular com travamentos que impedem abrir aplicativos.")).toBeNull();
+    expect(screen.getByText(/A descrição foi alterada/)).toBeTruthy();
+  });
+
   it("reaproveita uma localização já escolhida na Home sem perguntar novamente", async () => {
     const { rememberServiceLocality } = await import("@/lib/service-locality");
     rememberServiceLocality({city:"Florianópolis",uf:"SC",neighborhood:"Centro",source:"manual"});

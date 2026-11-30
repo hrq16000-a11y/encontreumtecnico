@@ -30,7 +30,8 @@ const EQUIPMENT_SIGNALS: Array<{ label: string; signals: string[] }> = [
   { label: "Computador", signals: ["computador", "desktop", "pc"] },
   { label: "Impressora", signals: ["impressora", "multifuncional", "scanner"] },
   { label: "Roteador / rede Wi-Fi", signals: ["roteador", "wifi", "wi-fi", "modem"] },
-  { label: "Câmera / CFTV", signals: ["camera", "cftv", "dvr", "nvr"] },
+  { label: "CFTV / câmera de segurança", signals: ["camera de seguranca", "cftv", "dvr", "nvr"] },
+  { label: "Câmera", signals: ["camera"] },
   { label: "Ar-condicionado", signals: ["ar condicionado", "split", "evaporadora", "condensadora"] },
 ];
 
@@ -55,9 +56,9 @@ export function buildLocalTriageDossier(description: string): TriageDossier {
     .map(group => group.label)
     .slice(0, 4);
   const urgency: TriageDossier["urgency"] =
+    /\b(sem pressa|quando puder|sem urgencia|nao e urgente|nao tenho urgencia)\b/.test(text) ? "flexible" :
     /\b(urgente|urgencia|hoje|agora|imediato|imediata)\b/.test(text) ? "urgent" :
-    /\b(amanha)\b/.test(text) ? "tomorrow" :
-    /\b(sem pressa|quando puder|sem urgencia)\b/.test(text) ? "flexible" : "unknown";
+    /\b(amanha)\b/.test(text) ? "tomorrow" : "unknown";
   return {
     summary: sanitizeTriageForAI(description).trim().replace(/\s+/g, " ").slice(0, 180),
     equipment,
@@ -74,7 +75,7 @@ export function sanitizeTriageForAI(description: string): string {
     .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[documento removido]")
     .replace(/(?<!\d)(?:\+?55[\s.-]?)?(?:\(?[1-9]\d\)?[\s.-]?)?9?\d{4}[\s.-]?\d{4}(?!\d)/g, value =>
       value.replace(/\D/g, "").length >= 10 ? "[telefone removido]" : value)
-    .replace(/\b(?:senha|password|token|c[oó]digo de acesso)\s*(?:[:=]|é|são)\s*[^\s,;]+/gi, "[dado de acesso removido]")
+    .replace(/\b(?:senha(?:\s+(?:de|do|da)\s+(?:acesso|login|sistema))?|password|token|c[oó]digo de acesso)\s*(?:[:=]|é|são)\s*[^\s,;]+/gi, "[dado de acesso removido]")
     .replace(/\b(?:\d[ -]?){13,19}\b/g, value => value.replace(/\D/g, "").length >= 13 ? "[cartão removido]" : value)
     .replace(/\b(?:rua|avenida|av\.?|travessa|tv\.?|alameda|rodovia|estrada|praça|praca)\s+[^,\n;]{2,80},?\s*(?:n[ºo\.]?\s*)?\d{1,6}\b/gi, "[endereço removido]")
     .slice(0, 1000);
