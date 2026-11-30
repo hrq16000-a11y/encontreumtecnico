@@ -11,6 +11,9 @@ const EUT_HEADERS = [
 ];
 const EUT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EUT_MAX_ROWS = 20000;
+const EUT_RETRY_KEY = "EUT_CRM_RETRY";
+const EUT_RETRY_MAX_FAILURES = 5;
+const EUT_RETRY_CAP_MINUTES = 60;
 function eutConfig(props) {
   if (props.getProperty("EUT_CRM_ENABLED") !== "true") throw Error("DISABLED");
   const id = props.getProperty("EUT_SPREADSHEET_ID") || "";
@@ -109,6 +112,27 @@ function eutCheckpoint(props) {
   if (!value.asOf || !Number.isFinite(Date.parse(value.asOf)) || !EUT_UUID.test(value.afterId)) throw Error("CHECKPOINT");
   return value;
 }
+// Durable, bounded retry frequency. Keep checkpoint and last error separate;
+// no request contents, credentials or customer identifiers in retry state.
+function eutRetryState(props) {
+  const raw = props.getProperty(EUT_RETRY_KEY);
+  if (!raw) return {failures: 0, notBefore: 0};
+  const state = JSON.parse(raw);
+  if (!state || !Number.isInteger(state.failures) || state.failures < 1 ||
+      state.failures > EUT_RETRY_MAX_FAILURES || !Number.isSafeInteger(state.notBefore) ||
+      state.notBefore < 0) throw Error("RETRY_STATE");
+  return state;
+}
+function eutRecordFailure(props, failures, stage) {
+  const count = Math.min(failures + 1, EUT_RETRY_MAX_FAILURES);
+  const minutes = Math.min(EUT_RETRY_CAP_MINUTES, 5 * Math.pow(2, count - 1));
+  props.setProperty(EUT_RETRY_KEY, JSON.stringify({failures: count, notBefore: Date.now() + minutes * 60000}));
+  props.setProperty("EUT_CRM_LAST_ERROR", stage);
+}
+function eutClearRetry(props) {
+  props.deleteProperty(EUT_RETRY_KEY);
+  props.deleteProperty("EUT_CRM_LAST_ERROR");
+}
 /** Trigger only after explicit authorization, review of Google access/retention,
  * endpoint/secret configuration, and isolated test. No destructive row action. */
 function syncEutCrm() {
@@ -116,10 +140,14 @@ function syncEutCrm() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
   let cfg;
-  let count = 0, skipped = 0;
-  let stage = "CONFIG";
+  let count = 0, skipped = 0, failures = 0;
+  let stage = "RETRY_STATE";
   try {
     if (props.getProperty("EUT_CRM_ENABLED") !== "true") return;
+    const retry = eutRetryState(props);
+    failures = retry.failures;
+    if (Date.now() < retry.notBefore) return; // no Google/API calls during cooldown
+    stage = "CONFIG";
     cfg = eutConfig(props);
     stage = "SHEET_HEADER";
     eutHeader(cfg.id);
@@ -142,19 +170,20 @@ function syncEutCrm() {
       count += plan.write.length; skipped += page.skipped;
       if (page.nextAfterId === null) {
         props.deleteProperty("EUT_CRM_CHECKPOINT");
-        props.deleteProperty("EUT_CRM_LAST_ERROR");
         eutNote(cfg.id, "Ciclo concluído", new Date().toISOString(), "Atualizados: " + count + "; omitidos: " + skipped);
+        eutClearRetry(props);
         return;
       }
       checkpoint = {asOf: page.asOf, afterId: page.nextAfterId};
       props.setProperty("EUT_CRM_CHECKPOINT", JSON.stringify(checkpoint));
     }
-    props.deleteProperty("EUT_CRM_LAST_ERROR");
     eutNote(cfg.id, "Ciclo parcial — continuará", new Date().toISOString(), "Atualizados: " + count + "; omitidos: " + skipped);
+    eutClearRetry(props);
   } catch (_) {
-    // Never include provider errors, request payloads or credentials. Next trigger retries.
-    props.setProperty("EUT_CRM_LAST_ERROR", stage);
-    if (cfg) { try { eutNote(cfg.id, "Falha — próxima execução tentará novamente", new Date().toISOString(), stage); } catch (_) {} }
+    // Never include provider errors, request payloads or credentials.
+    // The next eligible trigger retries after the durable cooldown.
+    eutRecordFailure(props, failures, stage);
+    if (cfg) { try { eutNote(cfg.id, "Falha — retentativa controlada", new Date().toISOString(), stage); } catch (_) {} }
   } finally { lock.releaseLock(); }
 }
 function installEutCrmTrigger() {

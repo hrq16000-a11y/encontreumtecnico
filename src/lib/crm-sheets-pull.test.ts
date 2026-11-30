@@ -117,10 +117,17 @@ function scriptHarness() {
   const writes: Array<{valueInputOption:string,data:Array<{range:string,values:string[][]}>}> = [];
   let failAfterWriting = false;
   let lockAvailable = true;
+  let responseStatus = 200;
+  let clock = now.getTime();
+  class ScriptDate extends Date {
+    constructor() { super(clock); }
+    static now() { return clock; }
+  }
   const setFail = () => {failAfterWriting=true;};
   const source = {rows:[projectCrmSheetRow(row)!],nextAfterId:null,ok:true,version:1,asOf:now.toISOString(),skipped:0};
-  const fetcher = vi.fn(() => ({getResponseCode:()=>200,getContentText:()=>JSON.stringify(source)}));
+  const fetcher = vi.fn(() => ({getResponseCode:()=>responseStatus,getContentText:()=>JSON.stringify(source)}));
   const context = vm.createContext({
+    Date: ScriptDate,
     Sheets: {Spreadsheets: {
       get:()=>({sheets:[{properties:{title:"Solicitações",sheetId:1,gridProperties:{rowCount:1000,columnCount:26}}}]}),
       Values: {
@@ -144,7 +151,9 @@ function scriptHarness() {
     LockService:{getScriptLock:()=>({tryLock:()=>lockAvailable,releaseLock:()=>{}})},
   });
   vm.runInContext(script,context);
-  return {context,cells,properties,writes,source,setFail,fetcher,blockLock:()=>{lockAvailable=false;},run:()=>vm.runInContext("syncEutCrm()",context)};
+  return {context,cells,properties,writes,source,setFail,fetcher,blockLock:()=>{lockAvailable=false;},
+    setResponseStatus:(status:number)=>{responseStatus=status;}, advance:(minutes:number)=>{clock+=minutes*60000;},
+    time:()=>clock, run:()=>vm.runInContext("syncEutCrm()",context)};
 }
 describe("bound Apps Script — retry, idempotency and RAW", () => {
   it("reconciles a lost write acknowledgement without append/duplicate and preserves literal formula text", () => {
@@ -152,7 +161,9 @@ describe("bound Apps Script — retry, idempotency and RAW", () => {
     h.setFail(); h.run();
     expect(h.properties.get("EUT_CRM_LAST_ERROR")).toBe("SHEET_WRITE");
     expect(h.cells.size).toBe(1);
-    h.run();
+    h.run(); // blocked until the retry time, even if the trigger/manual call fires
+    expect(h.fetcher).toHaveBeenCalledTimes(1);
+    h.advance(5); h.run();
     expect(h.cells.size).toBe(1); expect(h.writes).toHaveLength(1);
     expect(h.writes[0].valueInputOption).toBe("RAW");
     expect(h.cells.get(2)?.[7]).toContain("=HYPERLINK");
@@ -166,6 +177,36 @@ describe("bound Apps Script — retry, idempotency and RAW", () => {
     h.cells.set(3,h.cells.get(2)!);
     h.run(); expect(h.properties.get("EUT_CRM_LAST_ERROR")).toBe("SHEET_HEADER");
     expect(h.writes).toHaveLength(2);
+  });
+  it("persists exponential retry cooldown, caps frequency at 60 minutes and resets on success", () => {
+    const h = scriptHarness();
+    h.setResponseStatus(503);
+    const delays = [5, 10, 20, 40, 60, 60];
+    for (const [index, delay] of delays.entries()) {
+      h.run();
+      expect(h.fetcher).toHaveBeenCalledTimes(index + 1);
+      expect(JSON.parse(h.properties.get("EUT_CRM_RETRY")!)).toEqual({
+        failures: Math.min(index + 1, 5), notBefore: h.time() + delay * 60000,
+      });
+      expect(h.properties.get("EUT_CRM_LAST_ERROR")).toBe("PORTAL_READ");
+      expect(h.writes).toHaveLength(0);
+      h.advance(delay - 1); h.run();
+      expect(h.fetcher).toHaveBeenCalledTimes(index + 1);
+      h.advance(1);
+    }
+    h.setResponseStatus(200); h.run();
+    expect(h.fetcher).toHaveBeenCalledTimes(7);
+    expect(h.cells.size).toBe(1);
+    expect(h.properties.has("EUT_CRM_RETRY")).toBe(false);
+    expect(h.properties.has("EUT_CRM_LAST_ERROR")).toBe(false);
+  });
+  it("fails closed on invalid persisted retry state without contacting the portal", () => {
+    const h = scriptHarness();
+    h.properties.set("EUT_CRM_RETRY", '{"failures":999,"notBefore":0}');
+    h.run();
+    expect(h.fetcher).not.toHaveBeenCalled();
+    expect(h.properties.get("EUT_CRM_LAST_ERROR")).toBe("RETRY_STATE");
+    expect(JSON.parse(h.properties.get("EUT_CRM_RETRY")!)).toEqual({failures:1,notBefore:h.time()+5*60000});
   });
   it("does not read the portal when disabled or another process holds the lock", () => {
     const h=scriptHarness(); h.properties.set("EUT_CRM_ENABLED","false"); h.run();
