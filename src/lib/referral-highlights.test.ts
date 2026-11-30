@@ -4,6 +4,7 @@ import { rankTechniciansByDeclaredArea } from "./technician-local-ranking";
 
 const sql = readFileSync("docs/sql/eut-public-referral-highlights-20261110.sql", "utf8");
 const migration = readFileSync("supabase/migrations/20261130120000_eut_referral_benefits_3_7_1.sql", "utf8");
+const dashboardMigration = readFileSync("supabase/migrations/20261130143000_eut_referral_dashboard_metrics_20261130.sql", "utf8");
 
 describe("destaque por indicações confirmadas, sem comissão financeira", () => {
   it("retorna somente IDs públicos aprovados, nunca relações pessoais", () => {
@@ -40,6 +41,24 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       "cron.schedule",
     ]) expect(migration).toContain(item);
     expect(migration).not.toMatch(/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+public\.eut_referral_benefits\s+TO\s+(?:anon|authenticated)/i);
+  });
+
+  it("registra visitas somente após consentimento e sem identificadores pessoais", () => {
+    for (const item of [
+      "public.eut_technician_invite_clicks",
+      "visitor_hash",
+      "md5(_visitor_token::text",
+      "ON CONFLICT (inviter_user_id, clicked_on, visitor_hash) DO NOTHING",
+      "eut_record_technician_invite_click",
+      "RETURN true",
+      "REVOKE ALL ON TABLE public.eut_technician_invite_clicks",
+      "GRANT EXECUTE ON FUNCTION public.eut_record_technician_invite_click(text, uuid) TO anon, authenticated",
+      "invite_clicks_30d",
+      "interval '30 days'",
+      "eut-referral-click-retention",
+      "90 days",
+    ]) expect(dashboardMigration).toContain(item);
+    expect(dashboardMigration).not.toMatch(/inet_client_addr|inet_client_port|user_agent|phone|email/i);
   });
 
   it("prioriza primeiro bairro e município, mesmo com selo de indicação", () => {

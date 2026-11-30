@@ -10,6 +10,7 @@ on:
       - 'src/lib/technician-local-ranking.ts'
       - 'docs/sql/eut-public-referral-highlights-20261110.sql'
       - 'supabase/migrations/20261130120000_eut_referral_benefits_3_7_1.sql'
+      - 'supabase/migrations/20261130143000_eut_referral_dashboard_metrics_20261130.sql'
       - 'src/integrations/supabase/types.ts'
       - 'src/routes/area-tecnico.tsx'
       - '.github/workflows/eut-referral-missions.yml'
@@ -43,15 +44,22 @@ jobs:
           const src=path=>readFileSync(path,'utf8');
           const invite=src('src/routes/convite.$codigo.tsx');
           const mission=src('src/components/technician-missions.tsx');
+          const dashboardMigration=src('supabase/migrations/20261130143000_eut_referral_dashboard_metrics_20261130.sql');
           const tech=src('src/routes/area-tecnico.tsx');
-          for (const term of ['CODE_PATTERN.test(codigo)', 'sessionStorage.setItem("eut-pending-technician-invite", codigo)', 'to: "/entrar"', 'noindex, nofollow']) {
+          for (const term of ['CODE_PATTERN.test(codigo)', 'sessionStorage.setItem("eut-pending-technician-invite", codigo)', 'to: "/entrar"', 'noindex, nofollow', 'discoveryAnalyticsAllowed()', 'eut_record_technician_invite_click']) {
             if(!invite.includes(term))throw Error('Invite route missing required behavior: '+term);
+          }
+          for (const term of ['invite_clicks_30d', 'confirmed_referrals', 'progress_in_group', 'remaining_to_next_reward', 'benefits']) {
+            if(!dashboardMigration.includes(term))throw Error('Server dashboard metric missing: '+term);
           }
           for (const term of [
             'eut_my_referral_dashboard', 'eut_accept_technician_invite',
             'eut-pending-technician-invite','Confirmar convite recebido','Não aceitar',
             'navigator.clipboard.writeText','invited_public_profiles',
-            'profile_published','online_recent','não existe bônus financeiro'
+            'invite_clicks_30d','confirmed_referrals','progress_in_group',
+            'remaining_to_next_reward','benefits','três novos técnicos confirmados',
+            'Visitas únicas','profile_public_eligible',
+            'profile_published','online_recent','Não há bônus financeiro'
           ]) {
             if(!mission.includes(term))throw Error('Missions contract missing: '+term);
           }
