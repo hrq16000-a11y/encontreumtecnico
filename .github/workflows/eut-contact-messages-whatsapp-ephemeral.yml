@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/sql/eut-contact-messages-whatsapp-proposal-20261129.sql'
+      - 'docs/sql/eut-contact-messages-handoff-attempt-proposal-20261130.sql'
       - 'docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-*.sql'
       - 'src/lib/assistance-intent.ts'
       - 'src/components/assistance-funnel.tsx'
@@ -52,3 +53,7 @@ jobs:
         run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-contact-messages-whatsapp-proposal-20261129.sql
       - name: Validate old and new contracts, RLS and exact protocol
         run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-assertions-20261129.sql
+      - name: Execute handoff proposal ONLY in disposable localhost database
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/eut-contact-messages-handoff-attempt-proposal-20261130.sql
+      - name: Validate scoped write-once handoff and unchanged RLS
+        run: psql -X -v ON_ERROR_STOP=1 -f docs/sql/tests/eut-contact-messages-whatsapp-ephemeral-handoff-20261130.sql
