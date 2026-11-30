@@ -526,6 +526,13 @@ html {
  * Keep parent hit targets and card geometry stable; move only decorative children.
  * Profile section rules use scroll timelines when supported and remain static otherwise.
  */
+/* The historical lift remains available elsewhere, including frozen surfaces.
+ * On these official surfaces it must not shift a clickable card or its descendants. */
+[data-eut-directory-motion="card"].eut-card-lift:hover,
+[data-eut-profile-motion="section"].eut-card-lift:hover {
+  transform: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-eut-directory-motion="card"] [data-eut-directory-motion-avatar],
   [data-eut-directory-motion="card"] [data-eut-directory-motion-arrow],

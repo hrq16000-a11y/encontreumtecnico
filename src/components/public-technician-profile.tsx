@@ -154,7 +154,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
               <p className="mt-4 max-w-xl text-sm leading-5 text-white/80">Conte o que aconteceu. Não precisa saber o nome técnico do serviço.</p>
               <div className="mt-3 grid w-full gap-2 sm:flex sm:flex-wrap">
                 <button type="button" data-eut-profile-motion="action" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })}
-                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
+                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[background-color,box-shadow] duration-200 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
                   Descrever meu problema <ArrowUpRight aria-hidden="true" data-eut-profile-motion-arrow className="h-4 w-4 motion-reduce:transform-none motion-reduce:transition-none" />
                 </button>
                 <a href="#servicos"
@@ -210,10 +210,10 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
             ...(operations ? [{ href: "#condicoes", label: "Condições", icon: Navigation }] : []),
             { href: "#sobre", label: "Sobre", icon: BadgeInfo },
           ]).map(({ href, label, icon: Icon }) => (
-            <a key={href} href={href} className="group flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 sm:min-h-16 sm:gap-2.5 sm:rounded-2xl sm:py-3 text-sm font-bold text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
+            <a key={href} href={href} className="group flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 sm:min-h-16 sm:gap-2.5 sm:rounded-2xl sm:py-3 text-sm font-bold text-foreground shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9 sm:rounded-xl"><Icon aria-hidden="true" className="h-[18px] w-[18px]" /></span>
               <span className="min-w-0 flex-1 break-words">{label}</span>
-              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-primary/60 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none md:block" />
+              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-primary/60 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:duration-150 md:block" />
             </a>
           ))}
         </nav>
@@ -269,7 +269,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                         onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name, service: label })}
                         aria-label={`Solicitar atendimento para ${label}`}
                         data-eut-profile-motion="service"
-                        className="group flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 p-3.5 text-left text-sm font-medium leading-5 text-foreground transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
+                        className="group flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 p-3.5 text-left text-sm font-medium leading-5 text-foreground transition-[border-color,background-color] duration-200 hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
                         <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1 break-words">{label}</span>
                         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary">Pedir <ArrowUpRight aria-hidden="true" data-eut-profile-motion-arrow className="h-4 w-4" /></span>

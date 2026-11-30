@@ -145,7 +145,7 @@ export function TechnicianSearchCard({ technician: t, categories, services, loca
         </div>
 
         <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4 text-sm font-bold text-primary">
-          <span className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none">
+          <span className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm">
             Ver perfil completo <ArrowUpRight data-eut-directory-motion-arrow className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
