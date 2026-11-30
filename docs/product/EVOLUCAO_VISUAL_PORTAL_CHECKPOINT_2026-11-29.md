@@ -459,3 +459,19 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 - O limite Vercel HTTP 402 api-deployments-free-per-day registrado na #630 permanece uma restrição operacional até nova consulta; não contornar por outra equipe/plano.
 - Próxima sequência: manter M3 (páginas editoriais/descoberta) e M4 (funis/áreas privadas) subordinadas às frentes atuais, sem duplicar código já publicado ou trabalho paralelo. As sete rodadas executivas continuam abertas.
 
+
+
+## Atualização de continuidade — M2 reconciliada, preview bloqueado (30/11/2026 BRT)
+
+### Feito
+- Main de referência atualizada para e25c76ceb1e137877e21ee5b5502236b57f28a13, incorporando a documentação paralela #637/#639. A branch M2 foi reconciliada por merge commit de dois pais: 40b421a27969b3689d75e07d2619774b85aeb7c6 (primeiro pai 4dc55ed90ec9b0dda0d5596fd50040c919b18ef4, segundo pai main e25c76ceb1e137877e21ee5b5502236b57f28a13). Compare atual: 2 commits à frente, 0 atrás; seis arquivos de escopo M2 preservados.
+- PR #638 continua aberta e aponta para main e25c76ceb1e137877e21ee5b5502236b57f28a13. CI do HEAD anterior 4dc55ed9 terminou com 13 checks SUCCESS e 2 skipped. No novo HEAD 40b421a2, 16 checks foram iniciados; no snapshot, 3 concluídos (process SUCCESS, CodeRabbit skipped, Supabase Preview skipped) e 13 em andamento. Não declarar a nova base homologada antes da conclusão.
+- Preview Vercel foi tentado no SHA original M2 4dc55ed9. O primeiro deployment dpl_83AzAokzGmRSbNoV9U76mKgknfKM foi CANCELED pelo Ignored Build Step porque a mensagem original não correspondia a release:/[publish]. Não foi READY nem serviu para QA.
+- Uma segunda tentativa explícita de preview para o HEAD reconciliado 40b421a2 foi bloqueada por HTTP 402 payment_required, recurso api-deployments-free-per-day, retryAfter 86400s (limite diário superior a 100). Não houve criação de deployment para o SHA 40b421a2. Nenhuma CLI local/checkout autenticado disponível para fallback equivalente; não alterar plano/equipe/segurança nem contornar quota.
+- Produção permanece V4.2a READY 689aaf980e4dfb636696f0859707bf333e62300d, deployment dpl_63jvi88zWn5hgCFq4oCH5Soze4fe. Rollback preservado V4.1 READY 7caa7bda8a4c358661924ff805a4fed772cdcf84, deployment dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L. Nenhum deployment de produção foi criado ou promovido.
+ 
+### Pendente / gate obrigatório
+- QA visual da M2 em preview real: 390/768/1440, hover fine-pointer, toque, teclado/foco, prefers-reduced-motion, scroll e ausência de overflow/regressão. Sem preview READY, esta homologação não foi realizada.
+- Não integrar #638 à main nem publicar em produção antes de resolver a quota por via administrativa normal, obter preview permitido e concluir QA visual. Não promover main integral nem interferir em #630, #616, #619, #555 ou #595.
+- Após quota liberar: reconsultar main/PR/READY; criar preview para o HEAD final; validar apenas o escopo M2; concluir CI; integrar #638; transportar exclusivamente os três arquivos runtime da M2 sobre o Production READY vigente, preservando docs e demais releases; publicar e confirmar alias/READY/rollback.
+- M3 (editoriais/descoberta) e M4 (funis/áreas privadas) continuam planejadas, subordinadas às frentes existentes. As sete macro-rodadas executivas permanecem abertas.

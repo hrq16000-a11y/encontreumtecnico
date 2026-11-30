@@ -38,3 +38,9 @@
 - Verificação: `bun run test` → 183 arquivos, 929 testes aprovados, 75,11s. Observabilidade existente: último sinal `build OK`. Sem build manual, dados reais enviados ou publicação.
 - Root AGENTS acima do orçamento: instruções existentes preservadas; referência complementar em `docs/AGENTS.md`, vinculação no root depende de espaço autorizado.
 - GitHub: HEAD público consultado; commit/push e sincronização do documento não confirmados.
+
+## 2026-11-30 — Conciliação M2 e bloqueio de preview
+
+- Reconciliada a PR #638 com a main e25c76ceb1e137877e21ee5b5502236b57f28a13 por merge commit 40b421a27969b3689d75e07d2619774b85aeb7c6; escopo de seis arquivos preservado.
+- CI anterior da M2: 13 SUCCESS + 2 skipped; checks no HEAD reconciliado reexecutando no snapshot.
+- Preview inicial cancelado pelo Ignored Build Step; tentativa subsequente bloqueada pela quota Vercel HTTP 402 api-deployments-free-per-day (retry 86400s). Sem preview READY, sem QA visual e sem publicação de produção. Produção V4.2a e rollback V4.1 permanecem intactos.
