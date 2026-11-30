@@ -108,9 +108,14 @@ async function fixture(adminToken,group,offset) {
     sql("INSERT INTO public.legacy_review_profiles(source_key,wp_post_id,wp_user_id,kind,slug,title,source_status,review_status,demo_candidate) VALUES ('wordpress_20261108',:'id'::bigint,:'id'::bigint,'candidate',:'slug',:'name','publish','pending_review',false);",{id:String(id),slug:"qa-bulk-"+id,name});
   }
   phase="seed "+group+" registry RPC";
-  const registry=await get(adminToken,"eut_admin_technician_record_save",saveArgs("manual","manual:qa-bulk-"+group.toLowerCase(),names.registry,"QA fixture local"));
+  const nextCategory=sql("SELECT slug FROM public.eut_service_categories WHERE active AND slug<>:'category' ORDER BY slug LIMIT 1;",{category});
+  const cityId=Number(sql("SELECT id::text FROM public.eut_ibge_municipalities WHERE uf='PR' AND name='Curitiba' LIMIT 1;"));
+  check(!!nextCategory&&Number.isSafeInteger(cityId)&&cityId>0,"Active classification/locality fixture absent");
+  const fixtureArgs=saveArgs("manual","manual:qa-bulk-"+group.toLowerCase(),names.registry,"QA fixture local");
+  Object.assign(fixtureArgs._payload,{category_slugs:[category],service_slugs:[service],city_ibge_id:cityId,ddd:"41",region_approx:"Curitiba",service_modalities:["remote"]});
+  const registry=await get(adminToken,"eut_admin_technician_record_save",fixtureArgs);
   check(registry.ok===true&&registry.created===true,"Registry fixture not created");
-  return {prefix,names,portalId,legacyId,importId,registryId:registry.technician_id};
+  return {prefix,names,portalId,legacyId,importId,registryId:registry.technician_id,category,service,nextCategory,cityId};
 }
 function checkPortal(f,status) {
   check(sql("SELECT status::text FROM public.technicians WHERE id=:'id'::uuid;",{id:f.portalId})===status,"Portal persisted state differs");
@@ -121,11 +126,12 @@ function checkLegacy(f,state) {
 async function select(page,names) {
   for(const name of names) await page.getByRole("checkbox",{name:"Selecionar "+name,exact:true}).check();
 }
-async function runBulk(page,action,reason,confirmed,uncertain,skipped) {
+async function runBulk(page,action,reason,confirmed,uncertain,skipped,category) {
   const controls=page.getByRole("group",{name:"Ações em massa",exact:true});
   await controls.getByRole("button",{name:action}).click();
   const preview=page.getByRole("list",{name:"Prévia das fichas selecionadas"});
   await preview.waitFor({state:"visible"});
+  if(category) await page.getByLabel("Categoria a acrescentar").selectOption(category);
   await page.getByLabel("Motivo administrativo (obrigatório para cada alteração)").fill(reason);
   page.once("dialog",d=>d.accept());
   await page.getByRole("button",{name:"Confirmar ação em lote",exact:true}).click();
@@ -229,6 +235,34 @@ async function run() {
         verifyAudit(admin,f.portalId,importReason,0);
         await noOverflow(p);
         await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
+        phase="category addition "+width;
+        await select(p,[f.names.registry,f.names.import,f.names.portal,f.names.legacy]);
+        const categoryReason="QA local classification "+width;
+        report=await runBulk(p,/Acrescentar categoria/,categoryReason,2,0,2,f.nextCategory);
+        const categorized=await registryExact(adminSession.token,f.names.registry,f.registryId);
+        const categorizedImport=await registryExact(adminSession.token,f.names.import,imported[0].technician_id);
+        check(JSON.stringify(categorized.category_slugs)===JSON.stringify([f.category,f.nextCategory]),"Manual classification replaced or missing");
+        check(JSON.stringify(categorized.service_slugs)===JSON.stringify([f.service])&&categorized.city_ibge_id===f.cityId&&categorized.ddd==="41"&&categorized.region_approx==="Curitiba","Existing fields not preserved");
+        check(categorized.admin_active===false&&!categorized.archived&&categorized.contact_last4===null,"Inactive registry or contact changed");
+        check(JSON.stringify(categorizedImport.category_slugs)===JSON.stringify([f.nextCategory])&&categorizedImport.service_slugs.length===0&&categorizedImport.admin_active===true&&categorizedImport.contact_last4===null,"Imported active registry not preserved");
+        check(sql("SELECT array_to_string(service_modalities,',') FROM eut_moderation.admin_technician_records WHERE id=:'id'::uuid;",{id:f.registryId})==="remote","Declared modality changed");
+        check(sql("SELECT count(*) FROM eut_moderation.admin_technician_record_contacts WHERE record_id IN (:'id'::uuid,:'imported'::uuid);",{id:f.registryId,imported:categorizedImport.technician_id})==="0","Unexpected contact created");
+        checkPortal(f,"aprovado");checkLegacy(f,"pendente");
+        const auditedReason=categoryReason+" — acrescentar categoria "+f.nextCategory;
+        verifyAudit(admin,f.registryId,auditedReason,1);verifyAudit(admin,categorizedImport.technician_id,auditedReason,1);
+        verifyAudit(admin,f.portalId,auditedReason,0);verifyAudit(admin,"wordpress_20261108:"+f.legacyId,auditedReason,0);
+        await noOverflow(p);
+        await report.getByRole("button",{name:"Dispensar resultado",exact:true}).click();
+        phase="duplicate classification no-op "+width;
+        await select(p,[f.names.registry,f.names.import]);
+        await p.getByRole("group",{name:"Ações em massa",exact:true}).getByRole("button",{name:/Acrescentar categoria/}).click();
+        await p.getByLabel("Categoria a acrescentar").selectOption(f.nextCategory);
+        await p.getByLabel("Motivo administrativo (obrigatório para cada alteração)").fill("QA duplicate classification");
+        check(await p.getByRole("button",{name:"Confirmar ação em lote",exact:true}).isDisabled(),"Duplicate category still executable");
+        check(await p.getByText(/Já possui esta categoria/).count()===2,"Duplicate preview absent");
+        verifyAudit(admin,f.registryId,"QA duplicate classification — acrescentar categoria "+f.nextCategory,0);
+        await p.getByRole("button",{name:"Limpar seleção",exact:true}).click();
+        console.log("TECHNICIAN_CATEGORY_PASS width="+width+" writes=2 skipped=2 duplicate_noop=true exact_fields=true modality_preserved=true audit_exact=true");
         if(width===390) {
           phase="stale revision and no retry";
           await select(p,[f.names.registry]);
@@ -247,7 +281,7 @@ async function run() {
         await waitText(p.getByRole("button",{name:"Entrar QA",exact:true}));
         check(sql("SELECT count(*) FROM auth.sessions WHERE id=:'id'::uuid;",{id:browserSession.id})==="0","Session not revoked by logout");
         check(q.external.length===0&&q.errors.length===0,"Browser external requests or JS errors");
-        console.log("TECHNICIAN_BULK_PASS width="+width+" real_auth=true mixed_archive=3 mixed_restore=3 import=1 skipped=1 exact_readback=true audit_exact=true logout=true external=0 overflow=0");
+        console.log("TECHNICIAN_BULK_PASS width="+width+" real_auth=true mixed_archive=3 mixed_restore=3 import=1 category=2 skipped=3 exact_readback=true audit_exact=true logout=true external=0 overflow=0");
       } finally { await q.ctx.close(); }
     }
   } finally { await browser.close(); }

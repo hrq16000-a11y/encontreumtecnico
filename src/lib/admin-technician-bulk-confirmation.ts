@@ -74,6 +74,7 @@ type RegistryReadback = {
 export async function verifyTechnicianRegistryBulk(
   readPage: (offset: number) => Promise<unknown>,
   expected: { id: string; sourceId: string; origin: string; archived: boolean; active: boolean; revision: string },
+  verifyFields?: (row: unknown) => boolean,
 ): Promise<boolean> {
   if (!UUID.test(expected.id) || !expected.revision || !Number.isFinite(Date.parse(expected.revision))) return false;
   for (let offset = 0; offset <= 100_000; offset += 100) {
@@ -83,7 +84,7 @@ export async function verifyTechnicianRegistryBulk(
       item.technician_id === expected.id));
     if (row) return row.source_id === expected.sourceId && row.origin === expected.origin &&
       row.archived === expected.archived && row.admin_active === expected.active &&
-      row.updated_at === expected.revision;
+      row.updated_at === expected.revision && (!verifyFields || verifyFields(row));
     if (page.length < 100) return false;
   }
   return false;
