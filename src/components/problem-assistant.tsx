@@ -1,6 +1,7 @@
 import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
-import { useEffect, useState } from "react";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, LoaderCircle, Sparkles } from "lucide-react";
+import { triageLocally } from "@/lib/problem-triage-local";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { useServerFn } from "@tanstack/react-start";
 import { triageProblem, type TriageResult } from "../lib/problem-triage.functions";
@@ -14,6 +15,15 @@ import type { ActiveService } from "@/hooks/use-active-services";
 
 import { expandedLocalTriage } from "@/lib/technical-expansion";
 import { suggestServiceModality } from "@/lib/service-modality-contract";
+
+const PROBLEM_EXAMPLES = [
+  "Meu celular travou",
+  "Meu computador está lento",
+  "Minha impressora não funciona",
+  "Minha internet está caindo",
+  "Preciso instalar um equipamento",
+  "Preciso de suporte para minha empresa",
+] as const;
 
 export function ProblemAssistant({ categories, services, catalogLoading, homeArea }: {
   categories: readonly ActiveCategory[]; services: readonly ActiveService[];
@@ -33,6 +43,8 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
   }, [draftReady, description]);
   const [result, setResult] = useState<TriageResult | null>(null);
   const [pendingHandoff, setPendingHandoff] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const processing = loading || pendingHandoff;
 
   const candidate: TriageHomeArea = result?.ok ? triageAreaCandidate(result, description, homeArea) : { city: "", uf: "" };
   const resolveCity = Boolean(candidate.city && !candidate.uf);
@@ -58,19 +70,27 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
     setPendingHandoff(false);
   }, [pendingHandoff, result, handoff, preparing, description]);
 
+  function updateDescription(value: string) {
+    setResult(null);
+    setPendingHandoff(false);
+    saveUiTextDraft("problem", { description: value });
+    setDescription(value);
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (description.trim().length < 10) {
       setResult({ ok: false, error: "Descreva o problema com pelo menos 10 caracteres." });
       return;
     }
-    if (loading || catalogLoading) return;
+    if (processing || catalogLoading) return;
     trackDiscoveryEvent("triage_started");
     setLoading(true);
     setPendingHandoff(false);
     setResult(null);
     try {
-      const r = expandedLocalTriage(description, categories) ?? await triage({ data: { description } });
+      const r = expandedLocalTriage(description, categories) ??
+        await triage({ data: { description } }).catch(() => triageLocally(description));
       setResult(r);
       if (r.ok) {
         trackDiscoveryEvent("triage_completed");
@@ -90,49 +110,66 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
         <Sparkles className="h-5 w-5" aria-hidden="true" />
         <span className="text-xs font-bold uppercase tracking-wider">Assistente inteligente de atendimento</span>
       </div>
-      <h2 className="mt-2 text-lg font-bold text-card-foreground">Conte o que está acontecendo</h2>
+      <h2 className="mt-2 text-xl font-bold tracking-tight text-card-foreground sm:text-2xl">Qual problema você precisa resolver hoje?</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Explique com suas palavras. Vamos organizar sua necessidade e preparar o atendimento.
+        Conte o que está acontecendo. Vamos organizar sua necessidade e preparar o atendimento.
       </p>
       {!draftReady ? (
         <p role="status" aria-live="polite" aria-busy="true" className="mt-4 rounded-md bg-muted p-4 text-sm text-muted-foreground">
           Recuperando sua descrição…
         </p>
       ) : (
-        <form onSubmit={onSubmit} className="mt-4 rounded-2xl border border-input bg-background p-3 shadow-inner">
+        <form onSubmit={onSubmit} aria-busy={processing} className="mt-4 rounded-2xl border border-input bg-background p-3 shadow-sm focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 motion-safe:transition-colors sm:p-4">
           <label htmlFor="descricao-problema" className="sr-only">Descrição do problema</label>
           <textarea
             id="descricao-problema"
+            ref={inputRef}
             value={description}
-            disabled={loading}
-            onChange={(e) => {
-              setResult(null);
-              setPendingHandoff(false);
-              saveUiTextDraft("problem", { description: e.target.value });
-              setDescription(e.target.value);
-            }}
+            disabled={processing}
+            aria-describedby="descricao-problema-privacidade"
+            onChange={(e) => updateDescription(e.target.value)}
             required
             minLength={10}
             maxLength={1000}
             rows={3}
             placeholder="Ex.: Meu celular travou, não abre os aplicativos e preciso de ajuda…"
-            className="min-h-28 w-full resize-y border-0 bg-transparent p-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+            className="min-h-28 max-h-60 w-full resize-y overflow-y-auto border-0 bg-transparent p-2 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 supports-[field-sizing:content]:resize-none supports-[field-sizing:content]:[field-sizing:content]"
           />
           <div className="mt-2 flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-muted-foreground">
+            <p id="descricao-problema-privacidade" className="text-xs leading-5 text-muted-foreground">
               Não inclua senhas, CPF, cartão ou endereço completo.
             </p>
-            <button
-              type="submit"
-              disabled={loading || catalogLoading || description.trim().length < 10}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
-            >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              {loading ? "Preparando…" : pendingHandoff ? "Organizando atendimento…" : "Preparar atendimento"}
-              {!loading && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-            </button>
+            <div className="shrink-0">
+              <button
+                type="submit"
+                disabled={processing || catalogLoading || description.trim().length < 10}
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground motion-safe:transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+              >
+                {processing ? <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                {loading ? "Preparando…" : pendingHandoff ? "Organizando atendimento…" : "Preparar atendimento"}
+                {!processing && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
           </div>
         </form>
+      )}
+
+      {draftReady && !description.trim() && !processing && (
+        <div className="mt-4" role="group" aria-label="Exemplos de problemas">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">Experimente começar assim:</p>
+          <div className="flex flex-wrap gap-2">
+            {PROBLEM_EXAMPLES.map(example => (
+              <button key={example} type="button"
+                className="min-h-10 rounded-full border border-border bg-background px-3 py-2 text-left text-xs font-medium text-card-foreground motion-safe:transition-colors hover:border-primary hover:text-primary active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                onClick={() => {
+                  updateDescription(example);
+                  inputRef.current?.focus();
+                }}>
+                {example}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {draftReady && <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">

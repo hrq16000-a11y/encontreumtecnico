@@ -5,3 +5,8 @@
 - Keep the owner’s original specification verbatim in the contract appendix; add implementation evidence and actual paths outside that appendix so future audits preserve the source.
 
 - LP3: `docs/LP3_HOME_CONGELADA.md`. Snapshot visual congelado; não alterar a rota nem seu namespace em evoluções de Home, salvo autorização expressa ou segurança/obrigação legal.
+
+
+- Checkpoint Git/ecossistema atualizado em 30/11/2026: [ECOSSISTEMA_GIT_CHECKPOINT_2026-11-30.md](product/ECOSSISTEMA_GIT_CHECKPOINT_2026-11-30.md). Consultar este delta antes de retomar #595/#616/#619/#630/#641/#643/#664/#666; confirmar sempre HEAD/CI/deployment atuais.
+
+- Checkpoint operacional de continuidade (30/11/2026, 16:52 BRT): [EXECUCAO_CONTINUIDADE_2026-11-30_1652.md](product/EXECUCAO_CONTINUIDADE_2026-11-30_1652.md). Atualizar os HEADs/CI/Preview antes de qualquer ação; o documento não substitui os contratos e runbooks.

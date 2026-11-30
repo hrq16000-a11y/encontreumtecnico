@@ -152,7 +152,7 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
       render(<PublicTechnicianProfile technician={profile} />);
       fireEvent.click(screen.getByRole("button", { name: "Copiar link do perfil" }));
       await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://www.encontreumtecnico.com.br/tecnicos/jefferson-santana"));
-      expect(screen.getByRole("status").textContent).toMatch(/Link público copiado/);
+      await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/Link público copiado/));
     } finally {
       window.history.replaceState(null, "", previousUrl);
       if (previousClipboard) Object.defineProperty(navigator, "clipboard", previousClipboard);
@@ -197,7 +197,7 @@ describe("Perfil técnico premium sem prova social fabricada", () => {
       await waitFor(() => expect(writeText).toHaveBeenCalledWith(
         "https://www.encontreumtecnico.com.br/tecnicos/jefferson-santana",
       ));
-      expect(screen.getByRole("status").textContent).toContain("Link público copiado");
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Link público copiado"));
     } finally {
       if (previousShare) Object.defineProperty(navigator, "share", previousShare);
       else Reflect.deleteProperty(navigator, "share");

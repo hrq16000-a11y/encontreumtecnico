@@ -98,3 +98,32 @@ describe("contexto privado e limites do CRM", () => {
     expect(lead!.message).toContain("a".repeat(1400));
   });
 });
+
+
+describe("detalhes declarados do dossiê oficial", () => {
+  const dossier = {summary:"Impressora não imprime.",equipment:"Impressora",symptoms:["Falha de impressão"],urgency:"unknown" as const,nextStep:"Revisar relato."};
+  const problem = "Minha impressora Epson L3250 não imprime; erro: E-01; contexto: empresa.";
+  it("registra os detalhes separados só quando o fluxo oficial opta por eles", () => {
+    const legacy = buildAssistanceLead({...data,mode:"managed",problem,triageDossier:dossier})!;
+    const lead = buildAssistanceLead({...data,mode:"managed",problem,triageDossier:dossier,includeDeclaredTriageDetails:true})!;
+    expect(legacy.message).not.toContain("Marca relatada:");
+    expect(lead.message).toContain("Marca relatada: Epson");
+    expect(lead.message).toContain("Modelo relatado: L3250");
+    expect(lead.message).toContain("Erro relatado: E-01");
+    expect(lead.message).toContain("Contexto relatado: Empresarial");
+    expect(lead.message).toContain(problem);
+    expect(Object.keys(lead)).toEqual(Object.keys(legacy));
+  });
+  it("não torna inválido um registro válido próximo ao limite canônico", () => {
+    const filled = {...data,mode:"managed" as const,service:"s".repeat(100),when:"w".repeat(80),city:"c".repeat(80),neighborhood:"b".repeat(80),
+      technicianName:"n".repeat(100),technicianId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00",
+      triageDossier:{...dossier,summary:"x".repeat(180),equipment:"y".repeat(180),symptoms:Array(4).fill("z".repeat(180)),nextStep:"q".repeat(180)}};
+    const minimum = buildAssistanceLead({...filled,problem:problem+"; a"})!;
+    const padding = 2970 - Array.from(minimum.message).length;
+    const text = problem+"; "+"a".repeat(padding+1);
+    expect(text.length).toBeLessThanOrEqual(1400);
+    const original = buildAssistanceLead({...filled,problem:text})!;
+    expect(Array.from(original.message).length).toBe(2970);
+    expect(buildAssistanceLead({...filled,problem:text,includeDeclaredTriageDetails:true})?.message).toBe(original.message);
+  });
+});
