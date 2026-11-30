@@ -1,6 +1,7 @@
 import { serviceSlug } from "./service-taxonomy";
 import { normalizeChoice } from "./searchable-options";
 import {
+  buildLocalTriageDossier,
   discoverySignalCategories,
   extractDeclaredLocation,
   type LocalTriage,
@@ -279,6 +280,7 @@ export function expandedLocalTriage(
     category,
     ...extractDeclaredLocation(description),
     keywords: [],
+    dossier: buildLocalTriageDossier(description),
     reason:
       category === "Todas"
         ? "Não há uma especialidade ativa única para este problema. Escolha o serviço ou peça orientação."
