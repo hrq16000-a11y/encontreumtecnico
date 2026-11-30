@@ -8,3 +8,5 @@
 
 
 - Checkpoint Git/ecossistema atualizado em 30/11/2026: [ECOSSISTEMA_GIT_CHECKPOINT_2026-11-30.md](product/ECOSSISTEMA_GIT_CHECKPOINT_2026-11-30.md). Consultar este delta antes de retomar #595/#616/#619/#630/#641/#643/#664/#666; confirmar sempre HEAD/CI/deployment atuais.
+
+- Checkpoint operacional de continuidade (30/11/2026, 16:52 BRT): [EXECUCAO_CONTINUIDADE_2026-11-30_1652.md](product/EXECUCAO_CONTINUIDADE_2026-11-30_1652.md). Atualizar os HEADs/CI/Preview antes de qualquer ação; o documento não substitui os contratos e runbooks.
