@@ -441,3 +441,21 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 - Micro-rodada M1: somente integração à main após CI do HEAD escopado e rechecagem de base. Antes de publicar runtime, homologação visual 390/768/1440, toque, teclado, reduced-motion, scroll sem bloqueio, ausência de overflow e sem regressão material de performance; release seletiva sobre READY então vigente, rollback saudável, coordenada com #630/#616/#619 (não promover main inteira).
 - Sequência: M2 diretório/cartões e perfis, apenas após identificar delta real (paridade V4.2b já demonstrada); M3 páginas editoriais/descoberta e navegação, após V4.3 e validação factual; M4 estados de funis, áreas autenticadas/admin após publicação/homologação própria, sem animar operações frequentes. Usar referências como método, não redesenhar tudo; cada rodada atualiza este registro, preserva as LPs congeladas e não reabre frentes encerradas.
 - #555 2/2 checks SUCCESS, 10/10 testes R3, 1.358/1.358 em 239 arquivos, build aprovado no HEAD `0a3099f1`; permanece Draft e desativada. #630 9/9 históricos, sem promoção antes de QA e H4C. #616/#619 checks verdes, QA/persistência autenticada pendente. #595 backup/restauração e paridade, E2.2 ativação pendente. Sete rodadas executivas continuam abertas; M1 é recorte de V4.5, não rodada executiva extra.
+
+
+## V4.5-M2 — Diretório e perfis públicos (30/11/2026 BRT)
+
+### FEITO — candidata Git
+- Base atualizada para main 99fbbe326dbf08a5d0a92224baffacbfadb7b2d1, incorporando a PR #636 do assistente de triagem. Compare 1c5a50f4...99fbbe confirmou um commit adicional e três arquivos próprios (#636); nenhum dos seis arquivos M2 colide com essa integração. Branch feat/eut-v45-m2-directory-profile-motion-20261130 avançada por fast-forward para essa main, sem force-push.
+- Production READY observado permanece 689aaf980e4dfb636696f0859707bf333e62300d; release triage #630 segue aberta e isolada em 13 arquivos próprios. #616/#619 seguem candidatas independentes e não foram alteradas.
+- Delta real confirmado: TechnicianSearchCard já possuía elevação do cartão, mas sem coordenação interna do avatar/ícone/seta; PublicTechnicianProfile já tinha ações e seções, sem marcadores de leitura por scroll. Não foi refeito o diretório ou o perfil.
+- Implementação isolada em src/components/technician-search-card.tsx, src/components/public-technician-profile.tsx e src/styles.css: microfeedback do avatar e seta; variação de opacidade de ícone decorativo; setas nas ações de serviço/solicitação; feedback do ícone no CTA inferior mobile; regras de seção progressivas por CSS view(), sem sequestrar rolagem.
+- Documentação desta candidata: docs/skills/CINEMATIC_MOTION_SCROLL_EXPERIENCE.md, docs/skills/CHANGELOG.md e este checkpoint. Contrato: movimento somente em filhos decorativos, conteúdo essencial sempre visível, hit targets estáveis, reduced-motion e fallback estático.
+- Escopo sem alterações de catálogo, filtros, ordenação, ranking, paginação, cobertura, localização, SSR/SEO, telefone privado, dados, banco, consentimento, funil, pagamentos, navegação, dependências ou LP2/LP3/LP4. Nenhum teste manual repetido nesta etapa; aguardar apenas o CI automático do SHA do PR e não executar baterias das demais frentes.
+
+### EM ANDAMENTO / FALTA
+- Criar PR pequena para main e acompanhar apenas os checks automáticos do SHA exato. Integração à main depende dos gates do repositório; nenhum merge ou deploy foi presumido.
+- QA visual 390/768/1440, foco/teclado, toque e reduced-motion ainda não realizada para M2. A publicação seletiva permanece bloqueada até homologação visual da M1/M2 e conciliação com a release #630; não promover main inteira.
+- O limite Vercel HTTP 402 api-deployments-free-per-day registrado na #630 permanece uma restrição operacional até nova consulta; não contornar por outra equipe/plano.
+- Próxima sequência: manter M3 (páginas editoriais/descoberta) e M4 (funis/áreas privadas) subordinadas às frentes atuais, sem duplicar código já publicado ou trabalho paralelo. As sete rodadas executivas continuam abertas.
+

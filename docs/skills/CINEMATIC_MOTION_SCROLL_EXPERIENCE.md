@@ -181,3 +181,19 @@ Choose the level per page. Do not apply every effect to every route.
 | Hero, abas, campos, listagem e controles de teclado | Conteúdo e ação imediatos | Sem novo efeito | Nenhuma restrição de acesso ou atraso |
 
 Nenhuma dependência nova, loop, WebGL, mídia externa, hidden state adicional, scroll lock, alteração de rota/catálogo/consentimento ou envio. Hero e foto LCP seguem estáticos. O trabalho continua por micro-rodadas de V4.5, sem reabrir LP4 R9/R10 e sem declarar fechamento das sete rodadas executivas.
+
+
+## V4.5-M2 — diretório e perfis públicos (30/11/2026 BRT)
+
+**Superfícies:** cartão público de busca e perfil profissional publicado. O código central dessas rotas já estava presente no Production READY V4.2a; M2 acrescenta apenas comportamento visual, sem reconstruir diretório ou perfil.
+
+| Alvo | Gatilho e propósito | Propriedade/duração | Fallback e limites |
+| --- | --- | --- | --- |
+| Avatar do cartão de técnico | Hover fine-pointer e pressão touch; resposta local sem mover o link | translateY(-2px) scale(1.025) no hover; scale(.985) no active; 180ms | Só o avatar; cartão e hit target imóveis; sem hover obrigatório |
+| Ilustração Wrench do cartão | Hover; reforçar foco visual sem disputar o nome | Opacidade CSS .65 → 1, com cor original preservada; 180ms | Ícone decorativo aria-hidden; estático em toque e reduced-motion |
+| Seta Ver perfil completo | Hover e foco por teclado; indicar continuidade | translate(3px,-2px), 180ms | Conteúdo e CTA não deslocam; foco permanece visível |
+| Ações do perfil e serviços | Hover/foco nas ações de solicitar | Seta interna translate(3px,-2px), 180ms | Ação e hit target imediatos; sem transição de formulário ou filtro |
+| Seções do perfil | Scroll natural; orientar progressão da leitura | Linha decorativa escala .38 → 1 por CSS view() | Fallback estático .38; reduced-motion estático 1; não oculta conteúdo nem controla scroll |
+| CTA inferior mobile | Pressão touch; feedback no ícone | scale(.94), 180ms | Botão e área de toque permanecem estáveis |
+
+Reutiliza CSS nativo e tokens atuais. Nenhuma dependência, JS de scroll, IntersectionObserver novo, loop, stagger, 3D, imagem externa ou biblioteca instalada. Não altera busca, ranking, filtros, paginação, IDs IBGE, elegibilidade, campos públicos/privados, dados, SEO/SSR, funil, contatos, pagamentos ou as LPs congeladas. CI da candidata deve ser lido no SHA exato; QA visual e publicação permanecem gates separados.

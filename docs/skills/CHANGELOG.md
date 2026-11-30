@@ -1,3 +1,9 @@
+## 2026-11-30 — Diretório e perfis públicos / V4.5-M2
+
+- Acrescentado movimento localizado ao avatar, ícone decorativo e seta dos cartões públicos; respostas distintas para hover fine-pointer, foco de teclado e pressão touch, sem transformar o alvo clicável.
+- Acrescentados marcadores de progresso decorativos nas seções do perfil, com CSS view() e fallback estático; setas de ações/serviços e feedback do ícone no CTA mobile.
+- Sem JS de scroll, dependências, mudança de dados/rotas/SEO/funil, alteração de regras comerciais ou edição das LPs. CI automático do PR será acompanhado no SHA exato; não há QA visual nem publicação declarada nesta etapa.
+
 # Skill usage changelog
 
 ## 2026-11-30 — Emil + Reanimate / V4.5-M1
