@@ -58,3 +58,54 @@
 - **Produção avançou em paralelo para V4.2a**: READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Esta é a nova base obrigatória para a release seletiva; não usar mais `7caa7bda` como base atual.
 - A comparação dos 12 arquivos de runtime/teste alterados pela #627 confirmou que todos são idênticos entre o pai da integração na main (`c89bbd797e6d5e3c073e7d387d01d4f17d1d5ccf`) e o Production READY V4.2a. Isso permite transportar o diff seletivamente sem copiar a main inteira.
 - **Ainda não houve deploy da nova triagem em produção.** A main diverge da release; preservar V4.2a e publicar somente o patch validado, após os gates manuais e de Sheets.
+
+
+## Continuidade — composer premium e resiliência (29/11/2026 BRT)
+
+### Feito / reconciliado
+- Main observada `1c5a50f4de573eab16ac9a722f9458922f5eedd1`: #627 e #628 integradas; #635 Motion M1 integrada (13/13 workflows). Não repetir essas entregas. Os blobs do composer e teste Home são idênticos aos do conjunto #630 no início desta rodada.
+- Release #630 HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos exclusivos, 13 commits à frente/0 atrás do READY V4.2a, 9/9 workflows SUCCESS. Alias oficial confirmado em `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Nenhuma prévia anterior para o HEAD da candidata.
+- Tentativa de preview protegido da #630 recusada pela Vercel: HTTP 402, `api-deployments-free-per-day`, limite diário de 100 deployments, retry-after 86400s. Sem deployment novo, alteração de plano, proteção, alias ou conta. #630 documentada; preservar o READY.
+- Planilha #555: HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`, 2/2 workflows SUCCESS (10/10 testes R3; 1358/1358 totais, build PASS). Projetor atualizado para o dossiê inteiro no limite canônico. Continua Draft/desativada, OAuth, finalidade/retensão, lease e piloto pendentes. Não confundir CI com sincronização.
+
+### Em andamento — refinamento da entrada oficial, não uma nova release
+- Branch `feat/eut-composer-refinement-20261130`, base main acima. Escopo exclusivo: `src/components/problem-assistant.tsx`, `src/lib/home-official.test.tsx` e este documento. Domínio, catálogo, SQL, funil/CRM, preço, LPs e Motion M1 intactos.
+- Composer autoral: título por necessidade, exemplos clicáveis que preenchem sem solicitar atendimento e só aparecem quando o relato está vazio (não sobrescrevem rascunho), foco no texto, expansão nativa progressiva com limite/fallback manual, CTA integrado, feedback real de processamento e reduced-motion. Não copiar as referências anexadas, nem criar botões de mídia sem suporte.
+- Trava de interação enquanto o dossiê/localidade estiverem sendo preparados; fallback local determinístico também para falha de transporte da função de servidor (sem chamada de IA adicional). Classificação continua limitada ao catálogo ativo no handoff; sem confundir inferência com diagnóstico. Testes sintéticos novos: exemplos/edição/foco sem chamada; fallback com relato “Meu celular travou” abrindo a triagem geral.
+- Verificar CI do HEAD exato antes do merge. Não alterar o HEAD #630 em paralelo nem abrir segunda release: ao normalizar quota e concluir gates, conciliar o delta aprovado na própria release existente ou transportar depois do READY então válido.
+
+### Falta / bloqueios
+- Preview real da candidata, QA visual 390/768/1440, teclado/toque/reduced-motion, sessão administrativa autorizada e gates H4C. Não criar lead real em QA. Nenhuma confirmação inventada de sincronização, persistência real ou WhatsApp entregue.
+- Preservar a planilha privada única #555, com autorização de finalidade/retenção e OAuth de escopo mínimo, segredos server-only, escritor único, corte e piloto sintético. Não ativar enquanto pendente.
+- Anexos e voz permanecem opcionais e fora desta rodada até confirmar infraestrutura privada compatível; nenhum botão decorativo. Evoluir modalidade, marca/modelo e fatos inferidos apenas quando evidência e contrato existentes suportarem.
+- Publicar uma release seletiva coordenada quando elegível, verificar domínio/READY e registrar SHA/deployment/rollback. Não usar Max ou fila Lovable. 
+
+
+## Continuidade — release seletiva e conciliação paralela (30/11/2026 BRT)
+
+### Estado reconciliado
+- **Main mais recente consultada:** `cf00254532f914bee75c9e95fcc6e3bef378996b`, commit documental posterior à #637; não representa uma nova release de runtime. Main e produção continuam divergentes (328 commits exclusivos da main e 10 exclusivos da linha de produção no compare consultado). Não promover main integralmente.
+- **Produção preservada:** V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- **#636:** integrada à main em `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`, 4/4 workflows SUCCESS, 1.351/1.351 testes e build PASS. O patch original da #636 foi aplicado seletivamente aos três arquivos já existentes nesta candidata (#630). A aplicação dos hunks foi conferida contra os arquivos atuais da main: os conteúdos resultantes do composer, teste da Home e documento coincidem integralmente com os blobs da main antes deste adendo.
+- **#635 / M1:** continua integrada à main, mas seus oito arquivos próprios não foram importados nesta release seletiva de triagem.
+- **#638 / V4.5-M2:** frente independente aberta, HEAD `4dc55ed90ec9b0dda0d5596fd50040c919b18ef4`, seis arquivos próprios e 13 workflows SUCCESS no snapshot consultado. QA visual real 390/768/1440, toque, teclado e reduced-motion continua pendente. Não incorporar M2 nesta candidata; preservar a frente paralela.
+- **#637:** atualização documental do roteiro administrativo integrada; não altera runtime nem a publicação da triagem.
+
+### Delta desta release
+- Branch da candidata: `release/eut-ai-triage-dossier-on-ready-20261130`.
+- HEAD anterior: `7370d9fd81f90d0265c1046f7395125a98603f7f`, com 13 arquivos exclusivos sobre a base Production READY V4.2a.
+- Delta #636 transportado somente nos caminhos já pertencentes à candidata: `src/components/problem-assistant.tsx`, `src/lib/home-official.test.tsx` e este documento. Não copiar outros arquivos da main, estilos M1/M2, rotas, banco ou regras comerciais.
+- O composer mantém texto livre, exemplos editáveis, preservação de rascunho, foco, expansão progressiva, feedback de processamento, prevenção de submissão duplicada e fallback local determinístico. Não realiza chamada de IA ao selecionar exemplos.
+
+### Publicação e gates
+- O HEAD anterior da #630 tinha 9/9 workflows SUCCESS. Este novo commit altera o SHA; os workflows precisam executar novamente e não herda aprovação automaticamente.
+- Nenhum Preview Vercel foi encontrado para o HEAD anterior da #630. A última tentativa protegida retornou HTTP 402 `api-deployments-free-per-day`, com `retry-after: 86400s`. Não contornar quota, não mudar plano/equipe, não criar alias alternativo e não promover main divergente.
+- Até a nova tentativa de preview permitida, a produção permanece V4.2a. QA manual da candidata em 390/768/1440, toque, teclado, foco, leitor de tela/reduced-motion e sessão administrativa autorizada em `/admin/mensagens` continuam pendentes. Não criar lead real durante QA.
+- **Google Sheets H4C / #555 permanece independente, Draft e desativada.** A release #630 não ativa nem chama o adaptador Sheets; o registro canônico continua em `contact_messages` após consentimento e insert confirmado, seguido do handoff voluntário de WhatsApp. Não afirmar sincronização. OAuth mínimo, finalidade/retensão, ACL, segredo server-only, lease durável e piloto sintético isolado continuam exigidos antes de qualquer transferência à planilha.
+- O handoff abre WhatsApp com mensagem preparada; somente o usuário pode tocar em Enviar. Abrir a conversa não comprova entrega.
+
+### Próxima ação
+1. Aguardar os workflows do novo SHA da #630 e confirmar sucesso integral.
+2. Quando a quota Vercel permitir, criar um único preview protegido do SHA exato e executar QA manual focada, sem dados reais.
+3. Com os gates visuais e administrativos aprovados, publicar seletivamente a candidata sobre a linha de produção vigente, confirmar o novo READY, aliases e rollback, e atualizar este checkpoint.
+4. Continuar #555 em sua própria frente; manter #638 separada até homologação visual e reconciliação documental.
