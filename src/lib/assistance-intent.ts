@@ -1,3 +1,4 @@
+import type { TriageDossier } from "./problem-triage-local";
 import { assistanceCrmContext, normalizeAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 export type AssistanceMode = "direct" | "managed";
 
@@ -14,6 +15,8 @@ type LeadFields = {
   searchModality?: string | undefined;
   cityIbgeId?: number | null;
   locationSource?: "context" | "ip" | "gps" | "manual";
+  triageDossier?: TriageDossier | undefined;
+  modalityGuidance?: string | undefined;
 };
 
 /** Brazilian visitor number, not a technician contact and never a substitute e-mail. */
@@ -66,6 +69,13 @@ export function buildAssistanceLead(fields: LeadFields) {
   const attribution = normalizeAssistanceAttribution(fields.attribution ?? { sourcePath: fields.sourcePath });
   const sourcePath = attribution.sourcePath ?? "";
   const crmContext = assistanceCrmContext(attribution, fields.categorySlug, fields.serviceSlug, fields.searchModality);
+  const dossierText = (value: string) => value.replace(/[\r\n<>]/g, " ").trim().slice(0, 180);
+  const urgencyLabels: Record<TriageDossier["urgency"], string> = {
+    urgent: "Urgência declarada pelo visitante",
+    tomorrow: "Amanhã, conforme relato",
+    flexible: "Sem urgência, conforme relato",
+    unknown: "A combinar — não informado",
+  };
   const result = {
     name, ...contact,
     subject: ((fields.mode === "managed" ? "Gestão assistida sem antecipação — " : "Interesse em aquisição de contato (NÃO PAGO) — ") + service).slice(0, 150),
@@ -80,6 +90,15 @@ export function buildAssistanceLead(fields: LeadFields) {
       "Localidade aproximada ou informada: " + (location || "não identificada"),
       ...(fields.cityIbgeId && fields.city ? ["Município IBGE: " + fields.cityIbgeId + " · fonte: " + (fields.locationSource || "context")] : []),
       "Problema: " + issue,
+      ...(fields.triageDossier ? [
+        "Dossiê inicial da triagem (orientativo):",
+        "Resumo: " + dossierText(fields.triageDossier.summary),
+        ...(fields.triageDossier.equipment ? ["Equipamento identificado: " + dossierText(fields.triageDossier.equipment)] : []),
+        ...(fields.triageDossier.symptoms.length ? ["Sintomas relatados: " + fields.triageDossier.symptoms.map(dossierText).slice(0, 4).join("; ")] : []),
+        "Urgência: " + urgencyLabels[fields.triageDossier.urgency],
+        ...(fields.modalityGuidance ? ["Modalidade orientativa: " + dossierText(fields.modalityGuidance)] : []),
+        "Próximo passo: " + dossierText(fields.triageDossier.nextStep),
+      ] : []),
       "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.",
       ...(crmContext ? [crmContext] : []),
     ].join("\n"),
