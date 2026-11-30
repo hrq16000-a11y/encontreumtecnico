@@ -64,15 +64,15 @@ function parseBenefits(value: unknown): ReferralBenefit[] {
   return value.flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
     const row = entry as Record<string, unknown>;
-    if (row.type !== "inviter_7d" && row.type !== "invitee_24h" && row.type !== "legacy_preserved") return [];
-    if (row.status !== "available" && row.status !== "scheduled" && row.status !== "active" && row.status !== "expired" && row.status !== "revoked") return [];
+    if (row["type"] !== "inviter_7d" && row["type"] !== "invitee_24h" && row["type"] !== "legacy_preserved") return [];
+    if (row["status"] !== "available" && row["status"] !== "scheduled" && row["status"] !== "active" && row["status"] !== "expired" && row["status"] !== "revoked") return [];
     return [{
-      type: row.type,
-      sequence: count(row.sequence),
-      granted_at: typeof row.granted_at === "string" ? row.granted_at : "",
-      starts_at: typeof row.starts_at === "string" ? row.starts_at : null,
-      expires_at: typeof row.expires_at === "string" ? row.expires_at : null,
-      status: row.status,
+      type: row["type"],
+      sequence: count(row["sequence"]),
+      granted_at: typeof row["granted_at"] === "string" ? row["granted_at"] : "",
+      starts_at: typeof row["starts_at"] === "string" ? row["starts_at"] : null,
+      expires_at: typeof row["expires_at"] === "string" ? row["expires_at"] : null,
+      status: row["status"],
     }];
   });
 }
@@ -80,20 +80,20 @@ function parseBenefits(value: unknown): ReferralBenefit[] {
 function parseDashboard(value: unknown): MissionDashboard | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
-  if (typeof row.code !== "string" || !CODE_PATTERN.test(row.code)) return null;
+  if (typeof row["code"] !== "string" || !CODE_PATTERN.test(row["code"])) return null;
   return {
-    code: row.code,
-    profile_published: row.profile_published === true,
-    profile_public_eligible: row.profile_public_eligible === true,
-    online_recent: row.online_recent === true,
-    invited_accounts: count(row.invited_accounts),
-    invited_public_profiles: count(row.invited_public_profiles),
-    invite_clicks_30d: count(row.invite_clicks_30d),
-    confirmed_referrals: count(row.confirmed_referrals),
-    completed_groups: count(row.completed_groups),
-    progress_in_group: Math.min(2, count(row.progress_in_group)),
-    remaining_to_next_reward: Math.min(3, Math.max(1, count(row.remaining_to_next_reward) || 3)),
-    benefits: parseBenefits(row.benefits),
+    code: row["code"],
+    profile_published: row["profile_published"] === true,
+    profile_public_eligible: row["profile_public_eligible"] === true,
+    online_recent: row["online_recent"] === true,
+    invited_accounts: count(row["invited_accounts"]),
+    invited_public_profiles: count(row["invited_public_profiles"]),
+    invite_clicks_30d: count(row["invite_clicks_30d"]),
+    confirmed_referrals: count(row["confirmed_referrals"]),
+    completed_groups: count(row["completed_groups"]),
+    progress_in_group: Math.min(2, count(row["progress_in_group"])),
+    remaining_to_next_reward: Math.min(3, Math.max(1, count(row["remaining_to_next_reward"]) || 3)),
+    benefits: parseBenefits(row["benefits"]),
   };
 }
 

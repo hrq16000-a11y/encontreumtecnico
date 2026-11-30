@@ -37,10 +37,10 @@ function TechnicianInvitePage() {
         if (!visitorToken) return;
         sessionStorage.setItem(visitorKey, visitorToken);
       }
-      void db.rpc("eut_record_technician_invite_click", {
+      void Promise.resolve(db.rpc("eut_record_technician_invite_click", {
         _code: codigo,
         _visitor_token: visitorToken,
-      }).then(({ error }) => {
+      })).then(({ error }) => {
         if (!error) sessionStorage.setItem(trackedKey, "1");
       }).catch(() => { /* Analytics never interrupts invitation flow. */ });
     } catch {
