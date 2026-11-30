@@ -451,3 +451,15 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 - O escopo continua restrito a microfeedback decorativo em cartões e perfis, indicadores de seção por CSS `view()`, foco/hover/touch e reduced-motion. Nenhuma alteração de dados, ranking, filtros, paginação, cobertura, SEO/SSR, funil, privacidade, banco, LPs congeladas ou dependências.
 - **Gate pendente:** CI do novo SHA; depois QA visual 390/768/1440, teclado, toque e reduced-motion em preview permitido. Não integrar nem publicar runtime apenas com CI. Não contornar quota/limite Vercel.
 - Contagem executiva preservada: sete macro-rodadas continuam abertas; R1 em andamento e R4/R6 parcialmente evoluídas. No roteiro administrativo, A1 permanece aberta (A1.8 concluída, A1.9 bloqueada pelos gates de backup/paridade/autorização), A2–A12 e B1–B2 aguardam aceite integral. Não converter essa contagem em sete tarefas pequenas nem reconstruir itens já existentes.
+
+
+## Atualização da candidata M2 reconciliada — 30/11/2026 BRT
+
+- A PR #638 foi encerrada sem merge e substituída pela PR #641, branch feat/eut-v45-m2-reconciled-20261130, baseada diretamente na main e25c76ceb1e137877e21ee5b5502236b57f28a13. A nova PR contém os mesmos seis arquivos funcionais/documentais do escopo M2, 0 commits atrás e 6 à frente no snapshot de abertura; nenhuma segunda implementação de runtime foi criada.
+- CI do HEAD 4e1a598c795ac025527208c7b3a7adea37df79af: 12 gates específicos SUCCESS, 1 gate geral CI ainda em andamento e 1 Supabase Preview skipped. Manter PR #641 Draft até a conclusão do CI e dos gates visuais.
+- Vercel: deployment dpl_83AzAokzGmRSbNoV9U76mKgknfKM da antiga #638 CANCELED pelo Ignored Build Step, portanto não serve como preview. Uma tentativa explícita posterior de preview no SHA reconciliado 40b421a27969b3689d75e07d2619774b85aeb7c6 retornou HTTP 402 payment_required, recurso api-deployments-free-per-day, retryAfter 86400s. A tentativa não criou deployment no novo SHA da #641.
+- CLI Vercel e checkout Git local autenticado não estão disponíveis neste ambiente; não há fallback CLI equivalente. Não alterar plano, equipe, segurança, não contornar quota e não criar infraestrutura alternativa.
+- Produção permanece V4.2a READY 689aaf980e4dfb636696f0859707bf333e62300d / dpl_63jvi88zWn5hgCFq4oCH5Soze4fe; rollback V4.1 READY 7caa7bda8a4c358661924ff805a4fed772cdcf84 / dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L. Nenhuma publicação de M2 em produção ocorreu.
+
+### Gate que falta
+Preview READY permitido pela Vercel; QA visual real em 390/768/1440, hover fine-pointer, toque, teclado/foco, prefers-reduced-motion, scroll e ausência de overflow. Só depois concluir CI geral, integrar a PR #641 e transportar seletivamente os três arquivos runtime M2 sobre o Production READY vigente. Não promover main inteira nem interferir em #630/#616/#619/#555/#595.

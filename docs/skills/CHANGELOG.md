@@ -38,3 +38,9 @@
 - Verificação: `bun run test` → 183 arquivos, 929 testes aprovados, 75,11s. Observabilidade existente: último sinal `build OK`. Sem build manual, dados reais enviados ou publicação.
 - Root AGENTS acima do orçamento: instruções existentes preservadas; referência complementar em `docs/AGENTS.md`, vinculação no root depende de espaço autorizado.
 - GitHub: HEAD público consultado; commit/push e sincronização do documento não confirmados.
+
+## 2026-11-30 — M2 reconciliada / bloqueio Vercel registrado
+
+- PR #638 encerrada sem merge; PR #641 é a candidata única M2, baseada diretamente na main atual. Sem implementação concorrente ou alteração de dados.
+- 12 gates específicos SUCCESS; CI geral ainda em andamento no SHA consultado.
+- Preview anterior CANCELED pelo Ignored Build Step; tentativa seguinte bloqueada por HTTP 402 api-deployments-free-per-day (retry 86400s). Sem preview READY, QA visual pendente e produção V4.2a preservada.
