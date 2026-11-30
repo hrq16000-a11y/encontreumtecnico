@@ -263,3 +263,16 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Após Preview READY: QA hospedada 390/768/1440, toque/teclado/foco/reduced-motion, fluxo prompt → dossiê → funil → insert canônico e WhatsApp somente após ACK, mais sessão Admin autorizada em `/admin/mensagens`; sem lead/PII real. Só após GO planejar publicação seletiva e confirmar aliases/rollback.
 - **Próximo transporte posterior ao primeiro release:** criar nova candidata sobre o novo Production READY e portar seletivamente R3.1/R4.1/R5.1, reconciliando `assistance-funnel.tsx`, `assistance-intent.ts`, `assistance-whatsapp.ts` e o receipt de handoff. Não trazer os 385 commits exclusivos da main.
 - Referência: `EUT-TRIAGEM-20261130-MAIN5D766-QUOTA-WINDOW-630`.
+
+
+### Atualização de continuidade — EUT-20261130-MAIN91B025-CLIMA665-MOTION641-GUIDES643-P3-666 (30/11/2026, 15:39 BRT)
+
+- Main atual `91b025aea136021bc2a6a531b9db41f8e07d0cec`; #665 foi integrada com alteração isolada de FAQ de climatização (BTUs, unidade externa, acesso seguro, orçamento individual e não leilão). Não foram importados preços de outra operação.
+- #630 mantém HEAD `77c29a23`, CI 11/11, base seletiva V4.2a, sem Preview. Não mesclar/retargetear para main.
+- #641 M2: HEAD `84777e1d`, CI 14/14, Draft; #643 M3: HEAD `a175b8f7`, CI 2/2, Draft. Ambas apontam para main e têm somente 1 commit posterior da main (#665) fora de seus arquivos. Sem Preview/QA hospedada; manter HOLD.
+- #666 P3: HEAD `ca615b8f`, 6/6 checks consultados SUCCESS, Draft empilhada sobre #664; #664 P2 11/11 e #595 migrations permanece HOLD. Sem DDL/cron no Supabase.
+- #619 Admin 4/4, ainda sem Preview/QA autenticada; #555 Sheets 2/2, Draft/inativa.
+- Produção V4.2a READY `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 READY preservado. O deployment M2 `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` foi CANCELED pelo ignored-build-step.
+- Quota 402/retry-after 86400s registrada às 03:52 BRT de 30/11; às 15:39 BRT a janela ainda está ativa. Reconsultar após 03:52 BRT de 01/12, sem tentativa antecipada.
+- Próxima ação: Preview protegido da #630 somente após quota liberada; QA hospedada e GO; release seletiva; depois transportar R3.1/R4.1/R5.1 sobre o novo READY.
+- Referência: `EUT-20261130-MAIN91B025-CLIMA665-MOTION641-GUIDES643-P3-666`.
