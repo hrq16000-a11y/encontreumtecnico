@@ -694,3 +694,10 @@ Essas contagens são um snapshot da comparação com a main indicada, não instr
 - A métrica usa `localStorage` somente após consentimento analytics; se o consentimento estiver ausente/revogado, o identificador local é removido. A deduplicação do servidor é uma visita por navegador/indicador/dia UTC; o banco mantém apenas hash diário específico do indicador.
 - O HEAD anterior `1a8c3563` passou o workflow específico P3 (build, TypeScript, contratos e gate de privacidade). O commit atual `ca615b8f` está com nova rodada de CI em andamento após o ajuste de armazenamento; não transportar a aprovação do SHA anterior.
 - A produção e o banco permanecem inalterados. Conferir checks do HEAD atual antes de retirar Draft ou propor merge.
+
+
+### Resultado CI P3 — HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (30/11/2026)
+- **Todos os checks do HEAD atual passaram.** Workflow específico `EUT technician referral missions` SUCCESS; CI geral (Test + Build) SUCCESS; Auth real + Mailpit + SQL auditado local SUCCESS; build, contratos legais, localização e serviços SUCCESS; queue guardian SUCCESS.
+- O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
+- Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
+- Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.

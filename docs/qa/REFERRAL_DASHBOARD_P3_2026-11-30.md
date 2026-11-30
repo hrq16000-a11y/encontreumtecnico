@@ -37,3 +37,10 @@ Concluir CI do HEAD atual; revisar comentários; manter PRs empilhadas; somente 
 - HEAD atual da PR #666: `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (Draft; base = branch P2 #664).
 - Ajuste final: identificador aleatório fica em `localStorage` somente com consentimento analytics; é removido quando analytics não está consentido. Hash diário no backend permanece específico por indicador e data UTC, com teto 10.000/dia e retenção de 90 dias.
 - O HEAD anterior `1a8c3563` teve workflow específico P3 aprovado; o HEAD atual ainda aguarda nova CI. Não declarar homologado com base no SHA anterior.
+
+
+### Resultado CI P3 — HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (30/11/2026)
+- **Todos os checks do HEAD atual passaram.** Workflow específico `EUT technician referral missions` SUCCESS; CI geral (Test + Build) SUCCESS; Auth real + Mailpit + SQL auditado local SUCCESS; build, contratos legais, localização e serviços SUCCESS; queue guardian SUCCESS.
+- O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
+- Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
+- Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.
