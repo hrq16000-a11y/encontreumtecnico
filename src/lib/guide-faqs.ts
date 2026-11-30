@@ -75,7 +75,7 @@ export const GUIDE_FAQS: Readonly<Record<string, readonly GuideFaq[]>> = {
     },
     {
       question: "Quais dados ajudam a solicitar manutenção?",
-      answer: "Informe marca e modelo visíveis, quando o problema começou, se o fluxo de ar diminuiu e quando houve manutenção anterior. Descreva cidade e urgência; a causa e o preço dependem de avaliação.",
+      answer: "Informe marca, modelo e capacidade em BTUs, quando o problema começou, se o fluxo de ar diminuiu e quando houve manutenção anterior. Descreva cidade, urgência, posição da unidade externa e condições de acesso, inclusive se pode ser necessária escada ou andaime. Envie fotos apenas de pontos seguros, sem se expor à altura. A causa e o preço dependem da avaliação e do orçamento de cada profissional; o portal não promove leilão de menor preço.",
     },
   ],
   "wifi-caindo-sinal-fraco-como-identificar": [
