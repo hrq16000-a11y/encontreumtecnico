@@ -234,3 +234,15 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - **Quota:** respeitar o último HTTP 402 `api-deployments-free-per-day` com `retry-after: 86400s`; ainda não há evidência de janela liberada. Não tentar deployment, alterar plano, trocar equipe, criar projeto alternativo ou contornar o limite. Reconsultar quota/deployments antes de uma única tentativa.
 - **Próximo passo:** quando a janela permitir, criar um único preview protegido do runtime SHA `e767252c2cc93ef51a5602a56ccc4db050da8342` (commit com prefixo `release:`), concluir QA hospedada focada sem PII/lead real e publicar seletivamente após GO. Depois do novo READY, transportar os deltas de R3.1/R4.1 para uma nova candidata baseada nesse READY, sem trazer os 378 commits exclusivos da main.
 - Referência: `EUT-TRIAGEM-20261130-HEAD-77C29A-READY-QUOTA`.
+
+
+### Preflight operacional Vercel — #630 — 30/11/2026 03:52 BRT
+
+- Contexto de deploy consultado novamente: equipe `msolus` no plano `hobby`; projeto EUT `prj_VaqJJAu3HfqcsRtUqZmeD8LCOaIy`.
+- Consulta Vercel por SHA `e767252c2cc93ef51a5602a56ccc4db050da8342` e por branch `release/eut-ai-triage-dossier-on-ready-20261130`: **zero deployments encontrados**. Portanto, a #630 ainda não tem Preview.
+- O deployment M2 `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` foi cancelado porque o comando `git log -1 --format=%s | grep -Eq "^(release:|\\[publish\\])" && exit 1 || exit 0` retornou exit code 0. É comportamento esperado do ignored-build-step para o commit `feat(motion):`; não é falha de build/runtime e não prova liberação da quota.
+- Produção permanece V4.2a READY `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, SHA `689aaf980e4dfb636696f0859707bf333e62300d`, aliases de produção intactos. Rollback V4.1 `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- **Preflight já definido para a única tentativa futura:** criar somente Preview, equipe `msolus`, projeto `prj_VaqJJAu3HfqcsRtUqZmeD8LCOaIy`, fonte GitHub `hrq16000-a11y/encontreumtecnico`, ref `release/eut-ai-triage-dossier-on-ready-20261130`, SHA `e767252c2cc93ef51a5602a56ccc4db050da8342`. Não usar `forceNew=1`, não passar `projectSettings`, não alterar proteção, não atribuir alias e não definir target `production`.
+- O último HTTP 402 conhecido `api-deployments-free-per-day` / `retry-after: 86400s` continua sem evidência de expiração. Não executar a chamada enquanto não houver evidência suficiente de janela liberada; não trocar plano/equipe/projeto e não contornar a quota.
+- Após o Preview READY: QA hospedada focada em 390/768/1440, teclado/toque/reduced-motion, fluxo triagem → revisão → registro e sessão admin autorizada. Não inserir lead/PII real. Só depois do GO, planejar publicação seletiva sobre a base de produção vigente e confirmar rollback.
+- Referência: `EUT-TRIAGEM-20261130-PREFLIGHT-VERCEL-PREVIEW-E767252C`.
