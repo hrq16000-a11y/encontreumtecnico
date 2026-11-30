@@ -8,6 +8,31 @@
 - [Expansão técnica](EXPANSAO_CATALOGO_TECNICO_2026-11-29.md): catálogo canônico ativo; TV, celular, tablet, rádio, som, consoles, eletrônicos e impressoras. Sem inferir oferta de um serviço não ativo, sem inventar perfis.
 - LP2, LP3 e LP4 congeladas. Visita ao endereço do cliente, coleta/reparo/entrega combinados ou suporte remoto; não encaminhar para residência do técnico por padrão.
 
+## Status corrente — V4.5-M2 e M3 (29/11/2026 BRT)
+
+Snapshot de continuidade pelo GitHub, sem reiniciar frentes. Base main consultada `fc1d1e0b961e35d52b01770ad53a8a06bfb8f6c1`; a fila [#306](https://github.com/hrq16000-a11y/encontreumtecnico/issues/306) listava 40 PRs abertas antes da micro-rodada. Este registro complementa o histórico abaixo e prevalece sobre números de checks anteriores, não substitui a consulta ao HEAD atual. As sete rodadas executivas permanecem abertas.
+
+### Feito
+- **M1 [#635](https://github.com/hrq16000-a11y/encontreumtecnico/pull/635):** integrado à main `1c5a50f4de573eab16ac9a722f9458922f5eedd1`; não publicado no domínio. Emil + Reanimate são metodologia documentada, não ferramentas/CLIs instaladas.
+- **M2 [#641](https://github.com/hrq16000-a11y/encontreumtecnico/pull/641):** única candidata reconciliada de diretório/perfis (substitui #638), HEAD `e6e7149057fa5117f1e0a9f0d79627f9ab9ff3ed`, **13/13 workflows SUCCESS**, Draft. O compare da base com main posterior contém apenas docs das frentes admin/triagem; não refazer merge por cada doc-only nem reexecutar CI já verde. Nenhum deployment encontrado para esse SHA; QA visual e release pendentes.
+- **M3 [#643](https://github.com/hrq16000-a11y/encontreumtecnico/pull/643):** implementado recorte independente no hub `/guias`, branch `feat/eut-v45-m3-guia-vivo-20261130`, HEAD `b7bfde26e54ea4ee17fbb8712ce8b080cd4f0947`, exatamente dois arquivos: `src/routes/guias.index.tsx` e `src/lib/guide-hub-schema.test.tsx`. O blob anterior da rota `450c1b9c9f39b6d89647e39df8a132e8592c79c4` coincide na main e no READY; as 40 PRs existentes não incluem esse caminho. Base visual histórica Home → Guias → Cobertura já documentada, sem nova comparação real nesta rodada.
+- M3: filtro instantâneo de assuntos do catálogo editorial existente por nome, slug, descrição e título, tolerante a caixa/acentos; contagem acessível, vazio e limpeza com retorno de foco. Não é nova busca de técnicos, não transmite texto, não gera oferta/lead, não armazena nem usa IA. SSR mantém lista completa, ordem, CollectionPage/ItemList, breadcrumb, canonical, links, prioridades de imagens e funil já existentes. Motion local decorativo: zoom 1.025 em hover fino, setas +4px hover / +2px pressão, 150 ms ease-out, reduced-motion estático, alvo imóvel, sem animação na digitação/lista. Direção autoral precisão/orientação/confiança, sem dependências/CSS global e sem contato com o escopo M2/triagem.
+- Uma regressão pequena integra o teste existente de Schema e verifica correspondência com acentos, vazio, reset e foco. CI remota da #643 disparada automaticamente (2 workflows iniciados no snapshot); sem bateria manual, reexecução ou alegação de sucesso antes da conclusão.
+
+### Em andamento / falta
+| Frente | Continuidade |
+|---|---|
+| #641 M2 | CI verde no SHA acima, Draft e sem preview. Aguardar ambiente permitido e QA visual 390/768/1440, toque, teclado, foco, reduced-motion. Conciliação de docs uma vez no gate final. |
+| #643 M3 | Draft, mergeável na consulta; aguardar CI e QA visual real da busca editorial/filter reset, mobile, toque/teclado, reduced-motion, textos longos e preservação SSR/SEO/performance. Não promover antes dos gates; reunir motion aprovado em release seletiva sobre READY vigente, sem duplicar release. |
+| #630 triagem | Head `5795891d368677e4c75a00d7c1ba60318672190d`, 9/9 CI históricos, pronta para revisão; preview e QA autenticada admin continuam gates. H4C/#555 **separada e desativada**, não é chamada pela #630. Verificar descrição da PR e checkpoint de triagem atual. |
+| #616 / #619 | Mesmos PRs reconciliados, QA e persistência autenticada pendentes; não alterar seus arquivos. |
+| #555 / #595 | Draft e bloqueadas para ativação/migração: OAuth mínimo/retensão/lease/piloto sintético e backup com restauração/paridade, respectivamente. E2.2 26 propostas seguem sem ativação. |
+| M4 | Estados transacionais e privados/admin só após homologação funcional, preservar frentes e não adicionar nova fila. |
+
+### Publicação e coordenação
+- Production READY revalidado: `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, quatro aliases oficiais confirmados e `aliasError: null`. Rollback READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Último preview da antiga M2 CANCELED, tentativa #630 reportou HTTP 402 quota diária; não criar repetidamente previews, mudar plano/equipe, alterá-lo por atalho ou promover main integral. **Não houve nova publicação da aplicação.**
+- Este adendo documental fica separado da candidata runtime e, ao ser integrado, não exige deployment. Atualizar somente a mudança de estado, conferir os PRs e o SHA exato no próximo ciclo. Não duplicar o quadro #306, não mover/desativar ramos alheios. LP2/LP3/LP4, banco, RLS, DNS, regras comerciais e dados preservados; somente GitHub, sem Work/Lovable/Max ou custo novo.
+ 
 ## Checkpoint confirmado antes desta alteração
 
 | Entrega | Evidência e situação |
