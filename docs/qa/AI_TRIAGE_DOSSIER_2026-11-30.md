@@ -114,3 +114,10 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - **#641 — V4.5-M2 diretório/perfis:** aberta em Draft, branch `feat/eut-v45-m2-reconciled-20261130`, HEAD consultado `735ec0e69307776a808b2013757b5461c1f3c3ef`, seis arquivos (três runtime: perfil público, cartão de busca e CSS; três documentação/skills). Compare com a main atual `1f06efa43e382633ca2a7b372b4bd9d8278c24bd`: seis commits à frente e um atrás, sendo o commit atrás apenas a atualização documental deste checkpoint. 12 gates específicos SUCCESS; CI geral ainda em execução no snapshot `46339230852`. QA visual real e preview continuam pendentes.
 - #641 permanece separada da release de triagem #630. Não importar CSS, cartões ou perfil público para #630.
 - **#630 permanece inalterada em runtime:** HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, 9/9 workflows SUCCESS, 14 commits à frente/0 atrás da base V4.2a, 13 arquivos. Sem preview Vercel para esse SHA; publicação segue bloqueada por quota e QA manual.
+
+
+## Última leitura da frente M2 — PR #641 (30/11/2026 BRT)
+
+- #638 permanece fechada sem merge; a candidata ativa é **#641**, Draft, HEAD `1a1fdb730f1599d0b4cdb4863f6ccbc5bb219f54`, seis arquivos próprios, com runtime restrito a perfil público, cartão de busca e CSS.
+- Compare consultado contra a main `1e9210c5f7d846df0c2a3fa1d35df59a5db8d9d2`: 8 commits à frente e 1 atrás (a diferença atrás é o último checkpoint documental desta trilha). 12 gates específicos estão em execução/queued no novo SHA; CI geral pendente. Não declarar aprovação antecipada.
+- Preview e QA visual real continuam pendentes por bloqueio de quota Vercel. Não misturar M2 com a candidata #630.
