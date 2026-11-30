@@ -8,7 +8,7 @@ import { useServiceLocality } from "@/hooks/use-service-locality";
 import { rememberServiceLocality } from "@/lib/service-locality";
 import { UnifiedMunicipalityChoice } from "@/components/unified-municipality-choice";
 import { buildAssistanceLead, isValidAssistanceEmail, normalizeAssistanceContact, normalizeAssistanceWhatsApp, type AssistanceMode } from "@/lib/assistance-intent";
-import { buildSavedLeadWhatsAppUrl, type SavedAssistanceLead } from "@/lib/assistance-whatsapp";
+import { buildSavedLeadWhatsAppUrl, openSavedLeadWhatsApp, type SavedAssistanceLead } from "@/lib/assistance-whatsapp";
 import { declaredTriageRows } from "@/lib/triage-declared-details";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
@@ -44,6 +44,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [origin] = useState(() => assistanceDraftOrigin(context));
   const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? (preparedTriage ? "managed" : null));
   const [step, setStep] = useState(restored?.step ?? (preparedTriage ? 2 : context.mode ? 1 : 0));
+  // Only the prepared official Home requests automatic handoff; legacy and LP flows keep their explicit receipt link.
+  const directHandoff = preparedTriage && context.draftScope === "portal-home-sintoma" && mode === "managed";
+  const ReviewContainer = directHandoff ? "fieldset" : "div";
   const [name, setName] = useState(restored?.name ?? "");
   const [email, setEmail] = useState(restored?.email ?? "");
   const [whatsapp, setWhatsapp] = useState(restored?.whatsapp ?? "");
@@ -117,6 +120,11 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const [error, setError] = useState(restored?.submissionUncertain ? uncertainMessage : "");
   const recordedSteps = useRef(new Set<number>());
   const whatsappRecorded = useRef(false);
+  function recordWhatsAppAttempt() {
+    if (whatsappRecorded.current) return;
+    whatsappRecorded.current = true;
+    trackDiscoveryEvent("whatsapp_clicked", { record_kind: "contact_message" });
+  }
   function trackStep(stepNumber: number) {
     if (recordedSteps.current.has(stepNumber)) return;
     recordedSteps.current.add(stepNumber);
@@ -231,8 +239,20 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
         setUncertain(true);
         setError("Não foi possível confirmar a gravação. Ela pode ter ocorrido. Guarde o protocolo " + requestId + " e confira com a equipe antes de reenviar.");
       }
+      return;
     } finally {
       submitLock.current = false; setSending(false);
+    }
+    // Navigation is a separate, best-effort phase AFTER acknowledged persistence.
+    // A late acknowledgement after closing the intake must not navigate the visitor.
+    if (directHandoff && mountedIntake.current) {
+      try {
+        recordWhatsAppAttempt();
+        openSavedLeadWhatsApp(lead);
+      } catch {
+        // Keep the saved receipt and manual link usable even if navigation fails.
+        // Never interpret a navigation error as an ambiguous database INSERT.
+      }
     }
   }
 
@@ -273,11 +293,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             Pedido salvo no portal. Ao abrir a conversa, você compartilha os dados informados com o WhatsApp. Toque em Enviar no WhatsApp para encaminhar; abrir a conversa não confirma envio nem recebimento.
           </p>
           <a href={buildSavedLeadWhatsAppUrl(savedWhatsAppLead)}
-            onClick={() => {
-              if (whatsappRecorded.current) return;
-              whatsappRecorded.current = true;
-              trackDiscoveryEvent("whatsapp_clicked", { record_kind: "contact_message" });
-            }}
+            onClick={recordWhatsAppAttempt}
             target="_blank" rel="noopener noreferrer"
             className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 text-sm font-extrabold text-white hover:bg-emerald-800">
             Abrir WhatsApp com mensagem pronta →
@@ -358,7 +374,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       )}
 
       {step === 2 && (
-        <div className="mt-3 space-y-3">
+        <ReviewContainer {...(directHandoff ? { disabled: sending } : {})} className={directHandoff ? "mt-3 min-w-0 space-y-3 border-0 p-0" : "mt-3 space-y-3"}>
           <h3 ref={headingRef} tabIndex={-1} className="text-lg font-extrabold text-foreground">Onde podemos ajudar e como falar com você?</h3>
           {(lp4Intake || preparedTriage) && <details className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold break-words">
@@ -430,15 +446,17 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
             Nenhum telefone privado de técnico será liberado. Sem cobrança. Rascunho nesta aba por até 45 minutos; removido após confirmação.
           </p>
+          {directHandoff && <p id={fieldId + "-whatsapp-handoff"} className="text-xs leading-5 text-muted-foreground">Ao continuar, primeiro registraremos o pedido. Após confirmação, abriremos nesta aba o WhatsApp da equipe com os dados informados e a mensagem pronta. Você decide se envia a mensagem; abrir a conversa não confirma envio ou recebimento.</p>}
           {(error || uncertain) && <p role="alert" className="text-sm text-destructive">{error || uncertainMessage}</p>}
           <div data-assistance-actions className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-card py-2">
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !normalizeAssistanceContact(email, whatsapp)}
+              aria-describedby={directHandoff ? fieldId + "-whatsapp-handoff" : undefined}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">
-              {sending ? "Registrando pedido…" : preparedTriage ? "Registrar pedido" : mode === "managed" ? "Solicitar gestão sem antecipação" : "Registrar interesse e continuar"}
+              {sending ? "Registrando pedido…" : directHandoff ? "Continuar pelo WhatsApp" : preparedTriage ? "Registrar pedido" : mode === "managed" ? "Solicitar gestão sem antecipação" : "Registrar interesse e continuar"}
             </button>
           </div>
-        </div>
+        </ReviewContainer>
       )}
     </div>
   );
