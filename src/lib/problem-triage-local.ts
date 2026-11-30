@@ -3,6 +3,14 @@ export const CATALOG_CATEGORIES = [
   "automacao", "eletrica", "climatizacao", "comunicacoes", "design-grafico",
 ] as const;
 
+export type TriageDossier = {
+  summary: string;
+  equipment: string;
+  symptoms: string[];
+  urgency: "urgent" | "tomorrow" | "flexible" | "unknown";
+  nextStep: string;
+};
+
 export type LocalTriage = {
   ok: true;
   category: string;
@@ -10,10 +18,65 @@ export type LocalTriage = {
   city: string;
   region: string;
   keywords: string[];
+  dossier: TriageDossier;
 };
 
 const normalized = (text: string) =>
   text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const EQUIPMENT_SIGNALS: Array<{ label: string; signals: string[] }> = [
+  { label: "Celular / smartphone", signals: ["celular", "smartphone", "iphone", "android"] },
+  { label: "Notebook", signals: ["notebook", "laptop"] },
+  { label: "Computador", signals: ["computador", "desktop", "pc"] },
+  { label: "Impressora", signals: ["impressora", "multifuncional", "scanner"] },
+  { label: "Roteador / rede Wi-Fi", signals: ["roteador", "wifi", "wi-fi", "modem"] },
+  { label: "Câmera / CFTV", signals: ["camera", "cftv", "dvr", "nvr"] },
+  { label: "Ar-condicionado", signals: ["ar condicionado", "split", "evaporadora", "condensadora"] },
+];
+
+const SYMPTOM_SIGNALS: Array<{ label: string; signals: string[] }> = [
+  { label: "Travamentos ou congelamentos", signals: ["travou", "travando", "congelou", "congelando", "nao responde"] },
+  { label: "Não liga ou não inicia", signals: ["nao liga", "nao inicia", "nao acende"] },
+  { label: "Falha de conexão", signals: ["nao conecta", "sem internet", "wifi cai", "wi-fi cai"] },
+  { label: "Falha de impressão", signals: ["nao imprime", "papel atolado", "puxa papel"] },
+  { label: "Lentidão", signals: ["lento", "lentidao", "demora"] },
+  { label: "Ruído ou aquecimento", signals: ["barulho", "ruido", "esquentando", "superaquece"] },
+];
+
+function hasSignal(text: string, signal: string): boolean {
+  return text.includes(normalized(signal));
+}
+
+export function buildLocalTriageDossier(description: string): TriageDossier {
+  const text = normalized(description);
+  const equipment = EQUIPMENT_SIGNALS.find(group => group.signals.some(signal => hasSignal(text, signal)))?.label ?? "";
+  const symptoms = SYMPTOM_SIGNALS
+    .filter(group => group.signals.some(signal => hasSignal(text, signal)))
+    .map(group => group.label)
+    .slice(0, 4);
+  const urgency: TriageDossier["urgency"] =
+    /\b(urgente|urgencia|hoje|agora|imediato|imediata)\b/.test(text) ? "urgent" :
+    /\b(amanha)\b/.test(text) ? "tomorrow" :
+    /\b(sem pressa|quando puder|sem urgencia)\b/.test(text) ? "flexible" : "unknown";
+  return {
+    summary: description.trim().replace(/\s+/g, " ").slice(0, 180),
+    equipment,
+    symptoms,
+    urgency,
+    nextStep: "A equipe vai revisar o relato e confirmar a modalidade adequada antes de qualquer atendimento.",
+  };
+}
+
+/** Remove contact and access secrets before optional server-side AI refinement. */
+export function sanitizeTriageForAI(description: string): string {
+  return description
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[e-mail removido]")
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[documento removido]")
+    .replace(/\b(?:\+?55[\s.-]?)?(?:\(?[1-9]\d\)?[\s.-]?)?9?\d{4}[\s.-]?\d{4}\b/g, value =>
+      value.replace(/\D/g, "").length >= 10 ? "[telefone removido]" : value)
+    .replace(/\b(?:senha|password|token|c[oó]digo de acesso)\s*(?:[:=]|é|são)\s*[^\s,;]+/gi, "[dado de acesso removido]")
+    .slice(0, 1000);
+}
 
 const SIGNALS: Record<(typeof CATALOG_CATEGORIES)[number], string[]> = {
   computadores: ["computador", "notebook", "laptop", "pc", "hardware", "placa mae", "memoria ram", "tela azul"],
@@ -100,5 +163,6 @@ export function triageLocally(description: string): LocalTriage {
     city: location.city,
     region: location.region,
     keywords: hasMatch ? best.matches.slice(0, 4) : [],
+    dossier: buildLocalTriageDossier(description),
   };
 }
