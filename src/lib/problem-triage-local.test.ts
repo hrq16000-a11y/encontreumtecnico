@@ -50,12 +50,14 @@ describe("triagem local sem gateway pago", () => {
   });
 
   it("remove contatos e segredos antes do refinamento opcional por IA", () => {
-    const safe = sanitizeTriageForAI("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com, CPF 123.456.789-00, senha: segredo123");
+    const safe = sanitizeTriageForAI("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com, CPF 123.456.789-00, cartão 4111 1111 1111 1111, Rua das Flores, 123, senha: segredo123");
     expect(safe).toContain("[telefone removido]");
     expect(safe).toContain("[e-mail removido]");
     expect(safe).toContain("[documento removido]");
     expect(safe).toContain("[dado de acesso removido]");
-    expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|segredo123/);
+    expect(safe).toContain("[cartão removido]");
+    expect(safe).toContain("[endereço removido]");
+    expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|4111 1111|Rua das Flores|segredo123/);
     expect(triageLocally("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com").dossier.summary)
       .not.toMatch(/99999-1234|ana@example/);
   });
