@@ -127,6 +127,11 @@ export function rankTechniciansByDeclaredArea<T extends AreaTechnician>(
 ): T[] {
   // Always sort a copy; original order is server-retrieved recency and is
   // preserved on a tie. Online is a tiebreaker AFTER location relevance.
+  const regionalReferralPriority = (technician: T) =>
+    Boolean(normalized(area.uf)) &&
+    Boolean(technician.referral_highlight) &&
+    localMatchLevel(technician, area) >= 1;
+
   return technicians.map((technician, index) => ({
     technician,
     index,
@@ -148,8 +153,9 @@ export function rankTechniciansByDeclaredArea<T extends AreaTechnician>(
     b.locationLevel - a.locationLevel ||
     (a.referenceKm !== undefined && b.referenceKm !== undefined ? a.referenceKm - b.referenceKm : 0) ||
     Number(b.technician.online_now) - Number(a.technician.online_now) ||
-    // Nearby services and online availability always outrank referral rewards.
-    Number(Boolean(b.technician.referral_highlight)) - Number(Boolean(a.technician.referral_highlight)) ||
+    // Referral benefits are regional only: they never affect national results
+    // or candidates outside the requested UF/declared coverage.
+    Number(regionalReferralPriority(b.technician)) - Number(regionalReferralPriority(a.technician)) ||
     Number(Boolean(b.technician.pioneer_bronze)) - Number(Boolean(a.technician.pioneer_bronze)) ||
     a.index - b.index
   ).map((item) => item.technician);

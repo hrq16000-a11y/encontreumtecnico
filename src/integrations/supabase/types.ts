@@ -621,6 +621,83 @@ export type Database = {
           },
         ]
       }
+      eut_referral_program_config: {
+        Row: { effective_at: string; singleton: boolean }
+        Insert: { effective_at: string; singleton?: boolean }
+        Update: { effective_at?: string; singleton?: boolean }
+        Relationships: []
+      }
+      eut_referral_benefits: {
+        Row: {
+          benefit_id: string
+          beneficiary_user_id: string
+          benefit_type: string
+          expires_at: string | null
+          granted_at: string
+          revoked_at: string | null
+          sequence_number: number
+          source_invited_user_id: string | null
+          starts_at: string | null
+        }
+        Insert: {
+          benefit_id?: string
+          beneficiary_user_id: string
+          benefit_type: string
+          expires_at?: string | null
+          granted_at?: string
+          revoked_at?: string | null
+          sequence_number: number
+          source_invited_user_id?: string | null
+          starts_at?: string | null
+        }
+        Update: {
+          benefit_id?: string
+          beneficiary_user_id?: string
+          benefit_type?: string
+          expires_at?: string | null
+          granted_at?: string
+          revoked_at?: string | null
+          sequence_number?: number
+          source_invited_user_id?: string | null
+          starts_at?: string | null
+        }
+        Relationships: []
+      }
+      eut_referral_benefit_events: {
+        Row: {
+          beneficiary_user_id: string | null
+          benefit_id: string | null
+          event_id: number
+          event_type: string
+          metadata: Json
+          occurred_at: string
+        }
+        Insert: {
+          beneficiary_user_id?: string | null
+          benefit_id?: string | null
+          event_id?: number
+          event_type: string
+          metadata?: Json
+          occurred_at?: string
+        }
+        Update: {
+          beneficiary_user_id?: string | null
+          benefit_id?: string | null
+          event_id?: number
+          event_type?: string
+          metadata?: Json
+          occurred_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eut_referral_benefit_events_benefit_id_fkey"
+            columns: ["benefit_id"]
+            isOneToOne: false
+            referencedRelation: "eut_referral_benefits"
+            referencedColumns: ["benefit_id"]
+          },
+        ]
+      }
       eut_technician_invite_codes: {
         Row: {
           code: string
