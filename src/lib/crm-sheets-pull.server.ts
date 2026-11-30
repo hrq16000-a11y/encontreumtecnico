@@ -13,6 +13,8 @@ export const CRM_SHEETS_HEADER = [
 const GUIDED = "Solicitação originada no funil guiado do Encontre um Técnico.";
 const STATUS = "\nStatus: contato ainda não liberado; esta solicitação não confirma nenhuma compra.";
 const PAGE = 100;
+// Same code-point bound as buildAssistanceLead and contact_messages.
+const MAX_CANONICAL_MESSAGE = 3000;
 const TOKEN = /^[0-9a-f]{64}$/i;
 
 export type CrmContact = {
@@ -36,6 +38,8 @@ function safeText(value: string, max: number): string {
  * Unknown data is blank; the bank remains canonical. */
 export function projectCrmSheetRow(row: CrmContact): string[] | null {
   const id = assistanceProtocol(row.id);
+  // Reject oversized/noncanonical messages rather than silently exporting a partial dossier.
+  if (row.message.length > MAX_CANONICAL_MESSAGE * 2 || Array.from(row.message).length > MAX_CANONICAL_MESSAGE) return null;
   if (!id || !row.message.startsWith(GUIDED + "\n") || !["nova", "respondida", "arquivada"].includes(row.status)) return null;
   const split = row.message.indexOf("\nProblema: ");
   const stop = row.message.lastIndexOf(STATUS);
@@ -47,10 +51,15 @@ export function projectCrmSheetRow(row: CrmContact): string[] | null {
     const found = prefix.filter((line) => line.startsWith(label));
     return found.length === 1 ? safeText(found[0].slice(label.length), 160) : "";
   };
-  const description = safeText(row.message.slice(split + "\nProblema: ".length, stop), 1400)
+  // The canonical body can contain both the 1,400-character issue and a structured
+  // dossier. The input is already bounded in code points; do not clip the dossier.
+  const description = safeText(row.message.slice(split + "\nProblema: ".length, stop), MAX_CANONICAL_MESSAGE * 2)
     .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, "[contato omitido]")
-    .replace(/(?:\+?55[\s.-]?)?(?:\(?[1-9]\d\)?[\s.-]?)?[2-9]\d{3,4}[\s.-]?\d{4}\b/g, "[número omitido]")
-    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[número omitido]");
+    .replace(/\b(?:senha|password|token|c[oó]digo de acesso)\s*(?:[:=]|é|são)\s*[^\s,;]+/gi, "[dado de acesso omitido]")
+    .replace(/\b(?:rua|avenida|av\.?|travessa|tv\.?|alameda|rodovia|estrada|praça|praca)\s+[^,\n;]{2,80},?\s*(?:n[ºo\.]?\s*)?\d{1,6}\b/gi, "[endereço omitido]")
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, value => value.replace(/\D/g, "").length >= 13 ? "[cartão omitido]" : value)
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[número omitido]")
+    .replace(/(?:\+?55[\s.-]?)?(?:\(?[1-9]\d\)?[\s.-]?)?[2-9]\d{3,4}[\s.-]?\d{4}\b/g, "[número omitido]");
   const service = field("Serviço: ");
   if (description.length < 10 || !service) return null;
   const path = field("Origem do pedido: ").replace(/^Guia público /, "");

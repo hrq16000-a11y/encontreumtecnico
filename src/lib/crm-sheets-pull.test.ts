@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as vm from "node:vm";
 import { buildAssistanceLead } from "./assistance-intent";
+import { buildLocalTriageDossier } from "./problem-triage-local";
 import { CRM_SHEETS_HEADER, CRM_SHEETS_PATH, handleCrmSheetsPull, projectCrmSheetRow, type CrmContact } from "./crm-sheets-pull.server";
 
 const id = "00000000-0000-4000-8000-000000000001";
@@ -43,6 +44,36 @@ describe("CRM Sheets R3 — projection and gated server handler", () => {
     expect(projected[7]).not.toContain("contato@example.test");
     expect(projected[7]).not.toContain("123.456.789-00");
     expect(projected[12]).toBe("");
+  });
+  it("projects the complete canonical triage dossier, including the final step beyond 1,400 characters", () => {
+    const problem = ("Notebook não liga. " + "Relato sintético recorrente. ".repeat(40)).slice(0, 850) +
+      " Senha: segredo-sintetico; Rua Exemplo, 123; cartão 4111 1111 1111 1111; contato@example.test; 123.456.789-00; 41 99999-1234.";
+    const dossier = buildLocalTriageDossier(problem);
+    const prepared = buildAssistanceLead({
+      mode: "managed", name: "Pessoa sintética", email: "", whatsapp: "(41) 99999-1234",
+      service: "Informática", when: "A combinar", problem, city: "Curitiba", uf: "PR", neighborhood: "",
+      cityIbgeId: 4106902, locationSource: "context", sourcePath: "/",
+      triageDossier: dossier,
+      modalityGuidance: "A equipe confirma coleta e entrega ou suporte remoto após revisar o equipamento e o relato informado.",
+    });
+    expect(prepared).toBeTruthy();
+    expect(Array.from(prepared!.message).length).toBeLessThanOrEqual(3000);
+    const projected = projectCrmSheetRow({ ...row, ...prepared! })!;
+    expect(projected).toHaveLength(CRM_SHEETS_HEADER.length);
+    expect(projected[7].length).toBeGreaterThan(1400);
+    for (const field of [
+      "Dossiê inicial da triagem (orientativo):", "Resumo: " + dossier.summary,
+      "Equipamento identificado: Notebook", "Sintomas relatados:",
+      "Urgência: A combinar — não informado", "Modalidade orientativa:",
+      "Próximo passo: " + dossier.nextStep,
+    ]) expect(projected[7]).toContain(field);
+    expect(projected[7]).not.toMatch(/segredo-sintetico|Rua Exemplo|4111 1111 1111 1111|contato@example\.test|123\.456\.789-00|99999-1234|Status: contato|Contexto interno do CRM/);
+    expect(projected[14]).toBe("+5541999991234");
+    expect(projected[20]).toBe("");
+  });
+  it("rejects messages beyond the canonical 3,000-code-point bound instead of exporting a partial dossier", () => {
+    const message = row.message.replace("Notebook não liga.", "a".repeat(3001));
+    expect(projectCrmSheetRow({ ...row, message })).toBeNull();
   });
   it("is invisible and never queries the database when disabled, unconfigured, preview, unauthenticated or wrong method", async () => {
     const load = vi.fn(async () => [row]);
