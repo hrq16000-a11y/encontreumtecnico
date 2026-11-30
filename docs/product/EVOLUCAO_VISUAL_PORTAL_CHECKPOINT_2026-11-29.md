@@ -412,3 +412,18 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 3. Não transformar checks de GitHub, QA sintética ou leitura de sessão em prova de persistência autenticada real. Não criar lead fictício em produção.
 4. Somente documentação deste checkpoint será integrada à main nesta rodada. Não houve escrita em banco, alteração de configuração ou nova publicação de runtime; o deployment oficial está preservado.
 
+
+
+## Continuidade H4C/R3 sobre o dossiê #627 — Git (29/11/2026 BRT)
+
+### FEITO
+- Reutilizada a única candidata existente [#555](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555), sem reiniciar a integração ou criar outra planilha. A main `4a4c4223e6c75f9120b8ef3b2890baf63bbaaa09`, que inclui #627 e #631, foi incorporada em merge normal `d0e92f452a7ce7c47b898b2410d43a68ae086fd9`; os 7 blobs próprios anteriores foram preservados, sem colisão com os 20 arquivos da main. Atualização fast-forward com lease, sem força.
+- HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`: 16 à frente/0 atrás da main verificada, os mesmos 7 arquivos exclusivos; patch de 3 arquivos (projetor R3, testes e README). O antigo truncamento de 1.400 caracteres da coluna Descrição podia eliminar campos do novo dossiê. Agora preserva o trecho Problema + dossiê completo dentro do limite canônico da mensagem inteira (3.000 pontos de código), rejeitando registros acima do limite em vez de exportar informação parcial. Redação heurística de dados de acesso, cartão e endereço somada a telefone/e-mail/CPF; não é anonimização garantida.
+- Regressões novas usam `buildAssistanceLead` e `buildLocalTriageDossier` reais com dados sintéticos: preservação de resumo/equipamento/sintomas/urgência/modalidade/próximo passo após 1.400 caracteres; recusa de mensagem maior que 3.000; colunas e status originais; sem afirmar entrega. Apps Script preservado com 24 colunas, escrita RAW, lock e idempotência. Nenhuma mudança de credenciais, escopo OAuth, gatilho, banco, dependências, Vercel, Lovable ou dados reais.
+- #555 continua Draft, mergeável e desativada. [CI do SHA exato](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46336158501) iniciado, workflow de páginas de erro [SUCCESS](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46336158544); consultar checks e descrição do PR para conclusão posterior ao snapshot.
+
+### EM ANDAMENTO E FALTA
+- #555: autenticação Google de escopo mínimo, finalidade/retensão e aviso aprovados, lease de escritor único, segredos server-only, corte temporal e exclusão coordenada; piloto sintético isolado e primeira sincronização autorizada/verificada antes de ativar. Não criar novo destino nem afirmar sincronização.
+- #630: release da triagem continua aberta, não Draft, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 9/9 checks SUCCESS históricos do SHA exato. Depende dos gates H4C e homologação visual/autenticada conforme PR. Não transportar #555 para produção antes deles.
+- #616 (19/19) e #619 (CI SUCCESS) continuam reconciliadas com READY V4.2a; falta QA autenticada autorizada e persistência. #595 continua Draft, backup restaurável/paridade integral obrigatórios; E2.2 ainda sem ativação, LPs congeladas. As sete rodadas executivas permanecem abertas.
+- READY oficial preservado `689aaf980e4dfb636696f0859707bf333e62300d`, `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, rollback `7caa7bda8a4c358661924ff805a4fed772cdcf84`. Nenhum deployment novo; PR documental independente do runtime. Caminho de continuidade exclusivamente Git/Actions, sem sessão Work ou Lovable.
