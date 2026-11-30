@@ -23,7 +23,7 @@ import { assistanceDraftOrigin, matchingAssistanceDraft, clearAssistanceDraft, r
 
 const input = "mt-1 min-h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const services = ["Computadores e notebooks", "Redes e Wi-Fi", "CFTV e segurança", "Impressoras", "Sistemas e software", "Climatização", "Automação", "Comunicações e telefonia", "Outro serviço"];
-const timeChoices = ["Hoje / urgente", "Amanhã", "Nos próximos dias", "Sem urgência"].map(value => ({ value, label: value }));
+const timeChoices = ["Hoje / urgente", "Amanhã", "Nos próximos dias", "Sem urgência", "A combinar"].map(value => ({ value, label: value }));
 
 
 export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContext; onClose: () => void }) {
@@ -37,11 +37,12 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   // The LP4 pilot keeps its own review presentation and initial focus.
   // Protocol protection is shared by every entry point to this funnel.
   const lp4Intake = context.draftScope === "portal-lp4-geral" || context.draftScope === "portal-lp4-sintoma";
+  const preparedTriage = context.triagePrepared === true;
   const [restored] = useState(() => matchingAssistanceDraft(readAssistanceDraft(draftScope), context));
   const [attribution] = useState(() => normalizeAssistanceAttribution(restored?.attribution ?? context.attribution ?? {sourcePath: context.sourcePath, placement: context.placement}));
   const [origin] = useState(() => assistanceDraftOrigin(context));
-  const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? null);
-  const [step, setStep] = useState(restored?.step ?? (context.mode ? 1 : 0));
+  const [mode, setMode] = useState<AssistanceMode | null>(restored?.mode ?? context.mode ?? (preparedTriage ? "managed" : null));
+  const [step, setStep] = useState(restored?.step ?? (preparedTriage ? 2 : context.mode ? 1 : 0));
   const [name, setName] = useState(restored?.name ?? "");
   const [email, setEmail] = useState(restored?.email ?? "");
   const [whatsapp, setWhatsapp] = useState(restored?.whatsapp ?? "");
@@ -59,7 +60,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
     const label = specific?.label ?? category?.label;
     if (label) setService(label);
   }, [context.categorySlug, context.serviceSlug, categories, activeServices, service, categoriesLoading, servicesLoading]);
-  const [when, setWhen] = useState(restored?.when ?? "Nos próximos dias");
+  const [when, setWhen] = useState(restored?.when ?? (preparedTriage ? "A combinar" : "Nos próximos dias"));
   // Keep the established label contract; only show active catalogue entries
   // whose label resolves unambiguously using the existing directory validator.
   const catalogChoices = useMemo(() => {
@@ -189,6 +190,8 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       neighborhood: cityIbgeId ? neighborhood : "",
       technicianId: context.technicianId, technicianName: context.technicianName,
       sourceGuide: context.guideSlug,
+      triageDossier: preparedTriage && problem.trim() === (context.initialProblem ?? "").trim() ? context.triageDossier : undefined,
+      modalityGuidance: preparedTriage && problem.trim() === (context.initialProblem ?? "").trim() ? context.modalityGuidance : undefined,
     });
     if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
     const lead = { id: requestId, ...payload };
@@ -254,7 +257,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       <p className="mt-1 text-xs break-all text-muted-foreground">Protocolo: <strong>{requestId}</strong></p>
       <p className="mt-2 text-sm leading-5 text-muted-foreground">
         {mode === "managed"
-          ? "Sua solicitação foi encaminhada ao canal privado da equipe. Não há pagamento antecipado. O atendimento depende de disponibilidade e eventual serviço será combinado separadamente."
+          ? "Sua solicitação foi registrada no painel privado da equipe. Você pode continuar pelo WhatsApp; não há pagamento antecipado. O atendimento depende de disponibilidade e eventual serviço será combinado separadamente."
           : "Seu interesse no contato direto foi registrado. Ainda não houve cobrança ou liberação de telefone. A equipe poderá orientar os próximos passos."}
       </p>
       {savedWhatsAppLead && (
@@ -284,10 +287,12 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
 
   return (
     <div ref={contentRef} className="p-4 sm:px-5 sm:py-4">
-      <p className="text-xs font-bold uppercase tracking-widest text-primary">Atendimento guiado · Etapa {step + 1} de 3</p>
-      <div aria-label="Progresso da solicitação" className="mt-2 flex gap-1.5">
+      <p className="text-xs font-bold uppercase tracking-widest text-primary">
+        {preparedTriage ? "Dossiê preparado · falta confirmar seu contato" : `Atendimento guiado · Etapa ${step + 1} de 3`}
+      </p>
+      {!preparedTriage && <div aria-label="Progresso da solicitação" className="mt-2 flex gap-1.5">
         {[0, 1, 2].map(i => <span key={i} aria-hidden="true" className={"h-1.5 flex-1 rounded-full " + (i <= step ? "bg-primary" : "bg-muted")} />)}
-      </div>
+      </div>}
 
       {step === 0 && (
         <div className="mt-3 space-y-2">
@@ -349,9 +354,19 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       {step === 2 && (
         <div className="mt-3 space-y-3">
           <h3 ref={headingRef} tabIndex={-1} className="text-lg font-extrabold text-foreground">Onde podemos ajudar e como falar com você?</h3>
-          {lp4Intake && <details className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
-            <summary className="min-h-11 cursor-pointer py-2 font-semibold break-words">Revisar pedido · {service}</summary>
-            <p className="whitespace-pre-wrap break-words text-muted-foreground">{problem}</p>
+          {(lp4Intake || preparedTriage) && <details className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold break-words">
+              {preparedTriage ? "Dossiê preparado · " + service : "Revisar pedido · " + service}
+            </summary>
+            {preparedTriage && context.triageDossier ? <>
+              <p className="whitespace-pre-wrap break-words text-foreground">{context.triageDossier.summary}</p>
+              {context.triageDossier.equipment && <p className="mt-1 text-muted-foreground">Equipamento: <strong>{context.triageDossier.equipment}</strong></p>}
+              {context.triageDossier.symptoms.length > 0 && <p className="mt-1 text-muted-foreground">Sintomas: {context.triageDossier.symptoms.join(", ")}</p>}
+              <p className="mt-1 text-muted-foreground">Urgência: {({urgent:"Declarada como urgente",tomorrow:"Amanhã",flexible:"Sem urgência",unknown:"A combinar"} as const)[context.triageDossier.urgency]}</p>
+              {context.modalityGuidance && <p className="mt-1 text-muted-foreground">Modalidade: {context.modalityGuidance}</p>}
+              <p className="mt-1 text-muted-foreground">{context.triageDossier.nextStep}</p>
+              {problem.trim() !== (context.initialProblem ?? "").trim() && <p className="mt-2 text-xs text-muted-foreground">A descrição foi alterada. O dossiê inicial será desconsiderado e a equipe receberá o texto revisado.</p>}
+            </> : <p className="whitespace-pre-wrap break-words text-muted-foreground">{problem}</p>}
             <p className="mt-1 text-xs text-muted-foreground">Prazo: {when}. {context.serviceModality && <>Preferência: {SERVICE_MODALITIES.find(item => item.code === context.serviceModality)?.label}. </>}Use Voltar ao problema para corrigir.</p>
           </details>}
           <div className="rounded-xl border border-border bg-background p-3">
@@ -413,7 +428,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             <button type="button" onClick={() => {setError(""); preserve({step:1});setStep(1)}} aria-label="Voltar ao problema" className="min-h-12 rounded-xl border border-border px-4 text-sm font-semibold text-foreground"><ArrowLeft className="h-4 w-4" aria-hidden="true" /></button>
             <button type="button" disabled={sending || uncertain || !consent || name.trim().length < 2 || !normalizeAssistanceContact(email, whatsapp)}
               onClick={() => void finish()} className="min-h-12 flex-1 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50">
-              {sending ? "Registrando pedido…" : mode === "managed" ? "Solicitar gestão sem antecipação" : "Registrar interesse e continuar"}
+              {sending ? "Registrando pedido…" : preparedTriage ? "Registrar pedido" : mode === "managed" ? "Solicitar gestão sem antecipação" : "Registrar interesse e continuar"}
             </button>
           </div>
         </div>

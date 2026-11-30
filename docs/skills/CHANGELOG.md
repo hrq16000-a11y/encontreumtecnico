@@ -1,5 +1,13 @@
 # Skill usage changelog
 
+## 2026-11-30 — Skill Cinematic Motion & Scroll Experience
+
+- Incorporada a referência visual enviada como linguagem de movimento, sem copiar identidade, conteúdo, componentes ou organização do site de origem.
+- Documentadas cinco famílias: scroll motion, movimento espacial/3D, tipografia cinética, microinterações e efeitos avançados de scroll.
+- Definida seleção mínima de tecnologia: priorizar dependências existentes e CSS/Intersection Observer; GSAP/ScrollTrigger e Three.js/R3F somente quando a interação justificar.
+- Incluídos gates de performance, reduced motion, teclado, toque, leitor de tela e viewports 390/768/1440.
+- Skill documental; nenhuma biblioteca foi instalada e nenhuma rota ou interface de produção foi alterada nesta rodada.
+
 ## 2026-11-28 — Pilar 1 / Rodada 2 de seleção contextual
 
 - Classificação: form, funnel, component-refactor e content/SEO. Primária: `0web-ui-quality-gates`; complementares: `0web-skill-router`, `0web-design-system`, regras locais anti-genérico/Emil e contrato do Pilar 1.

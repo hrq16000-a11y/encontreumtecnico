@@ -244,3 +244,171 @@ As **sete rodadas principais permanecem abertas**. R1 segue em andamento até ho
 3. As **sete rodadas executivas** anteriores seguem abertas; V4.1 concluída é micro-entrega visual transversal, não encerramento de uma rodada funcional. Quatro microfrentes V4.2–V4.5 ainda por concluir (V4.2 subdividida pela prioridade de consentimento). Gate de catálogo, indicação, feedback e banco permanece conforme checkpoint anterior.
 
 **Próxima ação objetiva:** iniciar V4.2a em branch isolada a partir da main atual, com comparação do aviso de consentimento na Home e nas demais rotas compartilhadas, incluindo mobile de baixa altura. Sem alteração de regra comercial, LGPD ou LP congelada; publicação seletiva após testes.
+
+
+## Checkpoint de conciliação entre chats — 29/11/2026 (segunda verificação pós-V4.1)
+
+Este delta complementa o encerramento V4.1 e o [roteiro Admin 360](../admin/ROTEIRO_EVOLUCAO_360_2026-11-29.md). O quadro comum permanece a [fila #306](https://github.com/hrq16000-a11y/encontreumtecnico/issues/306); não duplicar backlog, PRs ou o painel. Os estados abaixo foram consultados diretamente em GitHub e Vercel.
+
+### Feito e publicado
+
+- **Produção vigente:** alias `www.encontreumtecnico.com.br` confirmado diretamente no Vercel, READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` ([deployment](https://vercel.com/msolus/encontreumtecnico/72PbMyseoJuxGSbUV7r8xCtMoS1L)), aliasError nulo, domínios oficiais .com/.com.br. `lovable-editor` e a branch oficial de release coincidiam com esse SHA; não foi verificada a interface interna do editor. Rollback anterior READY `c20a6145e3c93f9004406be08befc14f6c2e2ab3` ([deployment](https://vercel.com/msolus/encontreumtecnico/62ZL2RR1bGAFhMzU5K3yUvT4oUFP)), elegível a rollback. V4.1 não deve ser substituída por candidata sobre o baseline #477.
+- **Main observada:** `e3a703d7a90c64f8dbe7e3c41f0d41d0c1888251`, inclui o checkpoint paralelo #619/#595, contrato de continuidade e V4.1. A correção #618 de paginação administrativa já integrada foi acidentalmente revertida nos diffs dos drafts #595 e #555: ambos eliminavam 67 linhas com três regressões, a regra do contrato e o reinício de cursores. Isso não pertencia a nenhum dos dois escopos.
+- **Conciliação efetivamente realizada:** branches atualizadas por fast-forward/merge com lease dos HEADs observados, sem force push. Os três arquivos administrativos foram restaurados aos blobs exatos da main nas duas candidatas. #555 incorporou a main observada, preservando seus sete arquivos próprios; #595 preservou sua árvore de migration/QA e recebeu somente a correção de escopo. #616 incorporou os quatro arquivos disjuntos de V4.1 por merge normal, preservando integralmente seu próprio diff. Comparações dos commits antes e depois confirmaram esses limites; não houve DDL, alteração de dados, merge de release ou deploy.
+
+### Em andamento (novos HEADs, checks no SHA exato)
+
+| Frente | Estado e evidência | Próxima validação / bloqueio |
+| --- | --- | --- |
+| [#616 UX privada V3](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`; 4 commits à frente e 0 atrás do READY V4.1; 8 arquivos exclusivos do recorte privado. Os 19 workflows do HEAD anterior `2d1f86e` tiveram SUCCESS; 19 novos workflows disparados ([CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329004616)), ainda em execução/queue no checkpoint. | Aguardar checks do novo SHA, preview autorizado e QA autenticada 390/768/1440. Preview anterior cancelado por Ignored Build Step. Não alterar a configuração global nem publicar candidata velha. |
+| [#619 Admin 360°](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | `33671861291aba51778e9fe82e7725d53c73ea93`, já conciliada por outra frente com V4.1; 2 arquivos / 2 commits à frente / 0 atrás; [CI #1007](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46327458379) SUCCESS. Preservar o harness sintético 390/768/1440 e seus resultados, sem confundi-los com sessão real. | HOLD: autenticação real autorizada, roles, paginação, busca, filtros, fichas e acessibilidade; depois release seletiva coordenada com #616. Não refazer shell/drawer publicados. |
+| [#595 A1.9 banco](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | `d064780f13e623886d5c324c844061be8fa76e32`, Draft; removeu três deltas indevidos e manteve 93 arquivos escopados no diff da base histórica. Ainda 3 commits atrás da main observada (documentação, inclusive roteiro modificado nas duas frentes; não sobrescrever os registros). HEAD anterior `ec60e76c`: CI, OTP e P0 SUCCESS. Novos [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999314), [OTP](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999346), [P0](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999177) em execução. | HOLD: backup lógico recuperável comprovado por restore isolado, paridade integral de objetos/ACL/RLS/funções/triggers/storage, conciliar documentação sobreposta antes do merge e autorização específica para ativação. Preflight 209/209 é METADATA_PASS_ONLY, não prova restore. Sem repair, db push, DDL ou gravação produtiva. |
+| [#555 H4C/R3 Sheets](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | `a0399b5055a14f5d5e827edf5a27794a0922bd8a`, Draft; 14 commits à frente e 0 atrás da main observada **antes deste checkpoint documental**; somente sete arquivos de CRM/Sheets permanecem no diff. CI e friendly error pages anteriores verdes; novos [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329001909) e [friendly error pages](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329001868) em execução. | HOLD: autorização OAuth Apps Script de escopo mínimo, retenção/aviso/corte temporal, piloto exclusivamente sintético idempotente e revisão de privacidade. Integração desativada; nenhuma PII transferida. |
+| E2.2 catálogo | [Evidência read-only](../product/EXPANSAO_CATALOGO_TECNICO_2026-11-29.md) conserva 10 categorias/25 serviços ativos e cinco famílias/26 serviços propostos sem colisão; falta cobertura explícita das propostas. | Confirmar cobertura e autorização antes de ativar grupos/serviços; não presumir disponibilidade nem repetir auditoria. |
+
+### Pendente, ordem e instrução de retomada
+
+1. **V4.2a P0 UX:** aviso de consentimento que sobrepõe parcialmente a triagem mobile. Próxima micro-rodada visual independente sobre main atual, desde que não exista outra PR reservando o recorte. Validar altura pequena, coexistência com CTAs e rejeição/aceitação/personalização, sem reduzir consentimento nem alterar LPs.
+2. **V4.4 / QA autenticada:** obter acesso autorizado ao ambiente de homologação, testar #616 e #619 separadamente (390/768/1440, teclado/foco, permissões, filtros e persistência sintética quando autorizada). Após checks e QA, reconsultar o alias/rollback; se avançou, reconciliar mais uma vez sem promover main divergente. Nenhuma publicação de runtime nesta rodada.
+3. **A1.9 e H4C:** preservar os gates acima e consultar o roteiro Admin 360; trabalhar em preparação independente sem executar alteração produtiva. A1.8 não deve ser repetida. Para #595, conciliar adendos do roteiro sem apagar evidências; para #555, manter 7 arquivos escopados e não importar alterações administrativas como parte da integração.
+4. **V4.2b/V4.3/V4.5 e demais fases:** seguir as prioridades do checkpoint V4.1 e contratos existentes, sem criar outro calendário. As sete rodadas executivas permanecem abertas; A1–A12+B1–B2 continuam no roteiro administrativo (14 frentes aguardando aceite integral; A1.8 encerrada). Micro-PR, CI e documentação não equivalem a fechamento de fase.
+5. **Handoff compartilhado:** antes de editar, reconsultar main, aliases, #306 e PRs/HEADs. Os estados de CI aqui são snapshot; usar o resultado atual do SHA exato, não os verdes históricos. Registrar novo delta no checkpoint correspondente, não reabrir R9/R10 da LP4 e não republicar o que já está READY. Nenhum Lovable/Max, nova dependência, credencial, dado real ou gasto adicional nesta conciliação.
+
+**Publicação deste checkpoint:** somente documentação na main. As candidatas continuam em suas branches, sem aprovação automática de QA, merge ou ativação. A V4.1 já publicada permanece intocada.
+
+## Gates de conciliação concluídos — 29/11/2026 (21h, Brasília)
+
+**Feito / evidência conferida:** contexto recuperado de chats paralelos e contrastado com GitHub/Vercel; os commits e os resultados abaixo, e não os relatos históricos, determinam o estado. Main observada `142c4ebf30886e731a14404567988b4738b34121`; Production READY V4.1 `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`, quatro domínios oficiais, aliasError nulo. `lovable-editor` igual ao READY; rollback anterior #477 disponível. Main diverge (9 commits exclusivos da release e 307 exclusivos de main no instante da comparação) e não deve ser promovida integralmente.
+
+| Frente | HEAD verificado | Resultado final dos workflows do HEAD | Estado de publicação / próximo gate |
+| --- | --- | --- | --- |
+| #616 UX cliente/técnico | `ca601f250ed69ea2b47b1e4baf7035beea90c7e2` | **19/19 SUCCESS**, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329004616); dois threads anteriores resolvidos. | 8 arquivos exclusivos, 4 à frente / 0 atrás do READY V4.1. Não mergeada; QA autenticada/visual autorizada 390/768/1440 antes de release. |
+| #619 paginação Admin 360° | `33671861291aba51778e9fe82e7725d53c73ea93` | **1/1 SUCCESS**, [CI #1007](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46327458379). | 2 arquivos, candidata isolada. QA Chromium sintética anterior aprovada; falta sessão autenticada e persistência no backend autorizado. |
+| #595 banco | `d064780f13e623886d5c324c844061be8fa76e32` | **3/3 SUCCESS**, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999314), [P0](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999177), [OTP](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999346). | Draft/NO-GO; 25 à frente/4 atrás da main observada. Conciliar adendos sem sobrescrever; backup externo com prova de restauração e paridade integral antes de qualquer alteração remota. |
+| #555 Sheets | `a0399b5055a14f5d5e827edf5a27794a0922bd8a` | **2/2 SUCCESS**, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329001909), [friendly error pages](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46329001868). | Draft/desativada; 14 à frente/1 atrás da main observada, somente 7 arquivos próprios. OAuth mínimo, retenção/corte, token server-only e piloto sintético idempotente. |
+
+**25/25 workflows confirmados** nas quatro candidatas reconciliadas. O merge de V4.1 na #616 foi realizado por outra frente enquanto a comparação local desta sessão estava em curso; nenhuma atualização concorrente foi sobrescrita. O diff local previsto incorporava apenas os quatro arquivos da Home/header, compatível com a comparação remota dos oito arquivos privados preservados. Não confundir os checks verdes com a homologação autenticada nem forçar build ignorado. O executor desta sessão não dispõe de Docker/Supabase CLI ou sessão de homologação autenticada comprovada; nenhum acesso/escrita artificial na produção.
+
+**Correção de leitura importante de E2.2:** o [checkpoint de catálogo](EXPANSAO_CATALOGO_TECNICO_2026-11-29.md) confirma 10 categorias/25 serviços ativos do catálogo geral. Os dois serviços genéricos de impressoras não pertencem aos 26 novos slugs: **0/26 novos serviços existentes, 26/26 pendentes; 0/5 famílias novas; zero vínculos explícitos elegíveis nos identificadores novos**. Esta evidência substitui a contagem anterior de 2/26. Não ativar nem anunciar disponibilidade sem declaração de cobertura e homologação pelo admin canônico.
+
+**Em andamento / faltante:** V4.2a é o próximo recorte público (aviso de consentimento x CTA mobile, altura reduzida e escolhas integralmente preservadas); reservar branch/PR e verificar se outra frente já iniciou antes de editar. #616/#619 aguardam ambiente autenticado autorizado e release seletiva coordenada; #595/#555 mantêm os gates operacionais acima. R2–R7 continuam dependentes dos contratos (P2 indicações 3/7/1, P3 dashboard, E2 catálogo, E3 multissetorial, E4 SEO regional, P4 avaliações verificáveis). **Sete rodadas executivas continuam abertas**; V4.1 publicada e o encerramento dos checks não reduzem essa contagem. Consultar #306 e este checkpoint; preservar LP2/LP3/LP4, regras comerciais, privacidade e histórico. Publicar somente este delta documental na main; sem novo runtime, alteração de produção, dado real, Lovable/Max ou nova cobrança.
+
+## V4.2a — aviso de privacidade sem sobreposição (29/11/2026)
+
+- **Base e recorte:** main `acaa87a8bade100d2ff90000dc59e4b677ab9165`; Production READY #621 `7caa7bda8a4c358661924ff805a4fed772cdcf84`, editor alinhado. Consulta às PRs/branches não encontrou implementação concorrente da V4.2a; branch `fix/eut-v42a-cookie-notice-flow-20261129` reservada, sem interferir nas candidatas privadas.
+- **Diagnóstico confirmado:** o `CookieNotice` fixo no rodapé encobre a ação de triagem mobile; na Home oficial, reabrir preferências mostrou painel fixo de 335 CSS px de altura no viewport desktop de 1363×936. O componente é compartilhado pelas LP2/LP3/LP4; preservar apresentação padrão fixa nestas rotas.
+- **Implementado:** a opção `presentation="inline"` é utilizada exclusivamente pelo PageShell oficial, após o header e antes do conteúdo. Aviso em fluxo normal, botões de toque com no mínimo 44 px, layout compacto responsivo; sem sobreposição do CTA, sem foco/scroll forçado na primeira visita. Reabertura explícita no rodapé leva ao painel e devolve foco ao fechar. Textos, links legais, chaves, cinco categorias, aceite/rejeição/personalização, notificação e guardas de publicidade/analytics/presença preservados. A posição do aviso ocupa espaço normal da página quando aberto; não simular consentimento para esconder o aviso.
+- **Validação local inicial:** 40/40 testes dirigidos em nove arquivos (aviso, shell, Ads/consentimento, presença, convite e isolamento LP2/LP4). QA Chromium com backend isolado, CI do SHA exato, conferência do diff, release seletiva e aliases permanecem em validação; não declarar publicada antes dessas evidências. Nenhuma alteração de banco, Auth, preços, catálogo, CRM, dependências/lockfile, rotas ou LPs congeladas.
+- **Outras frentes:** #616/#619 aguardam QA autenticada; #595 backup/restauração e #555 OAuth/piloto; E2.2 mantém 26 propostas não ativadas. Sete rodadas principais continuam abertas. Não promover a main divergente; preservar rollback READY #621 e transportar apenas os quatro arquivos técnicos da V4.2a quando o gate for aprovado.
+
+
+## V4.2a — publicação e handoff entre chats (29/11/2026, Brasília)
+
+**FEITO / PUBLICADO.** [#624](https://github.com/hrq16000-a11y/encontreumtecnico/pull/624) integrada na main em `9fa33f866057affcd84466ed3a308acf17373130`, 8/8 workflows SUCCESS ([CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46331261087)). [#625](https://github.com/hrq16000-a11y/encontreumtecnico/pull/625) release seletiva sobre READY #621, 8/8 workflows SUCCESS ([CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46331509549)); HEAD candidato `6e86d5ca076cc7bcf0ad8af48c19f4f1d7f3d403`; merge publicado `689aaf980e4dfb636696f0859707bf333e62300d` na branch `release/eut-prod-baseline-lp2-20261129`. Comparações e leitura dos blobs confirmaram exatamente os mesmos quatro arquivos técnicos no candidato e no merge; a documentação permaneceu em main. Sem promover main divergente.
+
+- **Produção READY:** [deployment dpl_63jvi88zWn5hgCFq4oCH5Soze4fe](https://vercel.com/msolus/encontreumtecnico/63jvi88zWn5hgCFq4oCH5Soze4fe), SHA exato acima, aliasError nulo; www.encontreumtecnico.com.br, encontreumtecnico.com.br, www.encontreumtecnico.com, encontreumtecnico.com. Rollback #621 `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L` continua READY e rollbackCandidate=true. `lovable-editor` alinhado por fast-forward sem força, comparação final idêntica ao SHA publicado; não significa validação de renderização dentro do editor. Nenhuma execução Lovable/Max.
+- **QA:** TypeScript PASS e 40/40 testes dirigidos em nove arquivos tanto na main candidata quanto na release isolada; Chromium real local em 320×568, 390×500, 390×844, 768×1024 e 1440×900. Aviso inicial/personalização em fluxo normal, CTA alcançável sem escolher consentimento, sem interseção do aviso com main/CTA, altura mínima de 44 px, aceite/rejeição/personalização e reabertura por teclado com retorno de foco, persistência pela mesma chave e categorias, zero erros de página/overflow horizontal nos cenários exercitados. /servicos inline; LP2/LP3/LP4 preservaram comportamento fixo original. Backend de teste isolado, chamadas externas bloqueadas. Em produção, Home revalidada pelo navegador 1363×936: preferências reabertas, posição static, painel 335 px (mesma altura anterior, agora no fluxo), final do painel coincide com início do main, foco no aviso e três botões de 44 px. Nenhuma preferência alterada no navegador produtivo e nenhuma triagem enviada. Limites: aviso ocupa espaço na página enquanto aberto e pode deslocar CTA abaixo da dobra; não medidos CLS/Core Web Vitals de produção; não é QA autenticada.
+- **Preservado:** nenhuma alteração em banco, Auth, dados, cadastro, preços, regras comerciais, CRM, dependências, LP2/LP3/LP4, campanhas ou ativação de catálogo; guardas de publicidade/presença e consentimento intactos. Não repetir V4.1/V4.2a nem republicar LPs congeladas.
+
+### EM ANDAMENTO / FALTA PARA CONSOLIDAR
+
+| Frente | Snapshot observado após publicação | Próxima ação/gate |
+| --- | --- | --- |
+| [#616 UX privada](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | Aberta, HEAD `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`; 19/19 SUCCESS históricos do HEAD, 8 arquivos exclusivos, 4 à frente/1 atrás do novo READY. | Reconciliar somente V4.2a no ramo da candidata, revalidar diff e checks do novo SHA; QA autenticada autorizada cliente/técnico (390/768/1440, foco, permissões, filtros e persistência em homologação). Não promover sem gate. |
+| [#619 Admin 360°](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | Aberta, HEAD `33671861291aba51778e9fe82e7725d53c73ea93`; 1/1 SUCCESS histórico do HEAD, 2 arquivos exclusivos, 2 à frente/1 atrás do novo READY. | Reconciliar V4.2a separadamente, checks e QA autenticada/persistência no backend autorizado; sem merge/promoção cega. |
+| [#595 banco](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | Draft, HEAD `d064780f13e623886d5c324c844061be8fa76e32`, 3/3 SUCCESS históricos; 25 à frente/6 atrás da main antes deste checkpoint. | HOLD: backup externo com restauração comprovada, paridade integral de objetos/ACL/RLS/funções/triggers/storage e conciliação dos adendos. Preflight 209/209 METADATA_PASS_ONLY; nenhuma DDL/repair/db push. |
+| [#555 Sheets](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | Draft, HEAD `a0399b5055a14f5d5e827edf5a27794a0922bd8a`, 2/2 SUCCESS históricos; 14 à frente/3 atrás da main antes deste checkpoint; sete arquivos exclusivos. | HOLD: OAuth mínimo Apps Script, retenção/aviso/corte, token server-only e piloto sintético idempotente; desativada, sem PII transferida. |
+| E2.2 catálogo | 10 categorias/25 serviços ativos gerais; 0/26 novos slugs, 0/5 famílias, nenhum vínculo explícito elegível nas propostas. | 26 propostas pendentes de cobertura e autorização; não ativar nem prometer disponibilidade. |
+| V4.2b/V4.3/V4.4/V4.5 | V4.2a entregue; outras frentes não encerradas. | Próximo recorte público independente: V4.2b diretório/perfis; V4.3 editorial; V4.4 QA autenticada e frentes privadas acima; V4.5 acabamento. Consultar roadmap e #306 antes de reservar uma micro-PR. |
+
+**Instrução comum aos demais chats:** este é o checkpoint único de retomada; reler main/READY/aliases/rollback e PRs abertos antes de editar. Os HEADs e checks registrados são snapshots, não aprovação futura. As candidatas privadas estão um commit de release atrás, seus diffs próprios são disjuntos dos quatro arquivos V4.2a, porém não foram alteradas nesta micro-rodada para preservar os ramos coordenados por outras frentes. Atualizar um ramo por vez com lease/checagem do HEAD, conferir diff e nova CI antes de homologar. Se outra frente avançou, registrar apenas o delta; não duplicar publicação, reabrir R9/R10 da LP4, ou promover main integral. As **sete rodadas executivas continuam abertas**, bem como as frentes do roteiro administrativo aguardando aceite; não confundir micro-release com encerramento de fase. Em ambiente autorizado, fazer QA autenticada sem usar dados artificiais na produção. Nenhuma tarefa de outros chats foi marcada concluída sem prova.
+
+**Publicação deste registro:** documentação na main, separada do runtime READY; nenhuma segunda publicação de aplicação necessária.
+
+
+## Conciliação V4.2b/V4.3 — paridade runtime e gates remanescentes (30/11/2026)
+
+### Referências verificadas
+- **Main:** `c8344859edf6e27661f63677d3e5d66a42970cbb` (inclui #628, skill documental de motion).
+- **Production READY:** `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; aliases .com/.com.br e www confirmados, `aliasError: null`.
+- **Rollback:** `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`, READY.
+- **Divergência:** main 311 commits à frente e 10 atrás da Production READY, com ancestral comum `56848e3632cb308b5095b95bea1ef40e31b6b614`. Não promover main integralmente.
+
+### V4.2b — diretório e perfis públicos
+Comparação de blobs entre main e Production READY confirmou identidade nos arquivos de runtime centrais:
+- `src/routes/tecnicos.index.tsx` — `855621b71278aa05b3d8631b24b6eb110b358cf2`
+- `src/components/technician-search-card.tsx` — `44c08f4ce4e1e9ffdffce043eb3e932ac49228f6`
+- `src/components/public-technician-profile.tsx` — `f222d2ea108170aefad07979785b391ee1bc0989`
+- `src/routes/tecnicos.$tecnicoId.tsx` — `824f6a649053382ba84a4e4170e691a45b5c3e6e`
+- `src/lib/technicians.functions.ts` — `ce66aace4f2a8b735fce1b115fa9ce0e51c6a1b7`
+- `src/lib/technician-local-ranking.ts` — `483136ed975febcf22aab200f27a0a81ee4c0a69`
+- `src/lib/public-directory-pagination.ts` — `af42f9c80dd864de008a0e3f6706fb938d4e2323`
+
+A branch `round/eut-profile-navigation-v2-20261129` foi encontrada com um commit exclusivo e 311 commits de atraso em relação à main. Seus blobs de componente e teste do perfil coincidem com os da main; o checkpoint nela é uma versão documental anterior. Não há delta de runtime exclusivo que justifique merge, cherry-pick ou novo deployment. Preservar a branch, sem force-push ou exclusão.
+
+**Resultado V4.2b:** o código central de diretório, cartão, perfil, ranking e paginação já está no Production READY. Não abrir PR concorrente nem republicar os mesmos arquivos. A homologação visual real em 390/768/1440 e a sessão autenticada continuam gates distintos; esta conciliação de blobs não equivale a QA visual.
+
+### V4.3 — serviços, cobertura, guias e páginas regionais
+Também coincidem entre main e Production READY os blobs:
+- `src/routes/servicos.$categoria.tsx` — `8c0a728c67af85406ef1f6c33c861edd33dfe843`
+- `src/routes/guias.index.tsx` — `450c1b9c9f39b6d89647e39df8a132e8592c79c4`
+- `src/routes/guias.$slug.tsx` — `e737ae0401c50f063c000bedd0e7d7da975b1199`
+- `src/routes/cobertura.tsx` — `42abb48d30a616b3069160a3fe61126d587548a7`
+- `src/routes/cidades.$uf.$cidade.tsx` — `e3834441ba4dda5cf406a9b07ef3216b78f84bbf`
+- `src/components/public-seo-discovery.tsx` — `d94a024f2217a4a115d6d08b9ec7125e25b50727`
+- `src/components/service-request-editorial.tsx` — `f7167932dc82dd7332dcc3a256a7d764d967928c`
+- `src/lib/public-sitemap-index.ts` — `fc436bb3e09ffb0cf21cfa7008006ef0e9a5fd61`
+- `src/routes/sitemap[.]xml.ts` — `d5af023f5d55647942ec00aec20696c7c71303c3`
+
+**Resultado V4.3:** os arquivos centrais dessas superfícies já estão publicados na Production READY. Não há release seletiva a fazer só para republicar conteúdo idêntico. Permanecem válidos os gates de conteúdo factual, catálogo ativo, sitemap/canonical/JSON-LD e indexabilidade; paridade de código não prova indexação por buscadores nem cobertura de profissionais.
+
+### Frentes paralelas e gates
+- **#616 — UX privada cliente/técnico:** HEAD `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`, 8 arquivos exclusivos, 19/19 workflows SUCCESS. Base de release avançou um commit com V4.2a; comparação com o novo READY mostra somente os 8 arquivos próprios. Mergeability confirmada, mas **não integrada nem publicada**. Falta homologação autenticada/autorizada 390/768/1440, persistência e permissões; não substituir por smoke anônimo.
+- **#619 — paginação Admin 360°:** HEAD `33671861291aba51778e9fe82e7725d53c73ea93`, 2 arquivos exclusivos, CI 1/1 SUCCESS. Base de release contém V4.2a; diff permanece restrito aos dois arquivos próprios e a PR está mergeable. **Não integrada nem publicada**; falta sessão administrativa autenticada e QA funcional/persistência autorizada.
+- **#627 — dossiê de triagem e handoff:** HEAD observado `10786a85c312a2f63f0a6b25981737fe49936b0f`, 13 arquivos, pronto para revisão. No momento da consulta, 8 de 9 workflows haviam concluído com sucesso e o CI geral permanecia em execução; não integrar nem publicar antes do último gate e da QA 390/768/1440. Esta frente pertence ao chat paralelo; preservar sua autoria e não duplicar alterações em `problem-assistant`, `assistance-funnel`, `assistance-draft` ou `technical-expansion`.
+- **#628 — skill Cinematic Motion & Scroll Experience:** integrada à main no SHA `c8344859edf6e27661f63677d3e5d66a42970cbb`, CI SUCCESS; somente documentação, sem biblioteca instalada ou runtime alterado.
+- **#595 banco:** permanece Draft; HEAD `d064780f13e623886d5c324c844061be8fa76e32`. Manter NO-GO para DDL, repair, db push ou escrita produtiva até backup lógico com restauração comprovada, paridade e autorização.
+- **#555 Sheets:** permanece Draft/desativada; HEAD `a0399b5055a14f5d5e827edf5a27794a0922bd8a`. Sem transferência de PII; aguardar OAuth de escopo mínimo, retenção e piloto sintético idempotente.
+
+### Próxima sequência, sem criar fila concorrente
+1. Aguardar o CI final e a homologação do #627 na frente responsável; não tocar nos arquivos reservados.
+2. Obter ambiente/sessão autenticada autorizada para concluir #616 e #619, preservando os seus diffs e o novo baseline V4.2a.
+3. Manter as proteções de #595 e #555; não executar migração ou sincronização real.
+4. Não reabrir V4.2b/V4.3 para duplicar código já publicado. Avançar para a próxima lacuna pública apenas após QA visual real demonstrar um defeito ou melhoria mensurável.
+5. As sete rodadas executivas principais continuam abertas; nenhuma foi encerrada por esta paridade de blobs, pela documentação #628 ou pela release V4.2a.
+
+**Natureza deste adendo:** documentação de conciliação. Nenhum runtime, dado, banco, RLS, preço, LP2/LP3/LP4, deployment, alias ou configuração Lovable foi alterado.
+
+
+## Continuidade exclusivamente pelo Git — 29/11/2026 BRT (30/11 UTC)
+
+Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remotos são o caminho de execução; sem sessão Work, terminal local, Lovable/Max ou reexecução das etapas já comprovadas. Referências e gates anteriores continuam valendo; este adendo atualiza os estados observados.
+
+### FEITO nesta rodada
+
+- Production READY V4.2a permanece `689aaf980e4dfb636696f0859707bf333e62300d` / [deployment](https://vercel.com/msolus/encontreumtecnico/63jvi88zWn5hgCFq4oCH5Soze4fe), branch oficial de release e `lovable-editor` no mesmo SHA. Rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Não criar deploy repetido.
+- **#616:** merge normal do READY na branch existente, com lease do HEAD antigo `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`; novo HEAD `4858758f19034b97b8f684051ff80cfd87731764`. Compare com READY: 5 à frente, 0 atrás, exatamente 8 arquivos exclusivos. Os 8 blobs próprios são idênticos ao HEAD anterior, e os 4 blobs V4.2a recebidos são idênticos ao READY. PR permanece aberta.
+- **#619:** merge normal do READY na branch existente, com lease do HEAD antigo `33671861291aba51778e9fe82e7725d53c73ea93`; novo HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`. Compare com READY: 3 à frente, 0 atrás, exatamente 2 arquivos exclusivos. Os 2 blobs próprios são idênticos ao HEAD anterior, e os 4 blobs V4.2a recebidos são idênticos ao READY. PR permanece aberta.
+- Ambas as atualizações foram fast-forward, sem force-push, descartes de commits, modificações nos patches próprios ou mudança de escopo. As descrições dos PRs existentes também foram atualizadas. Os workflows do novo HEAD foram disparados automaticamente.
+- **#627:** o outro chat integrou a triagem à main no commit `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`; HEAD `5982c0c6b2d166682b2f8680e0d4b1dd43f35e82` com 9/9 workflows SUCCESS. O checkpoint específico [AI_TRIAGE_DOSSIER](../qa/AI_TRIAGE_DOSSIER_2026-11-30.md) foi atualizado pelo responsável. Não reimplementar o composer/funil.
+- **#630:** a frente responsável abriu a release seletiva da triagem sobre READY V4.2a. Draft, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos, mergeável, 8/9 checks SUCCESS e CI em execução no momento da consulta. Não alterar seus arquivos nem abrir segunda release concorrente. Não publicada.
+
+### EM ANDAMENTO / FALTA
+
+| Frente | Estado e continuidade |
+| --- | --- |
+| [#616](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | Reconciliada; 19 workflows do novo HEAD iniciados, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334871150). Aguardar checks exatos e QA autenticada autorizada cliente/técnico, com permissões, contexto, foco e persistência. |
+| [#619](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | Reconciliada; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334896832) iniciada. Aguardar checks e QA autenticada autorizada Admin 360°, cursor, busca/filtros e persistência. |
+| [#630](https://github.com/hrq16000-a11y/encontreumtecnico/pull/630) | Release seletiva em curso no chat responsável; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334860365). QA 390/768/1440, teclado, foco, autorização administrativa e gate H4C conforme descrição vigente; sem lead real em QA. |
+| [#595](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | Draft; HEAD `d064780f13e623886d5c324c844061be8fa76e32`, 25 à frente/11 atrás da main `ce98d0d077ebf71810c6eef846c726012dd02c8e`. Manter a mesma frente; backup restaurável e paridade integral antes de migração. |
+| [#555](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | Draft/desativada; HEAD `a0399b5055a14f5d5e827edf5a27794a0922bd8a`, 14 à frente/8 atrás da mesma main. Reconciliar pela frente responsável, incluindo teste sintético de projeção do dossiê e verificação do limite de descrição; gates OAuth/retensão/lease/piloto continuam. Nenhuma sincronização efetiva. |
+| V4.2b / V4.3 | Paridade dos arquivos centrais já demonstrada; não republicar. QA visual e verificação factual/SEO são gates distintos. |
+| E2.2 / LP2–4 | Sem nova ativação: 26 propostas de serviços pendentes; LPs congeladas. Sete rodadas executivas continuam abertas. |
+
+### Coordenação entre chats
+
+1. Retomar sempre os mesmos PRs; não reconstruir, rebasear com força, promover a main divergente nem duplicar a frente de outro chat.
+2. Antes de publicar uma candidata privada ou de triagem, conferir SHA, CI, QA autorizada, READY e rollback atuais. Se uma candidata publicar primeiro, reconciliar as restantes com o novo READY e repetir apenas gates afetados.
+3. Não transformar checks de GitHub, QA sintética ou leitura de sessão em prova de persistência autenticada real. Não criar lead fictício em produção.
+4. Somente documentação deste checkpoint será integrada à main nesta rodada. Não houve escrita em banco, alteração de configuração ou nova publicação de runtime; o deployment oficial está preservado.
+
