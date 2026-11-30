@@ -27,12 +27,15 @@
 - Sem mudanças nas LP2, LP3 ou LP4.
 - Sem chamadas adicionais de IA por tecla e sem nova dependência paga.
 
-## Google Sheets — situação real e gate
+## Google Sheets — destino identificado, sincronização ainda pendente
 
 - `contact_messages` registra a solicitação para o painel administrativo após consentimento e confirmação do insert.
-- H4C permanece desativada. O adaptador `src/lib/assistance-sheets-adapter.server.ts` é staged, metadata-only, sem caller ativo, credencial de serviço Google confirmada ou lease durável.
-- Portanto, **esta candidata ainda não sincroniza a planilha** e não deve afirmar que o fez.
-- Próxima etapa H4C: conectar identidade de serviço controlada pelo proprietário, com menor privilégio, configurar segredo somente no runtime, implantar lease exclusiva durável e testar em planilha/dados sintéticos. A projeção metadata-only não contém o dossiê nem dados pessoais. Qualquer expansão para nome, WhatsApp, e-mail, localização ou descrição livre exige autorização específica da finalidade/retensão e revisão de privacidade antes da transferência.
+- O destino privado existente foi localizado e conferido somente por metadados/cabeçalhos: **Encontre um Técnico — Registro de atendimentos (integração pendente)**, abas `Solicitações` e `Integração`. A aba `Solicitações` possui 24 cabeçalhos em A:X, incluindo serviço, descrição, urgência, município/UF/bairro, fonte da região, WhatsApp, e-mail, nome, consentimento e status. A aba `Integração` declara que nenhuma solicitação real foi sincronizada. Não foram lidas linhas de pedidos nem alteradas células.
+- **PR #555 é a candidata R3 existente para essa única planilha**: pull server-only por UUID + Apps Script, ainda Draft/desativada. Não criar outra planilha nem uma integração paralela. Na reconciliação de 30/11, sua branch tinha 14 commits exclusivos e 4 commits atrás da main atual; precisa ser reconciliada e revalidada pela própria frente responsável antes de qualquer integração.
+- O adaptador `src/lib/assistance-sheets-adapter.server.ts` da main é outra preparação staged metadata-only, sem caller ativo. Não conectá-lo em paralelo à PR #555.
+- Portanto, **esta candidata ainda não sincroniza a planilha**. A gravação do dossiê ocorre apenas no registro canônico `contact_messages`/painel.
+- O pedido atual define a planilha privada como destino operacional desejado. Entretanto, a projeção completa inclui dados pessoais (nome, WhatsApp, e-mail e descrição). O contrato H4C exige autorização específica de finalidade/retensão e revisão de privacidade para essa transferência; não presumir prazo de retenção nem ampliar a projeção metadata-only sem essa decisão.
+- Próxima etapa: reconciliar #555 sobre a main atual, confirmar o escopo autorizado e retenção, concluir OAuth/identidade de serviço e segredos server-only, instalar lease/lock exclusivo, validar corte temporal e exclusão/reconciliação, e executar piloto sintético idempotente. Nenhuma credencial deve ser enviada pelo chat ou commitada no Git.
 
 ## Validação pendente
 
