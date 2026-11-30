@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ShieldCheck, UsersRound, UserPlus, MailPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminAccountsManager } from "@/components/admin-accounts-manager";
@@ -179,6 +179,26 @@ type UnifiedPage = {
 };
 const LIST_SIZE: PageSize = 30;
 
+type UserDirectoryView = "list" | "table" | "cards";
+const DIRECTORY_VIEW_KEY = "eut-admin-users-view-v1";
+type DirectoryTableColumns = "all" | "contacts" | "locality" | "essential";
+const DIRECTORY_COLUMNS_KEY = "eut-admin-users-columns-v1";
+
+function validTableColumns(value: string | null): value is DirectoryTableColumns {
+  return value === "all" || value === "contacts" || value === "locality" || value === "essential";
+}
+const DIRECTORY_VIEWS: ReadonlyArray<{ key: UserDirectoryView; label: string }> = [
+  { key: "table", label: "Tabela compacta" },
+  { key: "list", label: "Lista detalhada" },
+  { key: "cards", label: "Cards" },
+];
+
+function userInitials(name: string): string {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => Array.from(part)[0]?.toLocaleUpperCase("pt-BR") || "").join("") || "?";
+}
+
+
 function validCursor(value: UnifiedCursor | null): value is UnifiedCursor {
   return !!value && typeof value.after_name === "string" && value.after_name.length <= 160 &&
     typeof value.after_key === "string" && value.after_key.trim().length > 0 && value.after_key.length <= 160;
@@ -194,6 +214,32 @@ function localityLabel(item: UnifiedUser): string | null {
 function UnifiedUsersList({ role, openTarget, returnRevision }: {
   role: UnifiedRole; openTarget: (target: ManagedTarget) => void; returnRevision: number;
 }) {
+  const [view, setView] = useState<UserDirectoryView>("list");
+  const [tableColumns, setTableColumns] = useState<DirectoryTableColumns>("all");
+  const showContacts = tableColumns === "all" || tableColumns === "contacts";
+  const showLocality = tableColumns === "all" || tableColumns === "locality";
+  const tableColumnCount = 3 + Number(showContacts) + Number(showLocality);
+  useEffect(() => {
+    // Persist only the presentation preference, never search terms or records.
+    try {
+      const saved = window.localStorage.getItem(DIRECTORY_VIEW_KEY);
+      if (saved === "list" || saved === "table" || saved === "cards") setView(saved);
+      const columns = window.localStorage.getItem(DIRECTORY_COLUMNS_KEY);
+      if (validTableColumns(columns)) setTableColumns(columns);
+    } catch { /* storage may be unavailable */ }
+  }, []);
+  function chooseView(next: UserDirectoryView) {
+    setView(next);
+    try { window.localStorage.setItem(DIRECTORY_VIEW_KEY, next); } catch { /* optional preference */ }
+  }
+  function chooseTableColumns(contacts: boolean, locality: boolean) {
+    const next: DirectoryTableColumns = contacts
+      ? locality ? "all" : "contacts"
+      : locality ? "locality" : "essential";
+    setTableColumns(next);
+    // Presentation only: no identifiers, search terms, contacts or records.
+    try { window.localStorage.setItem(DIRECTORY_COLUMNS_KEY, next); } catch { /* optional preference */ }
+  }
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [state, setState] = useState<"todos" | "ativo" | "suspenso">("todos");
@@ -319,6 +365,137 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
   function refreshAfterClient() {
     firstPage(); setRefresh((value) => value + 1);
   }
+  const rows = response?.items.map((item) => {
+    const clientId = clientAccess ? manualClientId(item) : null;
+    const linkedClient = linkedClientRecord(item);
+    const editableRegistryKey = item.auth_user_id === null && item.roles.includes("tecnico") &&
+      item.user_key === item.record_key && /^registry:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.record_key)
+        ? item.record_key : null;
+    const portalId = item.record_key.startsWith("portal:") ? item.record_key.slice(7) : "";
+    const portalTarget = UUID.test(portalId) && item.auth_user_id && UUID.test(item.auth_user_id) &&
+      item.user_key === "account:" + item.auth_user_id && item.roles.includes("tecnico")
+      ? { type: "portal" as const, id: portalId.toLowerCase() } : null;
+    const legacyTarget = item.user_key === item.record_key ? historicalTarget(item.record_key) : null;
+    const canManageAccount = item.auth_user_id && UUID.test(item.auth_user_id) &&
+      item.user_key === "account:" + item.auth_user_id;
+    const linked = [...(item.linked_imports ?? []), ...(item.linked_legacy_accounts ?? []), ...(item.profiles ?? [])];
+
+    const identity = <div className="min-w-0 flex-1">
+      <h4 className="break-words font-bold text-foreground">{item.name}</h4>
+      <p className="mt-1 break-all text-xs text-muted-foreground">ID: {item.user_key}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{item.roles.join(" · ") || "Tipo não informado"}</p>
+    </div>;
+    const status = <span className={"inline-block rounded-full border px-3 py-1 text-xs font-bold " +
+      (item.status === "SUSPENSO" ? "border-destructive/40 text-destructive" : "border-border text-foreground")}>
+      {clientId && item.archived === true ? "ARQUIVADO" : item.status}
+    </span>;
+    const contactLines = <>
+      <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
+      <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
+    </>;
+    const locality = localityLabel(item);
+    const contacts = <div className={view === "list" ? "mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2" : "mt-2 grid min-w-0 gap-1 text-sm"}>
+      {contactLines}
+      {locality && <p className="min-w-0 break-words">{locality}</p>}
+    </div>;
+
+    const details = <>
+      {linkedClient && <div className="mt-3 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+        <p className="font-semibold">Ficha manual vinculada · {linkedClient.archived ? "Arquivada" : linkedClient.active ? "Ativa" : "Suspensa"}</p>
+        <p className="break-words">{linkedClient.name}{linkedClient.city ? " · " + linkedClient.city.name + "/" + linkedClient.city.uf : ""}</p>
+        <p className="break-all text-xs text-muted-foreground">Ficha: {linkedClient.recordId} · Revisão {linkedClient.revision}</p>
+        <p className="break-all">WhatsApp da ficha: {linkedClient.phone || "Não informado"}</p>
+        <p className="break-all">E-mail da ficha: {linkedClient.email || "Não informado"}</p>
+        {linkedClient.accountRestricted && <p className="text-xs text-destructive">Conta vinculada exige revisão.</p>}
+        {linkedClient.contactRestricted && <p className="text-xs text-destructive">Contato da ficha restrito.</p>}
+      </div>}
+      {item.linked_account_missing === true && clientId && <p className="mt-2 text-xs text-destructive">Vínculo histórico: conta não localizada. Revise a ficha sem reassociar automaticamente.</p>}
+      {(linked.length > 0 || item.address) && <details className="mt-3 rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Outros dados e vínculos desta identidade</summary>
+        {item.address && <p className="mt-2 break-words text-xs text-muted-foreground">
+          Endereço: {Object.values(item.address).filter(Boolean).join(", ") || "Não informado"}
+        </p>}
+        {linked.map((entry, index) => <div key={entry.record_key || entry.user_key || String(index)}
+          className="mt-2 border-t border-border pt-2 text-xs">
+          <p className="break-all font-semibold">{entry.name || entry.record_key || entry.user_key || "Vínculo existente"}</p>
+          <p className="break-all">{entry.role || entry.status || "Cadastro vinculado"}</p>
+          {entry.email && <p className="break-all">E-mail: {entry.email}</p>}
+          {entry.phone && <p className="break-all">Telefone: {entry.phone}</p>}
+          {historicalTarget(entry.record_key) && <button type="button"
+            onClick={() => { const target = historicalTarget(entry.record_key); if (target) openTarget(target); }}
+            className="mt-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
+          {entry.profiles?.map((profile, profileIndex) => {
+            const target = historicalTarget(profile.record_key);
+            return <div key={profile.record_key || String(profileIndex)} className="mt-1 break-all">
+              {profile.record_key || "Perfil"} · {profile.name || "Sem nome"}
+              {profile.phone ? ` · ${profile.phone}` : ""}{profile.email ? ` · ${profile.email}` : ""}
+              {target && <button type="button" onClick={() => openTarget(target)}
+                className="ml-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
+            </div>;
+          })}
+        </div>)}
+      </details>}
+    </>;
+    const actions = <>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {clientId && <button type="button" onClick={(event) => openClient(clientId, event.currentTarget)}
+          className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+          Editar ficha de cliente
+        </button>}
+        {canManageAccount &&
+          <button type="button" onClick={() => openTarget({ type: "account", id: item.auth_user_id! })}
+            className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+            Gerenciar conta
+          </button>}
+        {editableRegistryKey && <button type="button"
+          aria-expanded={editingRegistryKey === editableRegistryKey}
+          onClick={() => setEditingRegistryKey((current) =>
+            current === editableRegistryKey ? null : editableRegistryKey)}
+          className="min-h-11 rounded-lg border border-primary/40 px-3 text-sm font-semibold text-primary">
+          {editingRegistryKey === editableRegistryKey ? "Fechar edição" : "Editar ficha"}
+        </button>}
+        {portalTarget && <button type="button" onClick={() => openTarget(portalTarget)}
+          className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha técnica</button>}
+        {legacyTarget && <button type="button" onClick={() => openTarget(legacyTarget)}
+          className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha histórica</button>}
+      </div>
+      {item.record_key.startsWith("imported:") && !item.auth_user_id &&
+        <p className="mt-2 text-xs text-muted-foreground">
+          Este cadastro importado ainda não possui vínculo com um editor específico. A consulta é somente leitura.
+        </p>}
+    </>;
+    const inlineEditor = editableRegistryKey && editingRegistryKey === editableRegistryKey &&
+        <Suspense fallback={<p role="status" className="mt-2 text-sm">Abrindo editor auditado…</p>}>
+          <AdminRegistryRecordInlineEditor key={editableRegistryKey}
+            recordKey={editableRegistryKey} name={item.name}
+            onCancel={() => setEditingRegistryKey(null)}
+            onSaved={(message) => {
+              firstPage();
+              setSavedMessage(message);
+              setRefresh((value) => value + 1);
+            }} />
+        </Suspense>;
+    if (view === "table") return <Fragment key={item.user_key}><tr className="align-top">
+      <th scope="row" className="min-w-0 p-3 text-left font-normal">{identity}</th>
+      {showContacts && <td className="min-w-0 p-3"><div className="grid gap-1">{contactLines}</div></td>}
+      {showLocality && <td className="min-w-0 break-words p-3">{locality || "Não informada"}</td>}
+      <td className="p-3">{status}</td>
+      <td className="min-w-0 p-3">{actions}{details}</td>
+    </tr>
+      {inlineEditor && <tr><td colSpan={tableColumnCount} className="p-3">{inlineEditor}</td></tr>}
+    </Fragment>;
+    return <li key={item.user_key} className="min-w-0 rounded-xl border border-border bg-card p-4">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        {view === "cards" && <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">{userInitials(item.name)}</span>}
+        {identity}
+        {status}
+      </div>
+      {contacts}
+      {details}
+      {actions}
+      {inlineEditor}
+    </li>;
+  });
   return <section aria-label="Consulta unificada de usuários" className="min-w-0 space-y-4">
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
       <h3 ref={listTitle} tabIndex={-1} className="text-base font-bold text-foreground">Usuários e cadastros unificados</h3>
@@ -359,6 +536,35 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
       <button type="button" disabled={loading} onClick={() => { firstPage(); setRefresh((value) => value + 1); }}
         className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold disabled:opacity-40">Atualizar lista</button>
     </div>
+    <div role="group" aria-label="Modo de visualização" className="flex flex-wrap gap-2">
+      {DIRECTORY_VIEWS.map((option) => <button key={option.key} type="button"
+        aria-pressed={view === option.key} disabled={editingRegistryKey !== null || clientEditor !== null}
+        onClick={() => chooseView(option.key)}
+        className={"min-h-11 rounded-lg border px-3 text-sm font-semibold disabled:opacity-50 " +
+          (view === option.key ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-accent")}>
+        {option.label}
+      </button>)}
+    </div>
+    {view === "table" && <fieldset disabled={editingRegistryKey !== null || clientEditor !== null}
+      className="min-w-0 rounded-lg border border-border px-3 pb-2 disabled:opacity-50">
+      <legend className="px-1 text-sm font-semibold">Colunas da tabela</legend>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={showContacts}
+            onChange={(event) => chooseTableColumns(event.target.checked, showLocality)}
+            className="h-5 w-5 accent-primary" />
+          Contatos
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={showLocality}
+            onChange={(event) => chooseTableColumns(showContacts, event.target.checked)}
+            className="h-5 w-5 accent-primary" />
+          Região
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">Usuário, situação e gestão permanecem visíveis. A preferência é apenas visual.</p>
+    </fieldset>}
+    {editingRegistryKey !== null && <p className="text-xs text-muted-foreground">Feche ou salve a edição antes de mudar a visualização.</p>}
     {savedMessage && <p role="status" className="rounded-lg border border-border p-3 text-sm">{savedMessage}</p>}
     <p role="status" className="text-sm text-muted-foreground">
       {loading ? "Consultando usuários…" : error ? "Consulta unificada indisponível." :
@@ -372,114 +578,23 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
     </div>}
     {!error && !loading && response?.items.length === 0 &&
       <p className="rounded-lg border border-border p-4 text-sm">Nenhum usuário encontrado neste filtro.</p>}
-    <ul className="grid min-w-0 gap-3">
-      {response?.items.map((item) => {
-        const clientId = clientAccess ? manualClientId(item) : null;
-        const linkedClient = linkedClientRecord(item);
-        const editableRegistryKey = item.auth_user_id === null && item.roles.includes("tecnico") &&
-          item.user_key === item.record_key && /^registry:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.record_key)
-            ? item.record_key : null;
-        const portalId = item.record_key.startsWith("portal:") ? item.record_key.slice(7) : "";
-        const portalTarget = UUID.test(portalId) && item.auth_user_id && UUID.test(item.auth_user_id) &&
-          item.user_key === "account:" + item.auth_user_id && item.roles.includes("tecnico")
-          ? { type: "portal" as const, id: portalId.toLowerCase() } : null;
-        const legacyTarget = item.user_key === item.record_key ? historicalTarget(item.record_key) : null;
-        const canManageAccount = item.auth_user_id && UUID.test(item.auth_user_id) &&
-          item.user_key === "account:" + item.auth_user_id;
-        const linked = [...(item.linked_imports ?? []), ...(item.linked_legacy_accounts ?? []), ...(item.profiles ?? [])];
-
-        return <li key={item.user_key} className="min-w-0 rounded-xl border border-border bg-card p-4">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <h4 className="break-words font-bold text-foreground">{item.name}</h4>
-              <p className="mt-1 break-all text-xs text-muted-foreground">ID: {item.user_key}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{item.roles.join(" · ") || "Tipo não informado"}</p>
-            </div>
-            <span className={"rounded-full border px-3 py-1 text-xs font-bold " +
-              (item.status === "SUSPENSO" ? "border-destructive/40 text-destructive" : "border-border text-foreground")}>
-              {clientId && item.archived === true ? "ARQUIVADO" : item.status}
-            </span>
-          </div>
-          <div className="mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2">
-            <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
-            <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
-            {localityLabel(item) && <p className="min-w-0 break-words sm:col-span-2">{localityLabel(item)}</p>}
-          </div>
-          {linkedClient && <div className="mt-3 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
-            <p className="font-semibold">Ficha manual vinculada · {linkedClient.archived ? "Arquivada" : linkedClient.active ? "Ativa" : "Suspensa"}</p>
-            <p className="break-words">{linkedClient.name}{linkedClient.city ? " · " + linkedClient.city.name + "/" + linkedClient.city.uf : ""}</p>
-            <p className="break-all text-xs text-muted-foreground">Ficha: {linkedClient.recordId} · Revisão {linkedClient.revision}</p>
-            <p className="break-all">WhatsApp da ficha: {linkedClient.phone || "Não informado"}</p>
-            <p className="break-all">E-mail da ficha: {linkedClient.email || "Não informado"}</p>
-            {linkedClient.accountRestricted && <p className="text-xs text-destructive">Conta vinculada exige revisão.</p>}
-            {linkedClient.contactRestricted && <p className="text-xs text-destructive">Contato da ficha restrito.</p>}
-          </div>}
-          {item.linked_account_missing === true && clientId && <p className="mt-2 text-xs text-destructive">Vínculo histórico: conta não localizada. Revise a ficha sem reassociar automaticamente.</p>}
-          {(linked.length > 0 || item.address) && <details className="mt-3 rounded-lg border border-border p-3">
-            <summary className="cursor-pointer text-sm font-semibold">Outros dados e vínculos desta identidade</summary>
-            {item.address && <p className="mt-2 break-words text-xs text-muted-foreground">
-              Endereço: {Object.values(item.address).filter(Boolean).join(", ") || "Não informado"}
-            </p>}
-            {linked.map((entry, index) => <div key={entry.record_key || entry.user_key || String(index)}
-              className="mt-2 border-t border-border pt-2 text-xs">
-              <p className="break-all font-semibold">{entry.name || entry.record_key || entry.user_key || "Vínculo existente"}</p>
-              <p className="break-all">{entry.role || entry.status || "Cadastro vinculado"}</p>
-              {entry.email && <p className="break-all">E-mail: {entry.email}</p>}
-              {entry.phone && <p className="break-all">Telefone: {entry.phone}</p>}
-              {historicalTarget(entry.record_key) && <button type="button"
-                onClick={() => { const target = historicalTarget(entry.record_key); if (target) openTarget(target); }}
-                className="mt-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
-              {entry.profiles?.map((profile, profileIndex) => {
-                const target = historicalTarget(profile.record_key);
-                return <div key={profile.record_key || String(profileIndex)} className="mt-1 break-all">
-                  {profile.record_key || "Perfil"} · {profile.name || "Sem nome"}
-                  {profile.phone ? ` · ${profile.phone}` : ""}{profile.email ? ` · ${profile.email}` : ""}
-                  {target && <button type="button" onClick={() => openTarget(target)}
-                    className="ml-2 min-h-10 rounded-lg border border-input px-2 font-semibold">Abrir ficha histórica vinculada</button>}
-                </div>;
-              })}
-            </div>)}
-          </details>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {clientId && <button type="button" onClick={(event) => openClient(clientId, event.currentTarget)}
-              className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
-              Editar ficha de cliente
-            </button>}
-            {canManageAccount &&
-              <button type="button" onClick={() => openTarget({ type: "account", id: item.auth_user_id! })}
-                className="min-h-11 rounded-lg border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
-                Gerenciar conta
-              </button>}
-            {editableRegistryKey && <button type="button"
-              aria-expanded={editingRegistryKey === editableRegistryKey}
-              onClick={() => setEditingRegistryKey((current) =>
-                current === editableRegistryKey ? null : editableRegistryKey)}
-              className="min-h-11 rounded-lg border border-primary/40 px-3 text-sm font-semibold text-primary">
-              {editingRegistryKey === editableRegistryKey ? "Fechar edição" : "Editar ficha"}
-            </button>}
-            {portalTarget && <button type="button" onClick={() => openTarget(portalTarget)}
-              className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha técnica</button>}
-            {legacyTarget && <button type="button" onClick={() => openTarget(legacyTarget)}
-              className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-accent">Gerenciar ficha histórica</button>}
-          </div>
-          {editableRegistryKey && editingRegistryKey === editableRegistryKey &&
-            <Suspense fallback={<p role="status" className="mt-2 text-sm">Abrindo editor auditado…</p>}>
-              <AdminRegistryRecordInlineEditor key={editableRegistryKey}
-                recordKey={editableRegistryKey} name={item.name}
-                onCancel={() => setEditingRegistryKey(null)}
-                onSaved={(message) => {
-                  firstPage();
-                  setSavedMessage(message);
-                  setRefresh((value) => value + 1);
-                }} />
-            </Suspense>}
-          {item.record_key.startsWith("imported:") && !item.auth_user_id &&
-            <p className="mt-2 text-xs text-muted-foreground">
-              Este cadastro importado ainda não possui vínculo com um editor específico. A consulta é somente leitura.
-            </p>}
-        </li>;
-      })}
-    </ul>
+    {view === "table" ? <div role="region" aria-label="Tabela de usuários, rolagem horizontal" tabIndex={0}
+      className="min-w-0 overflow-x-auto rounded-xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <table aria-label="Usuários unificados" className={"w-full table-fixed text-sm " +
+        (tableColumnCount === 5 ? "min-w-[52rem]" : tableColumnCount === 4 ? "min-w-[42rem]" : "min-w-[32rem]")}>
+        <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="p-3">Usuário</th>
+            {showContacts && <th scope="col" className="p-3">Contatos</th>}
+            {showLocality && <th scope="col" className="p-3">Região</th>}
+            <th scope="col" className="w-28 p-3">Situação</th>
+            <th scope="col" className="p-3">Gestão</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">{rows}</tbody>
+      </table>
+    </div> : <ul aria-label={view === "cards" ? "Cards de usuários" : "Lista detalhada de usuários"}
+      className={view === "cards" ? "grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3" : "grid min-w-0 gap-3"}>{rows}</ul>}
     <nav aria-label="Paginação de usuários" className="flex flex-wrap gap-2">
       <button type="button" disabled={loading || page === 0} onClick={firstPage}
         className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold disabled:opacity-40">Primeira</button>

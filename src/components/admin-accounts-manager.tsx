@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, Ban, CheckCircle2, LockKeyhole, Pencil, RotateCcw, Search, ShieldCheck, Smartphone, UsersRound, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +19,14 @@ type Snapshot = { total: number; page: number; page_size: number;
   accounts: Account[]; blocked_phones: PhoneBlock[]; audit: AuditEvent[] };
 type Action = "block_account" | "unblock_account" | "edit_name" | "block_phone" | "unblock_phone";
 type Selection = { action: Action; user: Account | null; block: PhoneBlock | null };
+type BulkOutcome = { id: string; name: string; state: "confirmed" | "write_unconfirmed" | "read_unconfirmed" | "not_applicable" };
+type BulkReport = { reference: string; action: "block_account" | "unblock_account"; selected: number; eligible: number; finished: boolean; outcomes: BulkOutcome[] };
+const BULK_OUTCOME_LABELS: Record<BulkOutcome["state"], string> = {
+  confirmed: "Estado persistido confirmado por releitura.",
+  write_unconfirmed: "Resposta da alteração não confirmada. Confira o estado antes de repetir.",
+  read_unconfirmed: "Resposta recebida, mas a releitura não confirmou o estado. Confira antes de repetir.",
+  not_applicable: "Não enviada: a conta já estava no estado solicitado.",
+};
 const db = supabase as unknown as SupabaseClient;
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "todos", label: "Todas as contas" },
@@ -59,6 +67,8 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   const [bulkAction, setBulkAction] = useState<"block_account" | "unblock_account" | null>(null);
   const [bulkReason, setBulkReason] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkLock = useRef(false);
+  const [bulkReport, setBulkReport] = useState<BulkReport | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -143,7 +153,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   }, [filter, page, search]);
 
   function choose(action: Action, user: Account | null = null, block: PhoneBlock | null = null) {
-    if (bulkBusy || loading || (exactMode && (!exactId || user?.id !== exactId || !snapshot?.accounts.some((account) => account.id === exactId)))) return;
+    if (bulkLock.current || bulkBusy || loading || (exactMode && (!exactId || user?.id !== exactId || !snapshot?.accounts.some((account) => account.id === exactId)))) return;
     if (user?.is_admin) {
       setError("Contas administrativas não podem ser alteradas por este módulo.");
       return;
@@ -156,6 +166,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   }
   function submitSearch(event: FormEvent) {
     event.preventDefault();
+    if (bulkLock.current || busy || bulkBusy || loading) return;
     setSearch(draftSearch.trim().slice(0, 80));
     setPage(0);
     setSelection(null);
@@ -174,40 +185,56 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
   async function applyBulk(event: FormEvent) {
     event.preventDefault();
     const justification = bulkReason.trim();
-    const rows = (snapshot?.accounts ?? []).filter((account) =>
-      selectedIds.has(account.id) && !account.is_admin &&
-      (bulkAction === "block_account" ? !account.blocked_account : account.blocked_account));
-    if (!bulkAction || busy || bulkBusy || rows.length === 0 ||
-      justification.length < 8 || justification.length > 400) return;
-    const label = bulkAction === "block_account" ? "banir" : "desbanir";
+    const action = bulkAction;
+    if (exactMode || !action || busy || bulkBusy || bulkLock.current || loading ||
+        justification.length < 8 || justification.length > 400) return;
+    const selected = (snapshot?.accounts ?? []).filter((account) => selectedIds.has(account.id) && !account.is_admin);
+    const rows = selected.filter((account) => action === "block_account" ? !account.blocked_account : account.blocked_account);
+    if (!rows.length) return;
+    const label = action === "block_account" ? "banir" : "desbanir";
     if (!window.confirm(`Confirmar ${label} ${rows.length} conta(s) desta página? ` +
       "Cada operação terá justificativa e será conferida individualmente. Restrições de telefone não serão removidas.")) return;
+
+    // This is a local receipt reference, not a server-side audit/event ID.
+    const reference = globalThis.crypto?.randomUUID?.() ?? `local-${Date.now()}`;
+    bulkLock.current = true;
     setBulkBusy(true);
     setNotice(null);
     setError(null);
-    let confirmed = 0;
-    let unconfirmed = 0;
+    const outcomes: BulkOutcome[] = selected.filter((account) => !rows.includes(account))
+      .map((account) => ({ id: account.id, name: account.full_name, state: "not_applicable" }));
+    const report = (finished: boolean): BulkReport => ({
+      reference, action, selected: selected.length, eligible: rows.length, finished, outcomes: [...outcomes],
+    });
+    setBulkReport(report(false));
     for (const account of rows) {
+      let state: BulkOutcome["state"] = "write_unconfirmed";
       try {
         const actionResponse: { data: unknown; error: unknown } = await db.rpc("eut_admin_contact_action", {
-          _action: bulkAction, _user_id: account.id, _phone: null,
+          _action: action, _user_id: account.id, _phone: null,
           _block_id: null, _message_id: null, _message_status: null, _reason: justification,
         });
         const actionResult = actionResponse.data as { ok?: boolean; action?: string } | null;
-        if (actionResponse.error || actionResult?.ok !== true || actionResult?.action !== bulkAction)
+        if (actionResponse.error || actionResult?.ok !== true || actionResult?.action !== action)
           throw new Error("action_failed");
+        state = "read_unconfirmed";
         const { data: checkedData, error: checkError } = await db.rpc("eut_admin_accounts_snapshot", {
           _search: account.id, _filter: "todos", _page: 0,
         });
         const checked = checkedData as Snapshot | null;
-        const persisted = checked?.accounts?.find((item: Account) => item.id === account.id);
-        if (checkError || !persisted || persisted.blocked_account !== (bulkAction === "block_account"))
-          throw new Error("unverified");
-        confirmed++;
+        const persisted = checked?.accounts?.filter((item: Account) => item.id === account.id);
+        if (!checkError && persisted?.length === 1 && persisted[0]?.blocked_account === (action === "block_account"))
+          state = "confirmed";
       } catch {
-        unconfirmed++;
+        // Transport errors are ambiguous: never automatically retry a potentially committed action.
       }
+      outcomes.push({ id: account.id, name: account.full_name, state });
+      setBulkReport(report(false));
     }
+    const confirmed = outcomes.filter((item) => item.state === "confirmed").length;
+    const unconfirmed = rows.length - confirmed;
+    setBulkReport(report(true));
+    bulkLock.current = false;
     setBulkBusy(false);
     setSelectedIds(new Set());
     setBulkAction(null);
@@ -220,7 +247,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
 
   async function apply(event: FormEvent) {
     event.preventDefault();
-    if (busy || bulkBusy || !selection || (exactMode && (!exactId || selection.user?.id !== exactId || loading || !snapshot?.accounts.some((account) => account.id === exactId && !account.is_admin)))) return;
+    if (busy || bulkBusy || bulkLock.current || !selection || (exactMode && (!exactId || selection.user?.id !== exactId || loading || !snapshot?.accounts.some((account) => account.id === exactId && !account.is_admin)))) return;
     const justification = reason.trim();
     if (justification.length < 8 || justification.length > 400) {
       setError("Informe um motivo de 8 a 400 caracteres.");
@@ -340,22 +367,46 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
     </div>}
     {!exactMode && <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
       <label className="sr-only" htmlFor="eut-admin-account-search">Pesquisar contas</label>
-      <input id="eut-admin-account-search" value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)}
+      <input id="eut-admin-account-search" disabled={bulkBusy} value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)}
         placeholder="Buscar por nome, e-mail ou identificador" maxLength={80}
         className="min-h-12 flex-1 rounded-xl border border-input bg-background px-4 text-foreground" />
-      <button type="submit" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground">
+      <button type="submit" disabled={bulkBusy} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-40">
         <Search className="h-4 w-4" aria-hidden="true" /> Buscar
       </button>
     </form>}
     {!exactMode && !lockFilter && <div className="flex gap-2 overflow-x-auto pb-2" aria-label="Filtro de contas">
       {FILTERS.map((item) => <button key={item.value} type="button"
-        aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPage(0); setSelection(null); setSelectedIds(new Set()); setBulkAction(null); }}
+        aria-pressed={filter === item.value} disabled={bulkBusy} onClick={() => { setFilter(item.value); setPage(0); setSelection(null); setSelectedIds(new Set()); setBulkAction(null); }}
         className={"min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold " +
           (filter === item.value ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:bg-accent")}>
         {item.label}</button>)}
     </div>}
     {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-card p-4 text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm text-foreground">{notice}</p>}
+    {!exactMode && bulkReport && <section aria-label="Resultado individual do lote" className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-bold">{bulkReport.action === "block_account" ? "Lote de banimento" : "Lote de desbanimento"}</h3>
+          <p className="break-all text-xs text-muted-foreground">Referência local: {bulkReport.reference}</p>
+        </div>
+        {bulkReport.finished && <button type="button" onClick={() => setBulkReport(null)}
+          className="min-h-11 rounded-lg border border-input px-3 text-sm">Fechar resultado</button>}
+      </div>
+      <p role="status" className="text-sm">
+        Selecionadas: {bulkReport.selected} · Processadas: {bulkReport.outcomes.filter((item) => item.state !== "not_applicable").length}/{bulkReport.eligible}
+        {" · "}Confirmadas: {bulkReport.outcomes.filter((item) => item.state === "confirmed").length}
+        {" · "}Sem confirmação: {bulkReport.outcomes.filter((item) => item.state === "write_unconfirmed" || item.state === "read_unconfirmed").length}
+        {" · "}Não aplicáveis: {bulkReport.outcomes.filter((item) => item.state === "not_applicable").length}
+      </p>
+      <ul className="space-y-2 text-sm">
+        {bulkReport.outcomes.map((item) => <li key={item.id} className="rounded-lg border border-border p-2">
+          <p className="font-semibold break-words">{item.name}</p>
+          <p className="break-all text-xs text-muted-foreground">{item.id}</p>
+          <p>{BULK_OUTCOME_LABELS[item.state]}</p>
+        </li>)}
+      </ul>
+      <p className="text-xs text-muted-foreground">Resumo temporário nesta tela; a referência local não é um ID de auditoria do servidor. As ações enviadas usam o RPC administrativo. Consulte a auditoria por conta para ver os eventos persistidos.</p>
+    </section>}
     {selection && <form onSubmit={(e) => void apply(e)}
       className="space-y-4 rounded-2xl border-2 border-primary/25 bg-card p-5 shadow-sm" aria-label="Confirmar alteração de conta">
       <div className="flex items-start justify-between gap-2">
@@ -390,7 +441,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       <p role="status" className="text-sm text-muted-foreground">
         {loading ? "Consultando contas…" : !snapshot ? "Consulta indisponível" : `${snapshot.total} conta(s) · página ${page + 1} de ${maxPage}`}
       </p>
-      <button type="button" onClick={() => setVersion((v) => v + 1)} disabled={busy || loading}
+      <button type="button" onClick={() => setVersion((v) => v + 1)} disabled={busy || loading || bulkBusy}
         className="min-h-10 rounded-lg border border-input px-4 text-sm text-foreground hover:bg-accent">Atualizar</button>
     </div>
     {!exactMode && snapshot && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/20 p-3" aria-label="Organização dos cadastros">
@@ -421,7 +472,7 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       {bulkAction && <form onSubmit={(event) => void applyBulk(event)} className="space-y-2 rounded-lg border border-border bg-background p-3">
         <p className="text-sm">{actionableCount} de {selectedAccounts.length} conta(s) selecionada(s) permitem esta operação. Restrições de telefone permanecem independentes.</p>
         <label className="block text-sm font-semibold">Motivo administrativo para auditoria do lote
-          <textarea required minLength={8} maxLength={400} value={bulkReason} onChange={(event) => setBulkReason(event.target.value)}
+          <textarea required minLength={8} maxLength={400} disabled={bulkBusy} value={bulkReason} onChange={(event) => setBulkReason(event.target.value)}
             className="mt-1 min-h-24 w-full rounded-lg border border-input p-3" /></label>
         <button type="submit" disabled={busy || bulkBusy || actionableCount === 0 || bulkReason.trim().length < 8}
           className="min-h-12 rounded-lg bg-primary px-4 font-bold text-primary-foreground disabled:opacity-40">
@@ -552,9 +603,9 @@ export function AdminAccountsManager({ initialFilter = "todos", lockFilter = fal
       </dl>
     </section>}
     {!exactMode && <div className="flex justify-between gap-2">
-      <button type="button" disabled={loading || page===0} onClick={() => setPage((x) => Math.max(0,x-1))}
+      <button type="button" disabled={loading || bulkBusy || page===0} onClick={() => setPage((x) => Math.max(0,x-1))}
         className="min-h-11 rounded-lg border border-input px-4 text-sm text-foreground disabled:opacity-40">Anterior</button>
-      <button type="button" disabled={loading || !snapshot || (page+1)*snapshot.page_size>=snapshot.total}
+      <button type="button" disabled={loading || bulkBusy || !snapshot || (page+1)*snapshot.page_size>=snapshot.total}
         onClick={() => setPage((x) => x + 1)}
         className="min-h-11 rounded-lg border border-input px-4 text-sm text-foreground disabled:opacity-40">Próximo</button>
     </div>}
