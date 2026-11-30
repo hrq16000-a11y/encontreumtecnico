@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { declaredServiceModalities, filterDeclaredServiceModalities, isServiceModality, type ServiceModality } from "@/lib/service-modality-contract";
 import type { Database } from "@/integrations/supabase/types";
-import { rankTechniciansByDeclaredArea, type DeclaredArea } from "@/lib/technician-local-ranking";
+import { localMatchLevel, rankTechniciansByDeclaredArea, type DeclaredArea } from "@/lib/technician-local-ranking";
 import { exactMunicipality, hasReferenceCoordinates, operationalCoverage, type MunicipalityReference, type OperationalCoverage } from "@/lib/operational-coverage";
 import { collectPublicDirectoryPages, publicDirectoryPage } from "@/lib/public-directory-pagination";
 import { automaticRegionalRankingArea, parseVercelRegion } from "@/lib/regional-suggestion";
@@ -182,7 +182,7 @@ async function withPioneerBadges(rows: PublicTechnician[]): Promise<PublicTechni
 }
 
 /** Anonymous lookup returns only public approved IDs; never referral identities. */
-async function withReferralHighlights(rows: PublicTechnician[]): Promise<PublicTechnician[]> {
+async function withReferralHighlights(rows: PublicTechnician[], area?: DeclaredArea | null): Promise<PublicTechnician[]> {
   if (!rows.length) return [];
   try {
     const dataSets = await mapBatches(rows.map(row => row.id), async (ids) => {
@@ -192,7 +192,14 @@ async function withReferralHighlights(rows: PublicTechnician[]): Promise<PublicT
       return Array.isArray(data) ? data as Array<{ technician_id: string }> : [];
     });
     const highlighted = new Set(dataSets.flat().map(record => record.technician_id));
-    return rows.map((row) => ({ ...row, referral_highlight: highlighted.has(row.id) }));
+    return rows.map((row) => ({
+      ...row,
+      // Profile detail may show the active benefit; directory cards show it
+      // only inside the technician's actual regional/declared coverage.
+      referral_highlight: highlighted.has(row.id) && (!area || (
+        Boolean(area.uf.trim()) && localMatchLevel(row, area) >= 1
+      )),
+    }));
   } catch {
     // A backend outage never grants an unverified spotlight.
     return rows.map((row) => ({ ...row, referral_highlight: false }));
@@ -404,7 +411,7 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
     const candidates = [...new Map([...rows, ...coveredRows].map(row => [row.id, row] as const)).values()];
     const eligible = await readPublicEligibleRows(publicClient() as unknown as PublicEligibilityRpc,
       cityCoverageSearch ? candidates.filter(matchesCityCoverage) : candidates);
-    const published = await withReferralHighlights(await withPioneerBadges(await withOnlineStatus(eligible.map(row => ({ ...sanitizePublicTechnician(row), service_modalities: declaredServiceModalities(row.service_modalities) })))));
+    const published = await withPioneerBadges(await withOnlineStatus(eligible.map(row => ({ ...sanitizePublicTechnician(row), service_modalities: declaredServiceModalities(row.service_modalities) }))));
     // The administrative RPC applies separate UF/city predicates. Recheck the
     // actual IBGE pair and declared coverage to exclude cross-state homonyms.
     const administrative = filterDeclaredServiceModalities(cityCoverageSearch ? adminPublished.filter(matchesCityCoverage) : adminPublished, data.modalidade);
@@ -415,13 +422,14 @@ export const listApprovedTechnicians = createServerFn({ method: "GET" })
       return true;
     }));
     if (cityCoverageSearch) rankingArea = { uf, cidade: data.cidade, bairro: data.bairro };
-    // Empty area keeps the existing national presence/referral/pioneer priorities
-    // without inventing geographic relevance. Every mode now uses one page size.
+    // National mode never receives a regional referral boost. Resolve declared
+    // coverage before applying the time-limited highlight to directory cards.
     rankingArea ??= { uf: "", cidade: "", bairro: "" };
     if (rankingArea.uf || rankingArea.cidade) {
       rankingArea = { ...rankingArea, operational: true, modalidade: data.modalidade };
       unified = await withOperationalCoverage(unified, rankingArea, targetMunicipality);
     }
+    unified = await withReferralHighlights(unified, rankingArea);
     return publicDirectoryPage(rankTechniciansByDeclaredArea(unified, rankingArea), data.pagina);
   });
 

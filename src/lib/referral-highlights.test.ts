@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { rankTechniciansByDeclaredArea } from "./technician-local-ranking";
 
 const sql = readFileSync("docs/sql/eut-public-referral-highlights-20261110.sql", "utf8");
+const migration = readFileSync("supabase/migrations/20261130120000_eut_referral_benefits_3_7_1.sql", "utf8");
 
 describe("destaque por indicações confirmadas, sem comissão financeira", () => {
   it("retorna somente IDs públicos aprovados, nunca relações pessoais", () => {
@@ -18,6 +19,23 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
     ]) expect(sql).toContain(item);
     expect(sql).not.toMatch(/\b(?:RETURN|SELECT)\b[^\n]*\b(?:password|phone|email|invited_user_id)\b/i);
   });
+  it("implementa o ledger privado 3/7/1 com corte temporal e preservação legada", () => {
+    for (const item of [
+      "public.eut_referral_benefits",
+      "public.eut_referral_benefit_events",
+      "interval '7 days'",
+      "interval '24 hours'",
+      "v_groups := v_confirmed / 3",
+      "benefit_type = 'legacy_preserved'",
+      "HAVING count(DISTINCT invited.id) >= 2",
+      "eut_visibility.eut_public_technician_eligible",
+      "ON CONFLICT (beneficiary_user_id, benefit_type, sequence_number) DO NOTHING",
+      "REVOKE ALL ON TABLE public.eut_referral_benefits",
+      "GRANT EXECUTE ON FUNCTION public.eut_public_referral_highlights(uuid[]) TO anon, authenticated, service_role",
+    ]) expect(migration).toContain(item);
+    expect(migration).not.toMatch(/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+public\.eut_referral_benefits\s+TO\s+(?:anon|authenticated)/i);
+  });
+
   it("prioriza primeiro bairro e município, mesmo com selo de indicação", () => {
     const base = { city: "Tubarão", state_uf: "SC", neighborhood: "Centro",
       online_now: false, pioneer_bronze: false };
@@ -26,6 +44,18 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       { ...base, id: "near", referral_highlight: false },
     ], { uf: "SC", cidade: "Tubarão", bairro: "Centro" });
     expect(results.map(p=>p.id)).toEqual(["near","far"]);
+  });
+  it("não aplica destaque regional em busca nacional nem fora da UF", () => {
+    const candidates = [
+      { id: "plain", city: "Joinville", state_uf: "SC", neighborhood: null,
+        online_now: false, pioneer_bronze: false, referral_highlight: false },
+      { id: "foreign-featured", city: "Maringá", state_uf: "PR", neighborhood: null,
+        online_now: false, pioneer_bronze: false, referral_highlight: true },
+    ];
+    expect(rankTechniciansByDeclaredArea(candidates, { uf: "", cidade: "", bairro: "" }).map(p => p.id))
+      .toEqual(["plain", "foreign-featured"]);
+    expect(rankTechniciansByDeclaredArea(candidates, { uf: "SC", cidade: "Tubarão", bairro: "" }).map(p => p.id))
+      .toEqual(["plain", "foreign-featured"]);
   });
   it("usa destaque como desempate, nunca antes da disponibilidade online", () => {
     const base = { city: "Tubarão", state_uf: "SC", neighborhood: "Centro",

@@ -9,6 +9,8 @@ on:
       - 'src/lib/technicians.functions.ts'
       - 'src/lib/technician-local-ranking.ts'
       - 'docs/sql/eut-public-referral-highlights-20261110.sql'
+      - 'supabase/migrations/20261130120000_eut_referral_benefits_3_7_1.sql'
+      - 'src/integrations/supabase/types.ts'
       - 'src/routes/area-tecnico.tsx'
       - '.github/workflows/eut-referral-missions.yml'
 
