@@ -502,3 +502,50 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 - Micro-rodada M1: somente integração à main após CI do HEAD escopado e rechecagem de base. Antes de publicar runtime, homologação visual 390/768/1440, toque, teclado, reduced-motion, scroll sem bloqueio, ausência de overflow e sem regressão material de performance; release seletiva sobre READY então vigente, rollback saudável, coordenada com #630/#616/#619 (não promover main inteira).
 - Sequência: M2 diretório/cartões e perfis, apenas após identificar delta real (paridade V4.2b já demonstrada); M3 páginas editoriais/descoberta e navegação, após V4.3 e validação factual; M4 estados de funis, áreas autenticadas/admin após publicação/homologação própria, sem animar operações frequentes. Usar referências como método, não redesenhar tudo; cada rodada atualiza este registro, preserva as LPs congeladas e não reabre frentes encerradas.
 - #555 2/2 checks SUCCESS, 10/10 testes R3, 1.358/1.358 em 239 arquivos, build aprovado no HEAD `0a3099f1`; permanece Draft e desativada. #630 9/9 históricos, sem promoção antes de QA e H4C. #616/#619 checks verdes, QA/persistência autenticada pendente. #595 backup/restauração e paridade, E2.2 ativação pendente. Sete rodadas executivas continuam abertas; M1 é recorte de V4.5, não rodada executiva extra.
+
+
+---
+
+## Checkpoint executivo de continuidade — EUT-STATUS-20261130-GIT-97933434 (30/11/2026, BRT)
+
+### Fonte de verdade conferida
+- Repositório: `hrq16000-a11y/encontreumtecnico`.
+- Main conferida imediatamente antes deste registro: `9793343460777288cd4aa1f318ffaa7c5ce562c9` (merge da #658 / V4.5-M3C).
+- Produção oficial reconsultada no Vercel: V4.2a READY, SHA `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Rollback documentado: V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`.
+- Não foi encontrado preview para os SHAs consultados de #630, #616, #619, #641, #643 e #658. O status de main/merge não é prova de publicação. O contrato `AGENTS.md` mantém deploy automático por push desativado e exige release seletiva, gates aprovados, SHA conferido e rollback disponível.
+- A tentativa anterior de preview registrou HTTP 402 / `api-deployments-free-per-day` com `retry-after: 86400s`. Não contornar quota, criar projeto/alias alternativo, alterar plano/equipe ou promover uma main divergente.
+
+### FEITO / integrado à main
+- **V4.5-M1 / #635:** Home oficial com microfeedback e motion acessível, integrada anteriormente à main; não publicada em produção.
+- **V4.5-M3C / #658:** pesquisa acessível no catálogo oficial `/servicos`, combinando especialidade e serviço específico, sem acentuação sensível, preservando SSR e links explícitos. PR #658 MERGED; HEAD validado `82178d662b9888639bc9f5413f375416172adc5e`; 5/5 workflows SUCCESS, React/SSR 5/5 e Chromium 4/4 em 320/390/768/1440, incluindo reduced-motion, foco/limpeza, alvos de 44px e ausência de overflow. Merge registrado na main `9793343460777288cd4aa1f318ffaa7c5ce562c9`. **Integrada ao Git, ainda não publicada no domínio.**
+- **Admin A2 / #657:** categoria técnica em lote integrada à main por `ae5f54facd6d215a7fad7a038f2cc25d964124a6`; 3/3 gates SUCCESS no HEAD da candidata. Evidência sintética e auditada; não equivale a publicação hospedada.
+- **Triagem R5.1 / #659:** preparação de tentativa WhatsApp durável integrada à main pelo commit `499104c7d969bbf278469273574639b06d2142de`, CI e PostgreSQL descartável 2/2 SUCCESS. Proposta permanece inativa: nenhuma DDL aplicada ao Supabase oficial, nenhum handler hospedado, nenhum envio real ou declaração de entrega.
+- Documentação permanente e decisões de negócio/LP2/LP3/LP4 preservadas; sem mudança de banco, dados reais, DNS, regras comerciais ou Lovable nesta conciliação.
+
+### EM ANDAMENTO — candidatas existentes, sem duplicar
+- **#641 — V4.5-M2 diretório/perfis:** Draft, HEAD `f58df66835cf7e64d7ea1a52a641b51e311e59cd`; 14/14 workflows SUCCESS, 36/36 testes dirigidos e Chromium local 4/4 após correções de deslocamento de alvos e sobreposição do BackToTop em tablet. Comparação contra main `97933434`: 10 commits exclusivos / 37 atrás, nove arquivos no diff (runtime, testes e documentação). Vercel não encontrou preview. Falta conciliação seletiva com a main atual, preview permitido e QA hospedada real 390/768/1440, toque, teclado e reduced-motion. Manter Draft até o gate.
+- **#643 — V4.5-M3 /guias:** Draft, HEAD `0c67cae9398d18ced05762c63becc0cd652397f6`; CI geral e workflow legal SUCCESS no SHA exato. Compare com main `97933434`: três commits exclusivos / 34 atrás, três arquivos próprios. Vercel não encontrou preview. Falta revalidar a branch contra a main atual, QA visual/funcional e homologação hospedada; não fazer merge apenas com CI verde.
+- **#630 — release seletiva da triagem:** aberta sobre Production READY V4.2a, HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, 9/9 workflows SUCCESS e Chromium local 3/3. Sem preview para o SHA. Falta QA hospedada, QA autenticada autorizada do Admin/mensagens e GO seletivo. Não misturar M2/M3 ou #555 nesta release.
+- **#619 — Admin 360° / paginação e lote:** aberta sobre READY V4.2a, HEAD `1cb1b4111266ab5f863d541f2db4c116372c55cb`, 5/5 checks SUCCESS; gates locais autenticados de lote e cursor/edição concluídos em ambiente descartável 390/768/1440. Sem preview. Falta QA da release hospedada e coordenação com #616; não aplicar SQL produtivo.
+- **#616 — áreas privadas:** aberta sobre READY V4.2a, HEAD `4858758f19034b97b8f684051ff80cfd87731764`, 19/19 workflows SUCCESS. Falta homologação autenticada em ambiente/conta autorizada e QA hospedada antes de merge/publicação.
+- **#595 — A1.9 / histórico de migrações:** Draft/HOLD, HEAD `1821899af57126f50dc3c62fa240febb6eb62817`, 3/3 workflows de replay/P0/OTP SUCCESS no HEAD documentado. Paridade localizada avançou (incluindo 5.571/5.571 municípios e comparação de objetos), mas falta backup externo restaurável e paridade integral de objetos, funções, triggers, ACLs e storage. Nenhum `db push`, `migration repair`, DDL ou escrita produtiva autorizados.
+- **#555 — Google Sheets privado:** Draft/desativada, HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`, CI/guardian 2/2 SUCCESS. Faltam OAuth/ACL aprovados, retenção/aviso, lease de escritor único, piloto isolado e primeira sincronização autorizada/verificada. Não afirmar que a planilha está sincronizada nem ativar gatilho.
+- **#659 R5.1:** integrada como preparação inativa; faltam autorização específica para eventual DDL, backup recuperável, paridade, concorrência, handler hospedado, rate limit e homologação antes de conectar o fluxo. Não interpretar “tentativa preparada” como WhatsApp aberto/enviado/entregue.
+
+### FALTA / ordem objetiva
+1. Aguardar a janela da quota Vercel; reconsultar Production READY, rollback e disponibilidade antes de uma única tentativa de preview. Não criar tentativas repetidas.
+2. Conciliar as candidatas existentes sobre a base atual sem promover a main integral: priorizar #630, #616 e #619 conforme dependências e GO; M2 #641 e M3 #643 permanecem frentes visuais independentes. A M3C já está na main.
+3. Executar QA hospedada e os gates autenticados de cada release, sem lead real, contato real, envio WhatsApp ou escrita em dados produtivos durante testes.
+4. Promover somente uma release seletiva aprovada por vez; confirmar aliases/domínio, smoke HTTP e rollback. Depois reavaliar a próxima candidata sobre o novo READY.
+5. Retomar A1.9 somente após backup externo restaurável, paridade integral e autorização específica. Manter Sheets desativado até os gates de OAuth/retensão/lease/piloto.
+6. Depois da publicação M2/M3 e homologação funcional, seguir M4 na ordem visual já registrada; não abrir PR concorrente nem reimplementar módulos existentes.
+
+### Contagem executiva
+- O roteiro permanente mantém **7 macro-rodadas executivas abertas** (R1 painéis/completude; R2 indicações; R3 benefícios; R4 catálogo; R5 especialidades; R6 SEO regional; R7 valorização/feedback), com **14 frentes sem aceite integral** no último checkpoint administrativo.
+- A1.8 está concluída; A1.9 permanece aberta. A2 e A3 avançaram parcialmente; A4–A12 e B1–B2 não têm aceite integral. A conclusão depende de gates funcionais, segurança, homologação e publicação — não apenas de CI ou merge.
+- M1/M2/M3/M3C/M4 são micro-rodadas visuais do portal e **não** aumentam a contagem das sete macro-rodadas. M3C está integrada; M2/M3 ainda aguardam gates de preview/QA; M4 vem depois.
+
+### Código de continuidade entre chats
+`EUT-STATUS-20261130-GIT-97933434`
+
+Ao retomar, consultar este código, `AGENTS.md`, este checkpoint, o roteiro administrativo e os PRs acima. Reconfirmar main/PRs/Actions/Production READY antes de qualquer escrita. Preservar o trabalho dos demais chats, usar Git como fonte de código e não declarar publicação até haver deployment READY e verificação do domínio.
