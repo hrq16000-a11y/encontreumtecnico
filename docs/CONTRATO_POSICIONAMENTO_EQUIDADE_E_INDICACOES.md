@@ -98,3 +98,27 @@ Durante a homologação R3, a Vercel registrou Production READY `02733bf286a66a6
 - A RPC pública permanece read-only. O destaque no diretório só é aplicado dentro de UF/área compatível; busca nacional e candidatos fora da região não recebem o desempate.
 - Estado operacional permanece inalterado: PR Draft, fora da main, sem preview/deployment; nenhum DDL, migration ou job foi executado no Supabase produtivo. O catálogo `cron.job`/`cron.schedule` foi apenas consultado em modo read-only.
 - Dependências: #595 (backup restaurável e reconciliação do histórico) + P3 (dashboard real e substituição da mensagem 2/2). Não promover P2 isoladamente.
+
+
+## P3 — Dashboard real 3/7/1 — PR #666 (30/11/2026)
+
+- PR Draft #666, HEAD `1a8c356309f674d71c5ef3b6f5cce82cf5c8d10e`, branch `feat/eut-referral-dashboard-p3-stack664-20261130`, empilhada sobre a #664; a #664 está empilhada sobre #595. Não mesclar nem retargetear esta cadeia fora de ordem.
+- Dashboard consome a RPC privada `eut_my_referral_dashboard()`: visitas únicas consentidas 30d, novos técnicos confirmados, grupos de três, progresso/quantidade restante, elegibilidade pública e benefícios com status/expiração. Link individual é copiável e compartilhável no painel padrão.
+- A rota de convite só chama `eut_record_technician_invite_click` quando o visitante já consentiu com analytics. Token aleatório fica em sessionStorage e somente hash diário por indicador é persistido; dedupe uma vez por navegador/dia, teto 10.000 por indicador/dia, retenção 90 dias. Sem IP, user-agent, contatos, texto pessoal ou token bruto. A resposta pública é uniforme para não enumerar códigos.
+- Migration `20261130143000_eut_referral_dashboard_metrics_20261130.sql` ainda é candidata; nenhum SQL/DDL/job foi executado no banco produtivo. A RPC privada do painel segue exigindo identidade confirmada e papel técnico.
+- O primeiro CI identificou apenas erros TypeScript de acesso a index signature e PromiseLike; corrigidos no HEAD `1a8c3563`. Novo CI aguardava conclusão neste checkpoint.
+- Não declarar P3 operacional antes da integração sequencial #595 → #664 → #666, aplicação de migrations aprovada, CI verde, preview/QA e release confirmada.
+
+
+### Atualização P3 — HEAD mais recente (30/11/2026)
+- PR #666 foi atualizada para HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c`; continua Draft e empilhada sobre a branch da #664.
+- A métrica usa `localStorage` somente após consentimento analytics; se o consentimento estiver ausente/revogado, o identificador local é removido. A deduplicação do servidor é uma visita por navegador/indicador/dia UTC; o banco mantém apenas hash diário específico do indicador.
+- O HEAD anterior `1a8c3563` passou o workflow específico P3 (build, TypeScript, contratos e gate de privacidade). O commit atual `ca615b8f` está com nova rodada de CI em andamento após o ajuste de armazenamento; não transportar a aprovação do SHA anterior.
+- A produção e o banco permanecem inalterados. Conferir checks do HEAD atual antes de retirar Draft ou propor merge.
+
+
+### Resultado CI P3 — HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (30/11/2026)
+- **Todos os checks do HEAD atual passaram.** Workflow específico `EUT technician referral missions` SUCCESS; CI geral (Test + Build) SUCCESS; Auth real + Mailpit + SQL auditado local SUCCESS; build, contratos legais, localização e serviços SUCCESS; queue guardian SUCCESS.
+- O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
+- Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
+- Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.

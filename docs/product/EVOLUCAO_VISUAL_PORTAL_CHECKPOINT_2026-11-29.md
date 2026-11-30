@@ -77,11 +77,6 @@ Comparação read-only no READY `689aaf980e4dfb636696f0859707bf333e62300d` e nas
 - **Em andamento:** CI automático do novo HEAD; histórico de 13/13 não é resultado deste SHA. #641 permanece Draft; #635 M1 integrada (QA local 4/4 na #646), #643 M3 Draft (2/2 CI; QA local 3/3). Main consultada `9d0ff897777d2637fe12f63e6a6bba69704ad187`: mudanças paralelas pós-base M2 em admin, catálogo e docs, nenhum arquivo funcional M2 sobreposto constatado. Reconciliar docs #646 e posteriores no gate final, sem reescrever histórico. #619 com 5/5 checks e QA descartável de cursor/lotes documentada pela frente admin; #630, #616, #555, #595 e E2.2c continuam com seus próprios gates; não misturar releases.
 - **Pendente/bloqueado:** confirmar CI exata, preview Vercel permitido e QA hospedada, reconciliar uma release seletiva de motion sobre READY vigente em coordenação com as demais candidatas; depois seguir serviços/cobertura e estados privados conforme sete rodadas. Último preview permanece CANCELED; HTTP 402 com retry-after 86400s registrado na #630. Alias oficial reconsultado: V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, rollback V4.1 `7caa7bda8a4c358661924ff805a4fed772cdcf84` READY. Não insistir na quota, promover main divergente ou alterar plano; publicação desta documentação não publica o runtime. Sem custo Lovable.
 
-## Registro histórico preservado da candidata M2 #641 (30/11/2026 BRT)
-
-- A antiga #638, sobre `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`, foi encerrada sem merge e substituída pela #641; deployment `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` CANCELED. O histórico do transporte original (base `e25c76ceb1e137877e21ee5b5502236b57f28a13` e tentativa HTTP 402/86400s no SHA `40b421a27969b3689d75e07d2619774b85aeb7c6`) permanece nos commits ancestrais/PR. Não é estado corrente.
-- Reconciliação normal de main `9793343460777288cd4aa1f318ffaa7c5ce562c9` na própria #641: os seis blobs técnicos do HEAD anteriormente aprovado `f58df66835cf7e64d7ea1a52a641b51e311e59cd` são preservados byte a byte, incluindo CSS cumulativo M1+M2. O checkpoint mais novo, #653/#658 e as frentes paralelas permanecem intactos; somente a divergência documental foi conciliada. CI deste novo merge requerido; a evidência 14/14 anterior vale para o SHA original. **Draft/HOLD: não integrar runtime M2 à main nem publicar sem preview hospedado e QA.** O merge de reconciliação não altera main/production. Sem release concorrente ou Lovable.
-
 ## Reafirmação executiva — Home oficial e navegação (30/11/2026 BRT)
 
 - **Diretriz do proprietário:** aplicar a evolução diretamente na Home `/` e nas páginas oficiais de navegação, e **não na LP4**. LP4 R8 é referência de qualidade e permanece congelada, junto de LP2/LP3. Não recriar a plataforma, substituir a Home por LP experimental, alterar mídia/rotas/componentes exclusivos das LPs ou introduzir motor paralelo. A continuidade engloba diretório/perfis, especialidades/serviços, guias, cobertura/região e áreas autenticadas; cada superfície usa seus componentes e contratos.
@@ -553,6 +548,11 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 
 ---
 
+## Registro histórico preservado da candidata M2 #641 (30/11/2026 BRT)
+
+- A antiga #638, sobre `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`, foi encerrada sem merge e substituída pela #641; deployment `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` CANCELED. O histórico do transporte original (base `e25c76ceb1e137877e21ee5b5502236b57f28a13` e tentativa HTTP 402/86400s no SHA `40b421a27969b3689d75e07d2619774b85aeb7c6`) permanece nos commits ancestrais/PR. Não é estado corrente.
+- Reconciliação normal de main `9793343460777288cd4aa1f318ffaa7c5ce562c9` na própria #641: os seis blobs técnicos do HEAD anteriormente aprovado `f58df66835cf7e64d7ea1a52a641b51e311e59cd` são preservados byte a byte, incluindo CSS cumulativo M1+M2. O checkpoint mais novo, #653/#658 e as frentes paralelas permanecem intactos; somente a divergência documental foi conciliada. CI deste novo merge requerido; a evidência 14/14 anterior vale para o SHA original. **Draft/HOLD: não integrar runtime M2 à main nem publicar sem preview hospedado e QA.** O merge de reconciliação não altera main/production. Sem release concorrente ou Lovable.
+
 ## Checkpoint executivo de continuidade — EUT-STATUS-20261130-GIT-97933434 (30/11/2026, BRT)
 
 ### Fonte de verdade conferida
@@ -680,3 +680,52 @@ Comparação direta de commits após os últimos avanços documentais:
 - **#630:** HEAD `77c29a23`, CI 11/11 SUCCESS, mas sem preview hospedado por quota HTTP 402; produção V4.2a permanece intacta.
 
 Essas contagens são um snapshot da comparação com a main indicada, não instrução para merge automático. Consultar novamente os HEADs antes de qualquer integração, pois os chats paralelos continuam atualizando a main.
+
+
+## P3 — Dashboard real de indicações — PR #666 (30/11/2026 BRT)
+
+- Branch: `feat/eut-referral-dashboard-p3-stack664-20261130`; PR [#666](https://github.com/hrq16000-a11y/encontreumtecnico/pull/666), Draft; HEAD `1a8c356309f674d71c5ef3b6f5cce82cf5c8d10e`.
+- Encadeamento: #666 → branch da #664 → branch da #595 → main. Não retargetear nem integrar isoladamente; cada camada depende da anterior.
+- O dashboard substitui a mensagem legada 2/2 por dados do servidor: visitas únicas consentidas nos últimos 30 dias, técnicos confirmados, grupos completos, progresso e quantidade restante para o próximo grupo de três, elegibilidade pública e histórico de benefícios com status e expiração.
+- Compartilhamento e cópia do link individual agora estão disponíveis no painel técnico padrão, sem depender do modo promocional.
+- A página `/convite/$codigo` só registra visita se `discoveryAnalyticsAllowed()` confirmar consentimento analytics. O token aleatório de sessão é transformado em hash diário específico por indicador; deduplicação por navegador/dia, limite de 10 mil visitas por indicador/dia, retenção de 90 dias e limpeza por pg_cron condicional. A tabela não guarda token bruto, IP, user-agent, telefone, e-mail ou texto pessoal. A RPC pública retorna resposta uniforme para impedir enumeração de códigos.
+- Migration candidata: `20261130143000_eut_referral_dashboard_metrics_20261130.sql`; RPC `eut_record_technician_invite_click(text, uuid)`; dashboard privado continua protegido por autenticação e papel técnico.
+- Primeiro CI detectou erros TypeScript TS4111 (acesso a campos de Record por notação ponto) e PromiseLike sem `.catch`; ambos foram corrigidos no HEAD atual `1a8c3563`. O novo CI do HEAD atual estava em execução na hora deste registro; conferir o SHA antes de promover.
+- Nenhuma migration/DDL/cron foi aplicada ao Supabase produtivo. Sem preview, deployment ou alteração de runtime publicado. A release exige #595, #664, #666, backup/paridade, CI verde e rollout/rollback autorizados.
+
+
+### Atualização P3 — HEAD mais recente (30/11/2026)
+- PR #666 foi atualizada para HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c`; continua Draft e empilhada sobre a branch da #664.
+- A métrica usa `localStorage` somente após consentimento analytics; se o consentimento estiver ausente/revogado, o identificador local é removido. A deduplicação do servidor é uma visita por navegador/indicador/dia UTC; o banco mantém apenas hash diário específico do indicador.
+- O HEAD anterior `1a8c3563` passou o workflow específico P3 (build, TypeScript, contratos e gate de privacidade). O commit atual `ca615b8f` está com nova rodada de CI em andamento após o ajuste de armazenamento; não transportar a aprovação do SHA anterior.
+- A produção e o banco permanecem inalterados. Conferir checks do HEAD atual antes de retirar Draft ou propor merge.
+
+
+### Resultado CI P3 — HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (30/11/2026)
+- **Todos os checks do HEAD atual passaram.** Workflow específico `EUT technician referral missions` SUCCESS; CI geral (Test + Build) SUCCESS; Auth real + Mailpit + SQL auditado local SUCCESS; build, contratos legais, localização e serviços SUCCESS; queue guardian SUCCESS.
+- O primeiro commit da rodada teve falhas TS4111/PromiseLike; foram corrigidas. O HEAD atual é distinto e teve nova execução completa bem-sucedida.
+- Supabase Preview ficou SKIPPED por ser uma PR empilhada; consulta Vercel por SHA retornou zero deployments. A PR #666 permanece Draft e não foi integrada.
+- Nenhuma migration/DDL/job foi aplicada ao banco produtivo. CI aprovado não significa migration aplicada, preview, QA hospedada ou funcionalidade operacional.
+
+
+## Reconciliação global — main `f0fe805bb2db5e37f1dbf087c97b027a6ed36da4` (30/11/2026, 14h BRT)
+
+### Estado das branches/PRs fora da main
+- **#595 migrations:** Draft/HOLD, 28 commits próprios / 37 atrás, diverged; mergeable=false. Bloqueio: backup externo restaurável, paridade e reconciliação de migrations. Não rebasear/mesclar automaticamente.
+- **#555 Google Sheets:** Draft/desativada, 17 commits próprios / 74 atrás, diverged; CI da branch SUCCESS. Não ativar OAuth/pull/planilha nem promover sem ACL, retenção, lease e autorização de piloto.
+- **#641 V4.5 M2 diretório/perfis:** Draft, 12 commits próprios / 4 atrás, diverged; 15 workflows SUCCESS. Sem preview/QA visual hospedada; preservar os arquivos exclusivos e reconciliar 3-way.
+- **#643 V4.5 M3 /guias:** Draft, 4 commits próprios / 4 atrás, diverged; 3 workflows SUCCESS. Sem preview/QA hospedada; manter o escopo editorial isolado.
+- **#630 triagem/dossiê:** release candidata não-Draft sobre baseline de produção V4.2a; 12 workflows SUCCESS. Sem deployment/preview para o SHA; bloqueio de quota Vercel já documentado. Não promover sem preview protegido e homologação.
+- **#616 UX privado e #619 Admin 360°:** candidatas seletivas não-Draft sobre a mesma baseline V4.2a; ainda sem deployment/preview. Aguardar a janela coordenada de homologação; não misturar seus deltas com #630.
+- **#664 P2 3/7/1:** Draft, HEAD `e4b592c5`, empilhada sobre #595; 12 workflows SUCCESS, sem deployment.
+- **#666 P3 dashboard:** Draft, HEAD `ca615b8f`, empilhada sobre #664; 7 workflows SUCCESS (CI geral, Auth local, build, workflow P3, localização, serviços, legal e queue guardian); Supabase Preview SKIPPED e Vercel sem deployment para o SHA.
+- **#397 referências compartilhadas:** Draft documental; não é pré-requisito para Emil/Reanimate, que já estão documentadas em AGENTS/skills e aplicadas na M1 #635.
+
+### Produção e publicação
+- Produção permanece **V4.2a READY**, SHA `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Consultas por SHA para #630/#641/#643/#664/#666 retornaram zero deployments.
+- O commit `f0fe805b` e os commits documentais anteriores estão na main; nenhum dos runtimes candidatos acima foi promovido.
+- Main é fonte de verdade; branches divergidas precisam de integração deliberada, nunca force-push/rebase cego.
+
+### Contagem executiva
+- Permanecem **7 macro-rodadas abertas**: R1 painéis/completude; R2 indicações; R3 dashboard/benefícios; R4 catálogo; R5 ampliação setorial; R6 SEO regional; R7 avaliações/valorização.
+- P2 e P3 têm implementação candidata e CI verde, mas não estão na main nem operacionais em produção. R2/R3 não podem ser contadas como concluídas até a sequência #595 → #664 → #666, migration aprovada/aplicada, homologação e release.
