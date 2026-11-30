@@ -136,3 +136,36 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Homologação local parcial agora concluída; **não equivale a preview protegido Vercel, teclado físico, leitor de tela real, QA administrativa autenticada ou persistência em ambiente autorizado**. Manter esses gates abertos. Próxima ação: assim que quota permitir, revalidar HEAD/READY, criar um único preview, repetir smoke essencial na hospedagem, completar QA autorizada do admin e promover somente #630 após GO. Nenhum deploy/merge da release.
 - #641 (M2) permanece frente independente Draft, HEAD observado `e6e7149057fa5117f1e0a9f0d79627f9ab9ff3ed`, **13/13 workflows SUCCESS** no SHA observado; preview/QA visual real pendentes conforme a própria PR. Não modificar a branch nem importar M2 na #630.
 - #555 continua Draft/desativada, externa à release #630; sem OAuth/gatilho/lease/transferência real. Manter revisão de finalidade, retenção e piloto isolado antes de qualquer ativação. LP2/LP3/LP4 preservadas; zero uso de Lovable/Max nesta rodada.
+
+
+## Conciliação pós-R3.1/R4.1/R5.1 e V4.5-M3c — 30/11/2026 BRT
+
+### Fonte de verdade consultada
+- Main atual: `9793343460777288cd4aa1f318ffaa7c5ce562c9`, merge #658 (V4.5-M3c). A main já contém também #649 (checkpoint M2), #650 (R3.1), #651/#652/#656/#657 (Admin 360), #653 (M3b cobertura), #654 (checkpoint), #655 (R4.1) e #659 (R5.1 preparado).
+- Production continua V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Rollback V4.1 permanece READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- A consulta de deployments por branch/HEAD não encontrou preview para #630 (`5795891d368677e4c75a00d7c1ba60318672190d)) nem para #641 (`f58df66835cf7e64d7ea1a52a641b51e311e59cd`). Não foi criado deployment nesta rodada.
+
+### Triagem — concluído no Git, ainda não publicado
+- PR #630 permanece aberta, não Draft, HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, 13 arquivos, 14 commits sobre a base V4.2a e **9/9 workflows SUCCESS** no SHA exato. A homologação Chromium local isolada 390/768/1440 (3/3) já está registrada acima; não repetir sem alteração de runtime.
+- A quota Vercel continua sendo o bloqueio do preview protegido (HTTP 402 `api-deployments-free-per-day`, `retry-after: 86400s` registrado). Respeitar a janela; não trocar plano/equipe, não criar alias alternativo e não tentar deployments repetidos. A produção permanece no READY conhecido.
+- O QA local não comprova gateway/IA hospedado, INSERT real, handoff no navegador hospedado, acessibilidade com leitor de tela real ou sessão administrativa autenticada. Esses gates permanecem pendentes e devem ser feitos uma vez no preview autorizado, sem PII/leads reais.
+
+### Evoluções paralelas já integradas à main — não presumir publicação
+- **R3.1 — #650:** detalhes declarados de marca/modelo/erro/contexto, extrator conservador, sem nova chamada de IA. Integrada em `f6fee24f5790d44b9de58afcf1ba3badaa576c95`, CI 7/7 e readback 7/7. Não está na #630; contrato determina conciliar seletivamente depois do GO da primeira release.
+- **R4.1 — #655:** ação explícita “Continuar pelo WhatsApp”, INSERT canônico confirmado antes de navegação same-tab, recibo/link manual preservados em falha de navegação e sem INSERT duplicado. Integrada em `11be9d50acd2064cf51acc10307dc4f7af6c8240`, CI 7/7. Não está na #630; manter a sequência de release seletiva após GO da #630.
+- **R5.1 — #659:** proposta de tentativa durável por protocolo/receipt, código staged e SQL apenas proposto, sem import/caller/rota ativa. Integrada em `499104c7d969bbf278469273574639b06d2142de`, CI 2/2 e testes PostgreSQL descartáveis aprovados. **Não executar DDL em produção**: faltam autorização expressa, backup restaurável, paridade de schema/roles/grants, concorrência/handler/rate limit/advisors e QA hospedada. Tentativa registrada nunca significa WhatsApp enviado/entregue.
+- **#555 — Google Sheets:** HEAD `82a4b5169da69646ef35325fba2d4ed8853e8360`, 2/2 workflows SUCCESS e testes sintéticos; continua Draft/desativada. Não há OAuth Google do runtime, lease durável, autorização final de finalidade/retenção nem piloto real isolado. A fonte continua `contact_messages`; a planilha não está sincronizada.
+- **#641 — Motion M2:** HEAD `f58df66835cf7e64d7ea1a52a641b51e311e59cd`, 14/14 workflows SUCCESS, 36/36 testes dirigidos e Chromium local pós-correção 4/4; continua Draft, sem preview hospedado e sem publicação.
+- **#653/#658 — descoberta:** cobertura M3b e catálogo pesquisável M3c integrados à main; #658 teve 5/5 workflows e Chromium isolado 4/4. Não estão em produção. #643 M3 editorial permanece em Draft, independente.
+- **Admin 360°:** #651/#652/#656/#657 integradas à main com evidências locais/autenticadas isoladas; a release administrativa #619 continua aberta e sem deployment. #595/A1.9 permanece Draft/HOLD por backup externo restaurável e paridade/ACL/storage.
+
+### Próxima sequência sem duplicação
+1. Aguardar o fim do retry-after Vercel; reconsultar main, HEAD #630, quota/deployments, READY e rollback. Só então criar **um** preview protegido do SHA exato e concluir QA hospedada/admin autorizada.
+2. Após GO, publicar seletivamente #630 sobre a base de produção aprovada, confirmar domínio/aliases/READY e registrar rollback.
+3. Reconciliar R3.1 (#650) e R4.1 (#655) sobre o novo READY, validar apenas os deltas afetados e publicar em release seletiva posterior. Manter R5.1 desligada até autorização e seus gates de banco.
+4. Tratar #555, #641/#643, #619 e #595 em suas próprias frentes. Não promover a main integralmente; não misturar Sheets, Motion, Admin ou DDL na release #630.
+
+### Estimativa e referência de continuidade
+- Para fechar a linha principal triagem + handoff: **3–5 micro-rodadas**, condicionadas à quota e à homologação hospedada. São etapas incrementais, não reconstruções.
+- Sheets, Admin 360°/A1.9 e Motion permanecem frentes independentes; não estão incluídas nessa estimativa.
+- Código de referência: `EUT-TRIAGEM-20261130-RELEASE-GATE-MAIN-97933434`.
