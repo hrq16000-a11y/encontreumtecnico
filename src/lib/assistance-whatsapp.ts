@@ -32,3 +32,11 @@ export function buildSavedLeadWhatsAppUrl(lead: SavedAssistanceLead): string {
   return "https://api.whatsapp.com/send?phone=" + BUSINESS_WHATSAPP + "&text=" + encodeURIComponent(msg);
 }
 
+
+/** Same-tab handoff avoids relying on popup permission after an asynchronous INSERT.
+ * The caller must establish explicit intent and acknowledged persistence first.
+ * Navigation is only an attempt, never evidence of a delivered message.
+ */
+export function openSavedLeadWhatsApp(lead: SavedAssistanceLead): void {
+  window.location.assign(buildSavedLeadWhatsAppUrl(lead));
+}
