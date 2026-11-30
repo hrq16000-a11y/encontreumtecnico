@@ -58,8 +58,8 @@ describe("Home oficial — console de busca", () => {
     const description = "Meu celular travou e não abre os aplicativos";
     mocked.triage.mockResolvedValue({
       ok: true,
-      category: "computadores",
-      reason: "Relato compatível com suporte de informática.",
+      category: "Todas",
+      reason: "Não há uma especialidade ativa única para este relato.",
       city: "",
       region: "",
       keywords: ["celular", "travou"],
@@ -80,7 +80,7 @@ describe("Home oficial — console de busca", () => {
       mode:"managed",
       draftScope:"portal-home-sintoma",
       triagePrepared:true,
-      service:"Informática",
+      service:"Outro serviço",
       initialProblem:description,
       triageDossier:expect.objectContaining({equipment:"Celular / smartphone"}),
     }));
