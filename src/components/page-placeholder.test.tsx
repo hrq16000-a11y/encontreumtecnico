@@ -17,7 +17,7 @@ describe("persistent shell across operational pages", () => {
     expect(screen.getAllByTestId("global-footer")).toHaveLength(1);
     expect(document.querySelectorAll("#conteudo-principal")).toHaveLength(1);
     const cookie = screen.getByTestId("global-cookie-notice");
-    expect(cookie.dataset.presentation).toBe("inline");
+    expect(cookie.dataset["presentation"]).toBe("inline");
     expect(cookie.nextElementSibling).toBe(document.getElementById("conteudo-principal"));
     view.rerender(<PageShell><PageShell><div>Rota B</div></PageShell></PageShell>);
     expect(screen.getByText("Rota B")).toBeTruthy();
