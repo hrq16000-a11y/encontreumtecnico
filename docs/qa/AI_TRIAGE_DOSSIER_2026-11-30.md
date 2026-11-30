@@ -200,3 +200,12 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 3. Executar QA hospedada autorizada, sem lead/PII real; só então publicar seletivamente #630.
 4. Depois do GO, reconciliar #650/R3.1 e #655/R4.1 sobre o READY novo. #659/R5.1 continua sem DDL/ativação; #555 Sheets, #641/#643 Motion, #619 Admin e #595 A1.9 permanecem independentes.
 - Referência de continuidade: `EUT-TRIAGEM-20261130-SECURITY-ROBUSTNESS-E767252C`.
+
+
+### Atualização pós-documentação da #630 — 30/11/2026 BRT
+
+- HEAD atual da PR: `888db05d5c8a2fcc809cc042b2d46b8e63791543`. Comparação com o commit de runtime `e767252c2cc93ef51a5602a56ccc4db050da8342`: **somente 1 arquivo documental alterado, 8 linhas adicionadas**, nenhum runtime mudou.
+- CI do HEAD atual `888db05d`: **11/11 workflows SUCCESS**, **1.247 testes em 221 arquivos**, build TanStack Start/Nitro concluído. O commit de runtime `e767252c` também permanece com 11/11.
+- Para o preview futuro, usar o SHA de runtime `e767252c` (assunto `release:`), não o commit documental posterior `docs(qa):`, pois o ignored-build-step do projeto avalia a mensagem do último commit do deployment.
+- Vercel segue sem preview da #630; HTTP 402/retry-after 86400s ainda bloqueia a criação. Production V4.2a READY e rollback V4.1 READY preservados. Sem deploy/merge/SQL produtivo nesta rodada.
+- Referência vigente: `EUT-TRIAGEM-20261130-REVIEWFIX-888DB05`.
