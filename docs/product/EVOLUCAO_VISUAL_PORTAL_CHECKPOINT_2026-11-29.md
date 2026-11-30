@@ -603,3 +603,43 @@ Ao retomar, consultar este código, `AGENTS.md`, este checkpoint, o roteiro admi
 - **Produção:** READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` permanece como release oficial; rollback preservado. Não há novo deployment confirmado para #641/#643/#630. A quota Vercel e o HTTP 402/retry-after continuam sendo bloqueios de preview; nenhuma tentativa repetida ou mudança de plano.
 - **Contagem executiva:** permanecem 7 macro-rodadas e 14 frentes sem aceite integral no roteiro administrativo. M3B (#653) está integrada; M2 (#641) e M3 (#643) seguem em homologação; M4 só depois do GO funcional. A1.9/#595, #616, #619 e #555 continuam com os gates próprios registrados no roteiro; nenhuma DDL, gravação produtiva, ativação de Sheets ou alteração de regras comerciais.
 - **Próxima sequência:** reconsultar main e conciliar #641 sem perder os 9 caminhos próprios; revalidar #643 contra a main atual preservando seus 3 caminhos; aguardar janela de preview; executar uma única homologação hospedada por candidata; publicar seletivamente e confirmar aliases/rollback. Sem Lovable/Max, sem Work, sem SQL ou dados reais.
+
+
+---
+
+## Reconciliação de continuidade — EUT-STATUS-20261130-GIT-97933434 (30/11/2026 BRT)
+
+### Fonte de verdade atualizada
+- Main imediatamente antes deste registro: `d5876362350d17e563c329b8c362d0e9b6501596`. O avanço posterior a `97933434` foi principalmente documental e de conciliação; não tratar o SHA antigo como HEAD atual.
+- Produção continua V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, aliases oficiais .com/.com.br. Rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`. Nenhum deploy novo desta main foi confirmado.
+- O bloqueio Vercel de preview permanece HTTP 402 `api-deployments-free-per-day` / `retry-after: 86400s`; não repetir tentativa, trocar plano/equipe, criar projeto/alias alternativo ou promover main divergente.
+
+### Referências Emil + Reanimate — situação real
+- Emil está documentado em `AGENTS.md` e `docs/skills/EMIL_DESIGN_ENGINEERING.md`; o método Reanimate está documentado em `docs/skills/CINEMATIC_MOTION_SCROLL_EXPERIENCE.md` e no changelog.
+- Aplicação efetiva M1: PR #635 integrada à main, com motion CSS progressivo e microfeedback na Home oficial. M3b #653 (cobertura pesquisável) e M3c #658 (catálogo de serviços pesquisável) também estão integradas.
+- M2 #641 permanece Draft, CI 14/14 no HEAD `9011206439aff72328a0badddf995da49feb7a9e`; comparação com a main atual divergiu (11 commits exclusivos e 11 commits do outro lado no snapshot). M3 #643 permanece Draft, CI 2/2 no HEAD `0c67cae9398d18ced05762c63becc0cd652397f6`; comparação atual divergiu (3 commits exclusivos e 45 do outro lado). Não rebasear/mesclar às cegas nem duplicar o trabalho; preservar os diffs próprios e aguardar preview/QA hospedada.
+- A integração é metodológica e aplicada por superfície; não instalamos CLI, pacote ou segunda engine. O objetivo permanente é portal dinâmico, responsivo e interativo em todas as jornadas, com motion útil e progressivo, não animação compulsória. Preservar SSR, SEO, foco, toque/teclado, reduced-motion, performance e LP2/LP3/LP4 congeladas.
+- PR #397 (skill genérica de inteligência compartilhada de referências) continua Draft e não é pré-requisito para Emil/Reanimate: os contratos específicos e a aplicação M1 já estão na main. Não fechar #397 por inferência; revisar seu escopo separadamente.
+
+### Release seletiva e demais candidatas
+- #630 triagem/dossiê: HEAD `888db05d5c8a2fcc809cc042b2d46b8e63791543`, 11/11 workflows SUCCESS registrados para a candidata; ainda sem preview válido e sem QA hospedada/autenticada final. O runtime aprovado está no commit `e767252c2cc93ef51a5602a56ccc4db050da8342`; o HEAD posterior é documental. A candidata é baseada no READY V4.2a, não deve ser mesclada como release integral da main.
+- #616 (áreas privadas) e #619 (Admin 360°) são candidatas seletivas sobre o baseline de produção; seus deltas de origem já estão reconciliados na main, mas a promoção depende de preview e QA autenticada. Não misturar com #630.
+- #555 Google Sheets permanece Draft/desativada; #595 histórico de migrations permanece Draft/HOLD por backup externo restaurável e paridade integral. Nenhuma sincronização de Sheets nem DDL produtiva foi executada.
+- #655 (triagem R4.1), #651/#656/#657/#663 (Admin) e #653/#658 (M3b/M3c) estão integradas; não reconstruir essas entregas.
+
+### P2/P3 — inspeção read-only do backend existente
+- Foi consultado somente metadado e definição de funções do projeto Supabase dedicado EUT; nenhum dado de cliente/técnico foi lido e nenhuma escrita, DDL, migration ou alteração de RLS foi executada.
+- Já existem `eut_technician_invite_codes` (um código opaco por técnico) e `eut_technician_referrals` (uma atribuição por convidado, chave primária em `invited_user_id`, indicador e data). `eut_accept_technician_invite` exige e-mail confirmado, papel técnico, conta dentro da janela atual de 30 dias, código válido, bloqueia autoindicação e impede segunda atribuição; não concede os benefícios 3/7/1.
+- A RPC `eut_my_referral_dashboard` ainda retorna contagens antigas (`invited_accounts` e `invited_public_profiles`). A interface `technician-missions.tsx` continua apresentando meta de **2 perfis publicados**.
+- A RPC pública `eut_public_referral_highlights` ainda aplica `HAVING count(DISTINCT invited.id) >= 2`, sem janela temporal ou ledger de benefícios. A função de elegibilidade pública separada exige técnico aprovado, contato E.164 permitido e ausência de bloqueios; essa guarda deve ser preservada na nova projeção.
+- Portanto, **P2 (ledger/benefícios 3/7/1) e P3 (dashboard real) não estão implementadas**. A baseline histórica da indicação está na branch da #595, não na main; a #595 segue HOLD. A implementação P2 deve ser coordenada após a reconciliação do histórico, preservar os direitos antigos com transição auditável, usar relógio do servidor, idempotência, antifraude e ativação apenas quando o perfil for elegível. Não executar SQL no banco antes do backup/paridade e rollout aprovados.
+
+### Catálogo, SEO e valorização
+- Último snapshot canônico documentado E2.2d: 10 categorias e 25 serviços existentes/ativos; 0/5 famílias novas e 0/26 serviços propostos ativos, sem vínculos elegíveis exatos. É necessário confirmar competência declarada e cobertura no Admin antes de ativar; não prometer disponibilidade por categoria.
+- E3 (ampliação setorial adicional) permanece pendente de ativação/associação declarada. E4 (páginas regionais completas para especialidades efetivamente ativas) permanece parcial: a infraestrutura de sitemap/schema já existe, mas não criar páginas vazias nem associar páginas a serviços inativos.
+- P4 permanece pendente: feedback verificável de clientes reais, governança de avaliação e valorização por completude. Não publicar estrelas, depoimentos ou contagens fictícias. O comparador de ranking ainda contém desempate por `pioneer_bronze`; reconciliar com a regra de origem neutra e completude real antes de alterar o ranking.
+
+### Contagem e sequência
+- Permanecem **7 macro-rodadas executivas abertas** (R1 painéis/completude; R2 indicações; R3 benefícios; R4 catálogo; R5 especialidades; R6 SEO regional; R7 valorização/feedback). M1/M2/M3 são micro-rodadas visuais e não aumentam essa contagem.
+- Próxima sequência: preservar a main e as candidatas; quando a quota permitir, realizar uma única janela de preview coordenada para #630/#616/#619 e homologar; concluir M2/M3 com QA hospedada; resolver #595; implementar P2 e depois P3; ativar E2 com capacidade declarada; seguir E3/E4/P4 sem dados fictícios.
+- Este registro é somente checkpoint/documentação; não declara publicação de runtime nem encerramento de macro-rodada.
