@@ -324,3 +324,57 @@ Este delta complementa o encerramento V4.1 e o [roteiro Admin 360](../admin/ROTE
 **Instrução comum aos demais chats:** este é o checkpoint único de retomada; reler main/READY/aliases/rollback e PRs abertos antes de editar. Os HEADs e checks registrados são snapshots, não aprovação futura. As candidatas privadas estão um commit de release atrás, seus diffs próprios são disjuntos dos quatro arquivos V4.2a, porém não foram alteradas nesta micro-rodada para preservar os ramos coordenados por outras frentes. Atualizar um ramo por vez com lease/checagem do HEAD, conferir diff e nova CI antes de homologar. Se outra frente avançou, registrar apenas o delta; não duplicar publicação, reabrir R9/R10 da LP4, ou promover main integral. As **sete rodadas executivas continuam abertas**, bem como as frentes do roteiro administrativo aguardando aceite; não confundir micro-release com encerramento de fase. Em ambiente autorizado, fazer QA autenticada sem usar dados artificiais na produção. Nenhuma tarefa de outros chats foi marcada concluída sem prova.
 
 **Publicação deste registro:** documentação na main, separada do runtime READY; nenhuma segunda publicação de aplicação necessária.
+
+
+## Conciliação V4.2b/V4.3 — paridade runtime e gates remanescentes (30/11/2026)
+
+### Referências verificadas
+- **Main:** `c8344859edf6e27661f63677d3e5d66a42970cbb` (inclui #628, skill documental de motion).
+- **Production READY:** `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; aliases .com/.com.br e www confirmados, `aliasError: null`.
+- **Rollback:** `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`, READY.
+- **Divergência:** main 311 commits à frente e 10 atrás da Production READY, com ancestral comum `56848e3632cb308b5095b95bea1ef40e31b6b614`. Não promover main integralmente.
+
+### V4.2b — diretório e perfis públicos
+Comparação de blobs entre main e Production READY confirmou identidade nos arquivos de runtime centrais:
+- `src/routes/tecnicos.index.tsx` — `855621b71278aa05b3d8631b24b6eb110b358cf2`
+- `src/components/technician-search-card.tsx` — `44c08f4ce4e1e9ffdffce043eb3e932ac49228f6`
+- `src/components/public-technician-profile.tsx` — `f222d2ea108170aefad07979785b391ee1bc0989`
+- `src/routes/tecnicos.$tecnicoId.tsx` — `824f6a649053382ba84a4e4170e691a45b5c3e6e`
+- `src/lib/technicians.functions.ts` — `ce66aace4f2a8b735fce1b115fa9ce0e51c6a1b7`
+- `src/lib/technician-local-ranking.ts` — `483136ed975febcf22aab200f27a0a81ee4c0a69`
+- `src/lib/public-directory-pagination.ts` — `af42f9c80dd864de008a0e3f6706fb938d4e2323`
+
+A branch `round/eut-profile-navigation-v2-20261129` foi encontrada com um commit exclusivo e 311 commits de atraso em relação à main. Seus blobs de componente e teste do perfil coincidem com os da main; o checkpoint nela é uma versão documental anterior. Não há delta de runtime exclusivo que justifique merge, cherry-pick ou novo deployment. Preservar a branch, sem force-push ou exclusão.
+
+**Resultado V4.2b:** o código central de diretório, cartão, perfil, ranking e paginação já está no Production READY. Não abrir PR concorrente nem republicar os mesmos arquivos. A homologação visual real em 390/768/1440 e a sessão autenticada continuam gates distintos; esta conciliação de blobs não equivale a QA visual.
+
+### V4.3 — serviços, cobertura, guias e páginas regionais
+Também coincidem entre main e Production READY os blobs:
+- `src/routes/servicos.$categoria.tsx` — `8c0a728c67af85406ef1f6c33c861edd33dfe843`
+- `src/routes/guias.index.tsx` — `450c1b9c9f39b6d89647e39df8a132e8592c79c4`
+- `src/routes/guias.$slug.tsx` — `e737ae0401c50f063c000bedd0e7d7da975b1199`
+- `src/routes/cobertura.tsx` — `42abb48d30a616b3069160a3fe61126d587548a7`
+- `src/routes/cidades.$uf.$cidade.tsx` — `e3834441ba4dda5cf406a9b07ef3216b78f84bbf`
+- `src/components/public-seo-discovery.tsx` — `d94a024f2217a4a115d6d08b9ec7125e25b50727`
+- `src/components/service-request-editorial.tsx` — `f7167932dc82dd7332dcc3a256a7d764d967928c`
+- `src/lib/public-sitemap-index.ts` — `fc436bb3e09ffb0cf21cfa7008006ef0e9a5fd61`
+- `src/routes/sitemap[.]xml.ts` — `d5af023f5d55647942ec00aec20696c7c71303c3`
+
+**Resultado V4.3:** os arquivos centrais dessas superfícies já estão publicados na Production READY. Não há release seletiva a fazer só para republicar conteúdo idêntico. Permanecem válidos os gates de conteúdo factual, catálogo ativo, sitemap/canonical/JSON-LD e indexabilidade; paridade de código não prova indexação por buscadores nem cobertura de profissionais.
+
+### Frentes paralelas e gates
+- **#616 — UX privada cliente/técnico:** HEAD `ca601f250ed69ea2b47b1e4baf7035beea90c7e2`, 8 arquivos exclusivos, 19/19 workflows SUCCESS. Base de release avançou um commit com V4.2a; comparação com o novo READY mostra somente os 8 arquivos próprios. Mergeability confirmada, mas **não integrada nem publicada**. Falta homologação autenticada/autorizada 390/768/1440, persistência e permissões; não substituir por smoke anônimo.
+- **#619 — paginação Admin 360°:** HEAD `33671861291aba51778e9fe82e7725d53c73ea93`, 2 arquivos exclusivos, CI 1/1 SUCCESS. Base de release contém V4.2a; diff permanece restrito aos dois arquivos próprios e a PR está mergeable. **Não integrada nem publicada**; falta sessão administrativa autenticada e QA funcional/persistência autorizada.
+- **#627 — dossiê de triagem e handoff:** HEAD observado `10786a85c312a2f63f0a6b25981737fe49936b0f`, 13 arquivos, pronto para revisão. No momento da consulta, 8 de 9 workflows haviam concluído com sucesso e o CI geral permanecia em execução; não integrar nem publicar antes do último gate e da QA 390/768/1440. Esta frente pertence ao chat paralelo; preservar sua autoria e não duplicar alterações em `problem-assistant`, `assistance-funnel`, `assistance-draft` ou `technical-expansion`.
+- **#628 — skill Cinematic Motion & Scroll Experience:** integrada à main no SHA `c8344859edf6e27661f63677d3e5d66a42970cbb`, CI SUCCESS; somente documentação, sem biblioteca instalada ou runtime alterado.
+- **#595 banco:** permanece Draft; HEAD `d064780f13e623886d5c324c844061be8fa76e32`. Manter NO-GO para DDL, repair, db push ou escrita produtiva até backup lógico com restauração comprovada, paridade e autorização.
+- **#555 Sheets:** permanece Draft/desativada; HEAD `a0399b5055a14f5d5e827edf5a27794a0922bd8a`. Sem transferência de PII; aguardar OAuth de escopo mínimo, retenção e piloto sintético idempotente.
+
+### Próxima sequência, sem criar fila concorrente
+1. Aguardar o CI final e a homologação do #627 na frente responsável; não tocar nos arquivos reservados.
+2. Obter ambiente/sessão autenticada autorizada para concluir #616 e #619, preservando os seus diffs e o novo baseline V4.2a.
+3. Manter as proteções de #595 e #555; não executar migração ou sincronização real.
+4. Não reabrir V4.2b/V4.3 para duplicar código já publicado. Avançar para a próxima lacuna pública apenas após QA visual real demonstrar um defeito ou melhoria mensurável.
+5. As sete rodadas executivas principais continuam abertas; nenhuma foi encerrada por esta paridade de blobs, pela documentação #628 ou pela release V4.2a.
+
+**Natureza deste adendo:** documentação de conciliação. Nenhum runtime, dado, banco, RLS, preço, LP2/LP3/LP4, deployment, alias ou configuração Lovable foi alterado.
