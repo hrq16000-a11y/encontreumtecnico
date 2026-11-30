@@ -1,3 +1,4 @@
+import type { TriageDossier } from "./problem-triage-local";
 import { captureAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 import { BRAZIL_STATES } from "./service-taxonomy";
 import { isServiceModality, type ServiceModality } from "./service-modality-contract";
@@ -17,7 +18,11 @@ export type FreeHelpContext = {
   guideSlug?: string;
   initialProblem?: string;
   /** Stable public CTA intent, never user-entered text or contact data. */
-  draftScope?: `portal-${"home" | "contato" | "lp4"}-${"geral" | "privacidade"}` | "portal-lp4-sintoma" | `service-${ServiceCategory["slug"]}`;
+  draftScope?: `portal-${"home" | "contato" | "lp4"}-${"geral" | "privacidade"}` | "portal-lp4-sintoma" | "portal-home-sintoma" | `service-${ServiceCategory["slug"]}`;
+  /** The visitor explicitly started a prepared problem-to-intake handoff. */
+  triagePrepared?: boolean;
+  triageDossier?: TriageDossier;
+  modalityGuidance?: string;
   sourcePath?: string;
   placement?: string;
   attribution?: AssistanceAttribution;

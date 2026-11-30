@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categorySlug, extractDeclaredLocation, triageLocally } from "./problem-triage-local";
+import { categorySlug, extractDeclaredLocation, sanitizeTriageForAI, triageLocally } from "./problem-triage-local";
 
 describe("triagem local sem gateway pago", () => {
   it.each([
@@ -30,6 +30,37 @@ describe("triagem local sem gateway pago", () => {
     expect(extractDeclaredLocation("Moro em Curitiba, no bairro Boqueirão, meu notebook não liga"))
       .toEqual({ city: "Curitiba", region: "Boqueirão" });
     expect(extractDeclaredLocation("Meu notebook não liga")).toEqual({ city: "", region: "" });
+  });
+
+  it("monta um dossiê conservador sem inventar categoria ou urgência", () => {
+    const result = triageLocally("Meu celular travou e não abre os aplicativos");
+    expect(result.dossier).toMatchObject({
+      equipment: "Celular / smartphone",
+      symptoms: ["Travamentos ou congelamentos"],
+      urgency: "unknown",
+    });
+    expect(result.dossier.summary).toContain("Meu celular travou");
+    expect(result.dossier.nextStep).toContain("confirmar a modalidade");
+  });
+
+  it("só identifica urgência quando o visitante a declara", () => {
+    expect(triageLocally("Meu notebook não liga hoje, é urgente").dossier.urgency).toBe("urgent");
+    expect(triageLocally("Pode verificar amanhã").dossier.urgency).toBe("tomorrow");
+    expect(triageLocally("Sem pressa, quando puder").dossier.urgency).toBe("flexible");
+  });
+
+  it("remove contatos e segredos antes do refinamento opcional por IA", () => {
+    const safe = sanitizeTriageForAI("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com, CPF 123.456.789-00, cartão 4111 1111 1111 1111, Rua das Flores, 123, senha: segredo123");
+    expect(safe).toContain("[telefone removido]");
+    expect(safe).not.toContain("WhatsApp (");
+    expect(safe).toContain("[e-mail removido]");
+    expect(safe).toContain("[documento removido]");
+    expect(safe).toContain("[dado de acesso removido]");
+    expect(safe).toContain("[cartão removido]");
+    expect(safe).toContain("[endereço removido]");
+    expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|4111 1111|Rua das Flores|segredo123/);
+    expect(triageLocally("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com").dossier.summary)
+      .not.toMatch(/99999-1234|ana@example/);
   });
 
   it("normaliza rótulos antigos para os slugs ativos", () => {
