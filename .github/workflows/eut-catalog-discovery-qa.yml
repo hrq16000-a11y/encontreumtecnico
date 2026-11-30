@@ -1,0 +1,50 @@
+name: EUT catalogue discovery responsive QA
+on:
+  pull_request:
+    paths:
+      - 'src/routes/servicos.tsx'
+      - 'src/lib/service-catalog-discovery.test.tsx'
+      - '.github/qa/eut-service-catalog-m3c/**'
+      - '.github/workflows/eut-catalog-discovery-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: eut-catalog-discovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  catalogue-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Install locked app and CI-only pinned browser
+        run: |
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/eut-catalog-browser" --no-save --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/eut-catalog-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: SSR initial catalogue and React regression
+        run: bunx vitest run src/lib/service-catalog-discovery.test.tsx
+      - name: Isolated Chromium 320, 390, 768 and 1440
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --config .github/qa/eut-service-catalog-m3c/vite.config.mjs > "$RUNNER_TEMP/eut-catalog-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4181/ >/dev/null && break || sleep 1; done
+          curl -fsS http://127.0.0.1:4181/ >/dev/null
+          node .github/qa/eut-service-catalog-m3c/browser-check.mjs || { tail -n 100 "$RUNNER_TEMP/eut-catalog-vite.log"; exit 1; }
+      - name: Preserve synthetic visual captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eut-catalog-m3c-captures
+          path: ${{ runner.temp }}/eut-catalog-m3c-captures/
+          retention-days: 7
+          if-no-files-found: ignore
