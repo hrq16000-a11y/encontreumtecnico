@@ -21,8 +21,9 @@ describe("Índice nacional de localidades para pesquisa", () => {
     const list = screen.getByRole("list", { name: "Localidades encontradas" });
     const links = within(list).getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0].textContent).toContain("São Paulo");
-    const search = new URL(links[0].getAttribute("href")!, "https://example.invalid").searchParams;
+    const result = within(list).getByRole("link");
+    expect(result.textContent).toContain("São Paulo");
+    const search = new URL(result.getAttribute("href")!, "https://example.invalid").searchParams;
     expect(search.get("cidade")).toBe("São Paulo");
     expect(search.get("uf")).toBe("SP");
     expect(search.get("especialidade")).toBe("Todas");
