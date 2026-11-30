@@ -8,6 +8,8 @@ const mockDb = vi.hoisted(() => ({
   checks: [] as string[],
   delayNextSnapshot: null as Promise<void> | null,
   persistAction: true,
+  rejectIds: [] as string[],
+  unpersistedIds: [] as string[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -33,8 +35,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (name === "eut_admin_contact_action") {
         mockDb.actions.push(args);
         const target = mockDb.accounts.find((row) => row["id"] === args["_user_id"]);
-        if (!target) return { data: null, error: { message: "not_found" } };
-        if (mockDb.persistAction) target["blocked_account"] = args["_action"] === "block_account";
+        if (!target || mockDb.rejectIds.includes(String(args["_user_id"]))) return { data: null, error: { message: "internal sensitive diagnostic" } };
+        if (mockDb.persistAction && !mockDb.unpersistedIds.includes(String(args["_user_id"]))) target["blocked_account"] = args["_action"] === "block_account";
         return { data: { ok: true, action: args["_action"] }, error: null };
       }
       throw new Error(`Unexpected RPC: ${name}`);
@@ -62,6 +64,8 @@ beforeEach(() => {
   mockDb.checks = [];
   mockDb.delayNextSnapshot = null;
   mockDb.persistAction = true;
+  mockDb.rejectIds = [];
+  mockDb.unpersistedIds = [];
   vi.spyOn(window, "confirm").mockReturnValue(true);
   window.history.replaceState({}, "", "/admin/clientes");
 });
@@ -135,6 +139,36 @@ describe("moderação administrativa em lote", () => {
     expect(mockDb.checks).toEqual([
       "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb", "cccccccc-cccc-4ccc-cccc-cccccccccccc",
     ]);
+  });
+
+  it("discrimina resultados individuais, omissões e releitura sem exibir erros privados ou reenviar ações", async () => {
+    const first = String(mockDb.accounts[1]?.["id"]);
+    const second = String(mockDb.accounts[2]?.["id"]);
+    const third = "dddddddd-dddd-4ddd-dddd-dddddddddddd";
+    const fourth = "eeeeeeee-eeee-4eee-eeee-eeeeeeeeeeee";
+    mockDb.accounts.push(account(third, "Cliente Três"), account(fourth, "Cliente Quatro", false, true));
+    mockDb.rejectIds = [second];
+    mockDb.unpersistedIds = [third];
+    render(<AdminAccountsManager initialFilter="clientes" />);
+    await screen.findByText("Cliente Um");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Selecionar contas desta página/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Banir selecionadas" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Motivo administrativo para auditoria do lote/ }), {
+      target: { value: "Homologação sintética do resultado individual" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar ações auditadas" }));
+    await screen.findByText(/1 conta\(s\) com estado persistido confirmado/);
+    const receipt = within(screen.getByRole("region", { name: "Resultado individual do lote" }));
+    expect(receipt.getByText(/Selecionadas: 4 · Processadas: 3\/3 · Confirmadas: 1 · Sem confirmação: 2 · Não aplicáveis: 1/)).toBeTruthy();
+    expect(receipt.getByText("Estado persistido confirmado por releitura.")).toBeTruthy();
+    expect(receipt.getByText(/Resposta da alteração não confirmada/)).toBeTruthy();
+    expect(receipt.getByText(/a releitura não confirmou o estado/)).toBeTruthy();
+    expect(receipt.getByText(/Não enviada: a conta já estava no estado solicitado/)).toBeTruthy();
+    expect(receipt.queryByText(/internal sensitive diagnostic/)).toBeNull();
+    expect(mockDb.actions.map((item) => item["_user_id"])).toEqual([first, second, third]);
+    expect(mockDb.checks).toEqual([first, third]);
+    fireEvent.click(receipt.getByRole("button", { name: "Fechar resultado" }));
+    expect(screen.queryByRole("region", { name: "Resultado individual do lote" })).toBeNull();
   });
 
   it("não altera nenhuma conta antes do motivo e da confirmação explícita", async () => {
