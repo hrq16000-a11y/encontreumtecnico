@@ -662,3 +662,16 @@ Ao retomar, consultar este código, `AGENTS.md`, este checkpoint, o roteiro admi
 - CI do HEAD exato: **11/11 workflows SUCCESS**. PR ainda Draft, fora da main; Vercel consultada por SHA retornou zero deployments/preview.
 - O processador usa pg_cron condicional (1 minuto) quando disponível; a existência de `cron.job`/`cron.schedule` foi verificada apenas por catálogo read-only. Nenhum job foi criado e nenhuma migration/DDL foi aplicada ao banco produtivo.
 - A UI `technician-missions.tsx` ainda é 2/2. P3 deve atualizar o dashboard real antes de qualquer release conjunta. #664 continua empilhada sobre #595 e não pode ser promovida isoladamente.
+
+
+## Atualização de divergência das frentes paralelas — base main fce37687 (30/11/2026)
+
+Comparação direta de commits após os últimos avanços documentais:
+- **#641 M2:** 11 commits próprios / 17 commits atrás; divergida. Preservar os 9 arquivos de diretório/perfil/motion e fazer reconciliação 3-way somente com responsável da frente; preview e QA hospedada ainda pendentes.
+- **#643 M3:** 3 commits próprios / 51 commits atrás; divergida. Escopo segue restrito a `/guias` e seus testes; não rebasear sem preservar a rota.
+- **#595 migrations:** 28 commits próprios / 32 commits atrás; divergida. A recuperação da história precisa de conciliação com as migrations novas da main, backup restaurável e rollback antes de merge.
+- **#555 Sheets:** 17 commits próprios / 69 commits atrás; divergida e Draft/desativada. Não ativar; conciliar apenas a frente responsável, sem sobrescrever os avanços da main.
+- **#664 P2:** branch empilhada sobre #595, 11/11 workflows SUCCESS no HEAD `e4b592c5`, sem deployment. Não é candidata a merge direto em main.
+- **#630:** HEAD `77c29a23`, CI 11/11 SUCCESS, mas sem preview hospedado por quota HTTP 402; produção V4.2a permanece intacta.
+
+Essas contagens são um snapshot da comparação com a main indicada, não instrução para merge automático. Consultar novamente os HEADs antes de qualquer integração, pois os chats paralelos continuam atualizando a main.
