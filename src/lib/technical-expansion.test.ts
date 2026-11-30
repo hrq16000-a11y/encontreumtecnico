@@ -90,6 +90,21 @@ describe("Expansão eletrônica com catálogo efetivamente ativo", () => {
     ).toBe(true);
     expect(consumeTriageDraft()?.category).toBe("tvs-e-monitores");
   });
+  it("separa escopo preventivo, corretivo e conector sem mudar os identificadores", () => {
+    expect(TECHNICAL_EXPANSION).toHaveLength(5);
+    expect(EXPANSION_SERVICES).toHaveLength(26);
+    const get = (slug: string) => EXPANSION_SERVICES.find((entry) => entry.slug === slug);
+    const preventive = get("manutencao-de-console");
+    const repair = get("conserto-de-videogame");
+    expect(preventive?.categorySlug).toBe("videogames-e-consoles");
+    expect(preventive?.description).toContain("preventiva");
+    expect(preventive?.description).not.toContain("corretiv");
+    expect(repair?.categorySlug).toBe("videogames-e-consoles");
+    expect(repair?.description).toContain("corretivo");
+    const connector = get("reparo-de-conector-de-carregamento");
+    expect(connector?.categorySlug).toBe("celulares-e-tablets");
+    expect(connector?.description).toContain("smartphones e tablets");
+  });
   it("prepara slugs estáveis e propostas válidas, sem duplicatas", () => {
     const all = [...TECHNICAL_EXPANSION, ...EXPANSION_SERVICES];
     expect(new Set(all.map((item) => item.slug)).size).toBe(all.length);
