@@ -127,7 +127,7 @@ export function ProblemAssistant({ categories, services, catalogLoading, homeAre
             value={description}
             disabled={processing}
             aria-describedby="descricao-problema-privacidade"
-            onChange={(e) => updateDescription(e.target.value)}}
+            onChange={(e) => updateDescription(e.target.value)}
             required
             minLength={10}
             maxLength={1000}
