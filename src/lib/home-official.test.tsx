@@ -54,6 +54,41 @@ describe("Home oficial — console de busca", () => {
     expect(mocked.navigate).not.toHaveBeenCalled();
   });
 
+  it("oferece exemplos editáveis sem iniciar atendimento nem sobrescrever o relato", async () => {
+    render(<Home />);
+    const input = await screen.findByRole("textbox", {name:"Descrição do problema"});
+    const examples = screen.getByRole("group", {name:"Exemplos de problemas"});
+    expect(examples).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name:"Meu celular travou"}));
+    expect(input).toHaveValue("Meu celular travou");
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole("group", {name:"Exemplos de problemas"})).toBeNull();
+    expect(mocked.triage).not.toHaveBeenCalled();
+    expect(mocked.help).not.toHaveBeenCalled();
+    fireEvent.change(input, {target:{value:"Meu celular travou depois de atualizar."}});
+    expect(input).toHaveValue("Meu celular travou depois de atualizar.");
+    fireEvent.change(input, {target:{value:""}});
+    expect(screen.getByRole("group", {name:"Exemplos de problemas"})).toBeVisible();
+  });
+
+  it("prepara uma triagem geral pelo fallback local quando o servidor de interpretação falha", async () => {
+    mocked.triage.mockRejectedValueOnce(new Error("API indisponível"));
+    render(<Home />);
+    fireEvent.change(await screen.findByRole("textbox", {name:"Descrição do problema"}), {target:{value:"Meu celular travou"}});
+    fireEvent.click(screen.getByRole("button", {name:"Preparar atendimento"}));
+    await waitFor(() => expect(mocked.help).toHaveBeenCalledTimes(1));
+    expect(mocked.triage).toHaveBeenCalledTimes(1);
+    expect(mocked.help).toHaveBeenCalledWith(expect.objectContaining({
+      triagePrepared:true,
+      service:"Outro serviço",
+      initialProblem:"Meu celular travou",
+      triageDossier:expect.objectContaining({
+        equipment:"Celular / smartphone",
+        symptoms:expect.arrayContaining(["Travamentos ou congelamentos"]),
+      }),
+    }));
+  });
+
   it("prepara o dossiê e abre diretamente a triagem sem confirmar categoria", async () => {
     const description = "Meu celular travou e não abre os aplicativos";
     mocked.triage.mockResolvedValue({

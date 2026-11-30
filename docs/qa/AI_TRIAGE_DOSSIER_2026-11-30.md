@@ -58,3 +58,24 @@
 - **Produção avançou em paralelo para V4.2a**: READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Esta é a nova base obrigatória para a release seletiva; não usar mais `7caa7bda` como base atual.
 - A comparação dos 12 arquivos de runtime/teste alterados pela #627 confirmou que todos são idênticos entre o pai da integração na main (`c89bbd797e6d5e3c073e7d387d01d4f17d1d5ccf`) e o Production READY V4.2a. Isso permite transportar o diff seletivamente sem copiar a main inteira.
 - **Ainda não houve deploy da nova triagem em produção.** A main diverge da release; preservar V4.2a e publicar somente o patch validado, após os gates manuais e de Sheets.
+
+
+## Continuidade — composer premium e resiliência (29/11/2026 BRT)
+
+### Feito / reconciliado
+- Main observada `1c5a50f4de573eab16ac9a722f9458922f5eedd1`: #627 e #628 integradas; #635 Motion M1 integrada (13/13 workflows). Não repetir essas entregas. Os blobs do composer e teste Home são idênticos aos do conjunto #630 no início desta rodada.
+- Release #630 HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos exclusivos, 13 commits à frente/0 atrás do READY V4.2a, 9/9 workflows SUCCESS. Alias oficial confirmado em `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`. Nenhuma prévia anterior para o HEAD da candidata.
+- Tentativa de preview protegido da #630 recusada pela Vercel: HTTP 402, `api-deployments-free-per-day`, limite diário de 100 deployments, retry-after 86400s. Sem deployment novo, alteração de plano, proteção, alias ou conta. #630 documentada; preservar o READY.
+- Planilha #555: HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`, 2/2 workflows SUCCESS (10/10 testes R3; 1358/1358 totais, build PASS). Projetor atualizado para o dossiê inteiro no limite canônico. Continua Draft/desativada, OAuth, finalidade/retensão, lease e piloto pendentes. Não confundir CI com sincronização.
+
+### Em andamento — refinamento da entrada oficial, não uma nova release
+- Branch `feat/eut-composer-refinement-20261130`, base main acima. Escopo exclusivo: `src/components/problem-assistant.tsx`, `src/lib/home-official.test.tsx` e este documento. Domínio, catálogo, SQL, funil/CRM, preço, LPs e Motion M1 intactos.
+- Composer autoral: título por necessidade, exemplos clicáveis que preenchem sem solicitar atendimento e só aparecem quando o relato está vazio (não sobrescrevem rascunho), foco no texto, expansão nativa progressiva com limite/fallback manual, CTA integrado, feedback real de processamento e reduced-motion. Não copiar as referências anexadas, nem criar botões de mídia sem suporte.
+- Trava de interação enquanto o dossiê/localidade estiverem sendo preparados; fallback local determinístico também para falha de transporte da função de servidor (sem chamada de IA adicional). Classificação continua limitada ao catálogo ativo no handoff; sem confundir inferência com diagnóstico. Testes sintéticos novos: exemplos/edição/foco sem chamada; fallback com relato “Meu celular travou” abrindo a triagem geral.
+- Verificar CI do HEAD exato antes do merge. Não alterar o HEAD #630 em paralelo nem abrir segunda release: ao normalizar quota e concluir gates, conciliar o delta aprovado na própria release existente ou transportar depois do READY então válido.
+
+### Falta / bloqueios
+- Preview real da candidata, QA visual 390/768/1440, teclado/toque/reduced-motion, sessão administrativa autorizada e gates H4C. Não criar lead real em QA. Nenhuma confirmação inventada de sincronização, persistência real ou WhatsApp entregue.
+- Preservar a planilha privada única #555, com autorização de finalidade/retenção e OAuth de escopo mínimo, segredos server-only, escritor único, corte e piloto sintético. Não ativar enquanto pendente.
+- Anexos e voz permanecem opcionais e fora desta rodada até confirmar infraestrutura privada compatível; nenhum botão decorativo. Evoluir modalidade, marca/modelo e fatos inferidos apenas quando evidência e contrato existentes suportarem.
+- Publicar uma release seletiva coordenada quando elegível, verificar domínio/READY e registrar SHA/deployment/rollback. Não usar Max ou fila Lovable. 
