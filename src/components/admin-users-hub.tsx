@@ -181,6 +181,12 @@ const LIST_SIZE: PageSize = 30;
 
 type UserDirectoryView = "list" | "table" | "cards";
 const DIRECTORY_VIEW_KEY = "eut-admin-users-view-v1";
+type DirectoryTableColumns = "all" | "contacts" | "locality" | "essential";
+const DIRECTORY_COLUMNS_KEY = "eut-admin-users-columns-v1";
+
+function validTableColumns(value: string | null): value is DirectoryTableColumns {
+  return value === "all" || value === "contacts" || value === "locality" || value === "essential";
+}
 const DIRECTORY_VIEWS: ReadonlyArray<{ key: UserDirectoryView; label: string }> = [
   { key: "table", label: "Tabela compacta" },
   { key: "list", label: "Lista detalhada" },
@@ -209,16 +215,30 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
   role: UnifiedRole; openTarget: (target: ManagedTarget) => void; returnRevision: number;
 }) {
   const [view, setView] = useState<UserDirectoryView>("list");
+  const [tableColumns, setTableColumns] = useState<DirectoryTableColumns>("all");
+  const showContacts = tableColumns === "all" || tableColumns === "contacts";
+  const showLocality = tableColumns === "all" || tableColumns === "locality";
+  const tableColumnCount = 3 + Number(showContacts) + Number(showLocality);
   useEffect(() => {
     // Persist only the presentation preference, never search terms or records.
     try {
       const saved = window.localStorage.getItem(DIRECTORY_VIEW_KEY);
       if (saved === "list" || saved === "table" || saved === "cards") setView(saved);
+      const columns = window.localStorage.getItem(DIRECTORY_COLUMNS_KEY);
+      if (validTableColumns(columns)) setTableColumns(columns);
     } catch { /* storage may be unavailable */ }
   }, []);
   function chooseView(next: UserDirectoryView) {
     setView(next);
     try { window.localStorage.setItem(DIRECTORY_VIEW_KEY, next); } catch { /* optional preference */ }
+  }
+  function chooseTableColumns(contacts: boolean, locality: boolean) {
+    const next: DirectoryTableColumns = contacts
+      ? locality ? "all" : "contacts"
+      : locality ? "locality" : "essential";
+    setTableColumns(next);
+    // Presentation only: no identifiers, search terms, contacts or records.
+    try { window.localStorage.setItem(DIRECTORY_COLUMNS_KEY, next); } catch { /* optional preference */ }
   }
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -369,11 +389,16 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
       (item.status === "SUSPENSO" ? "border-destructive/40 text-destructive" : "border-border text-foreground")}>
       {clientId && item.archived === true ? "ARQUIVADO" : item.status}
     </span>;
-    const contacts = <div className={view === "list" ? "mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2" : "mt-2 grid min-w-0 gap-1 text-sm"}>
+    const contactLines = <>
       <p className="min-w-0 break-all">E-mail: {item.email || item.professional_email || "Não informado"}</p>
       <p className="min-w-0 break-all">Telefone: {item.phone || item.linked_registry_phone || "Não informado"}</p>
-      {localityLabel(item) && <p className="min-w-0 break-words">{localityLabel(item)}</p>}
+    </>;
+    const locality = localityLabel(item);
+    const contacts = <div className={view === "list" ? "mt-3 grid min-w-0 gap-1 text-sm sm:grid-cols-2" : "mt-2 grid min-w-0 gap-1 text-sm"}>
+      {contactLines}
+      {locality && <p className="min-w-0 break-words">{locality}</p>}
     </div>;
+
     const details = <>
       {linkedClient && <div className="mt-3 space-y-1 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
         <p className="font-semibold">Ficha manual vinculada · {linkedClient.archived ? "Arquivada" : linkedClient.active ? "Ativa" : "Suspensa"}</p>
@@ -452,11 +477,12 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         </Suspense>;
     if (view === "table") return <Fragment key={item.user_key}><tr className="align-top">
       <th scope="row" className="min-w-0 p-3 text-left font-normal">{identity}</th>
-      <td className="min-w-0 p-3">{contacts}</td>
+      {showContacts && <td className="min-w-0 p-3"><div className="grid gap-1">{contactLines}</div></td>}
+      {showLocality && <td className="min-w-0 break-words p-3">{locality || "Não informada"}</td>}
       <td className="p-3">{status}</td>
       <td className="min-w-0 p-3">{actions}{details}</td>
     </tr>
-      {inlineEditor && <tr><td colSpan={4} className="p-3">{inlineEditor}</td></tr>}
+      {inlineEditor && <tr><td colSpan={tableColumnCount} className="p-3">{inlineEditor}</td></tr>}
     </Fragment>;
     return <li key={item.user_key} className="min-w-0 rounded-xl border border-border bg-card p-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
@@ -519,6 +545,25 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
         {option.label}
       </button>)}
     </div>
+    {view === "table" && <fieldset disabled={editingRegistryKey !== null || clientEditor !== null}
+      className="min-w-0 rounded-lg border border-border px-3 pb-2 disabled:opacity-50">
+      <legend className="px-1 text-sm font-semibold">Colunas da tabela</legend>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={showContacts}
+            onChange={(event) => chooseTableColumns(event.target.checked, showLocality)}
+            className="h-5 w-5 accent-primary" />
+          Contatos
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={showLocality}
+            onChange={(event) => chooseTableColumns(showContacts, event.target.checked)}
+            className="h-5 w-5 accent-primary" />
+          Região
+        </label>
+      </div>
+      <p className="text-xs text-muted-foreground">Usuário, situação e gestão permanecem visíveis. A preferência é apenas visual.</p>
+    </fieldset>}
     {editingRegistryKey !== null && <p className="text-xs text-muted-foreground">Feche ou salve a edição antes de mudar a visualização.</p>}
     {savedMessage && <p role="status" className="rounded-lg border border-border p-3 text-sm">{savedMessage}</p>}
     <p role="status" className="text-sm text-muted-foreground">
@@ -535,9 +580,16 @@ function UnifiedUsersList({ role, openTarget, returnRevision }: {
       <p className="rounded-lg border border-border p-4 text-sm">Nenhum usuário encontrado neste filtro.</p>}
     {view === "table" ? <div role="region" aria-label="Tabela de usuários, rolagem horizontal" tabIndex={0}
       className="min-w-0 overflow-x-auto rounded-xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <table aria-label="Usuários unificados" className="w-full min-w-[42rem] table-fixed text-sm">
+      <table aria-label="Usuários unificados" className={"w-full table-fixed text-sm " +
+        (tableColumnCount === 5 ? "min-w-[52rem]" : tableColumnCount === 4 ? "min-w-[42rem]" : "min-w-[32rem]")}>
         <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-          <tr><th scope="col" className="w-[29%] p-3">Usuário</th><th scope="col" className="w-[25%] p-3">Contato e região</th><th scope="col" className="w-[16%] p-3">Situação</th><th scope="col" className="w-[30%] p-3">Gestão</th></tr>
+          <tr>
+            <th scope="col" className="p-3">Usuário</th>
+            {showContacts && <th scope="col" className="p-3">Contatos</th>}
+            {showLocality && <th scope="col" className="p-3">Região</th>}
+            <th scope="col" className="w-28 p-3">Situação</th>
+            <th scope="col" className="p-3">Gestão</th>
+          </tr>
         </thead>
         <tbody className="divide-y divide-border">{rows}</tbody>
       </table>
