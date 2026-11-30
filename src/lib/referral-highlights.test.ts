@@ -61,7 +61,9 @@ describe("destaque por indicações confirmadas, sem comissão financeira", () =
       "pg_advisory_xact_lock",
       "v_daily_count >= 10000",
     ]) expect(dashboardMigration).toContain(item);
-    expect(inviteRoute).toContain("if (!valid || !discoveryAnalyticsAllowed()) return;");
+    expect(inviteRoute).toContain("if (!discoveryAnalyticsAllowed()) {");
+    expect(inviteRoute).toContain("localStorage.removeItem(visitorKey)");
+    expect(inviteRoute).toContain("localStorage.setItem(visitorKey, visitorToken)");
     const tableDefinition = dashboardMigration.slice(
       dashboardMigration.indexOf("CREATE TABLE IF NOT EXISTS public.eut_technician_invite_clicks"),
       dashboardMigration.indexOf("CREATE INDEX IF NOT EXISTS eut_technician_invite_clicks_owner_time_idx"),

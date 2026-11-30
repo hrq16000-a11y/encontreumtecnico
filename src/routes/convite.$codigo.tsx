@@ -26,23 +26,23 @@ function TechnicianInvitePage() {
   const valid = CODE_PATTERN.test(codigo);
 
   useEffect(() => {
-    if (!valid || !discoveryAnalyticsAllowed()) return;
+    if (!valid) return;
     const visitorKey = "eut-referral-analytics-visitor";
-    const trackedKey = "eut-referral-clicked:" + codigo;
     try {
-      if (sessionStorage.getItem(trackedKey) === "1") return;
-      let visitorToken = sessionStorage.getItem(visitorKey);
+      if (!discoveryAnalyticsAllowed()) {
+        localStorage.removeItem(visitorKey);
+        return;
+      }
+      let visitorToken = localStorage.getItem(visitorKey);
       if (!visitorToken) {
         visitorToken = window.crypto?.randomUUID?.() ?? null;
         if (!visitorToken) return;
-        sessionStorage.setItem(visitorKey, visitorToken);
+        localStorage.setItem(visitorKey, visitorToken);
       }
       void Promise.resolve(db.rpc("eut_record_technician_invite_click", {
         _code: codigo,
         _visitor_token: visitorToken,
-      })).then(({ error }) => {
-        if (!error) sessionStorage.setItem(trackedKey, "1");
-      }).catch(() => { /* Analytics never interrupts invitation flow. */ });
+      })).catch(() => { /* Analytics never interrupts invitation flow. */ });
     } catch {
       // Disabled browser storage means no visit metric; invitation still works.
     }

@@ -46,7 +46,7 @@ jobs:
           const mission=src('src/components/technician-missions.tsx');
           const dashboardMigration=src('supabase/migrations/20261130143000_eut_referral_dashboard_metrics_20261130.sql');
           const tech=src('src/routes/area-tecnico.tsx');
-          for (const term of ['CODE_PATTERN.test(codigo)', 'sessionStorage.setItem("eut-pending-technician-invite", codigo)', 'to: "/entrar"', 'noindex, nofollow', 'discoveryAnalyticsAllowed()', 'eut_record_technician_invite_click', 'if (!valid || !discoveryAnalyticsAllowed()) return;']) {
+          for (const term of ['CODE_PATTERN.test(codigo)', 'sessionStorage.setItem("eut-pending-technician-invite", codigo)', 'to: "/entrar"', 'noindex, nofollow', 'discoveryAnalyticsAllowed()', 'eut_record_technician_invite_click', 'localStorage.removeItem(visitorKey)', 'localStorage.setItem(visitorKey, visitorToken)']) {
             if(!invite.includes(term))throw Error('Invite route missing required behavior: '+term);
           }
           for (const term of ['invite_clicks_30d', 'confirmed_referrals', 'progress_in_group', 'remaining_to_next_reward', 'benefits']) {
