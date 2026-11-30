@@ -31,3 +31,9 @@ Substituir o painel legado 2/2 por uma projeção real do programa 3/7/1, com co
 
 ## Próximo passo
 Concluir CI do HEAD atual; revisar comentários; manter PRs empilhadas; somente integrar e aplicar migrations após #595 e P2 aprovadas, backup/paridade e rollout/rollback confirmados. Não publicar UI antes do backend correspondente.
+
+
+## Atualização de HEAD — 30/11/2026
+- HEAD atual da PR #666: `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c` (Draft; base = branch P2 #664).
+- Ajuste final: identificador aleatório fica em `localStorage` somente com consentimento analytics; é removido quando analytics não está consentido. Hash diário no backend permanece específico por indicador e data UTC, com teto 10.000/dia e retenção de 90 dias.
+- O HEAD anterior `1a8c3563` teve workflow específico P3 aprovado; o HEAD atual ainda aguarda nova CI. Não declarar homologado com base no SHA anterior.

@@ -687,3 +687,10 @@ Essas contagens são um snapshot da comparação com a main indicada, não instr
 - Migration candidata: `20261130143000_eut_referral_dashboard_metrics_20261130.sql`; RPC `eut_record_technician_invite_click(text, uuid)`; dashboard privado continua protegido por autenticação e papel técnico.
 - Primeiro CI detectou erros TypeScript TS4111 (acesso a campos de Record por notação ponto) e PromiseLike sem `.catch`; ambos foram corrigidos no HEAD atual `1a8c3563`. O novo CI do HEAD atual estava em execução na hora deste registro; conferir o SHA antes de promover.
 - Nenhuma migration/DDL/cron foi aplicada ao Supabase produtivo. Sem preview, deployment ou alteração de runtime publicado. A release exige #595, #664, #666, backup/paridade, CI verde e rollout/rollback autorizados.
+
+
+### Atualização P3 — HEAD mais recente (30/11/2026)
+- PR #666 foi atualizada para HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c`; continua Draft e empilhada sobre a branch da #664.
+- A métrica usa `localStorage` somente após consentimento analytics; se o consentimento estiver ausente/revogado, o identificador local é removido. A deduplicação do servidor é uma visita por navegador/indicador/dia UTC; o banco mantém apenas hash diário específico do indicador.
+- O HEAD anterior `1a8c3563` passou o workflow específico P3 (build, TypeScript, contratos e gate de privacidade). O commit atual `ca615b8f` está com nova rodada de CI em andamento após o ajuste de armazenamento; não transportar a aprovação do SHA anterior.
+- A produção e o banco permanecem inalterados. Conferir checks do HEAD atual antes de retirar Draft ou propor merge.

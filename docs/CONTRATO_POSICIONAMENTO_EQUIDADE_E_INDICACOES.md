@@ -108,3 +108,10 @@ Durante a homologação R3, a Vercel registrou Production READY `02733bf286a66a6
 - Migration `20261130143000_eut_referral_dashboard_metrics_20261130.sql` ainda é candidata; nenhum SQL/DDL/job foi executado no banco produtivo. A RPC privada do painel segue exigindo identidade confirmada e papel técnico.
 - O primeiro CI identificou apenas erros TypeScript de acesso a index signature e PromiseLike; corrigidos no HEAD `1a8c3563`. Novo CI aguardava conclusão neste checkpoint.
 - Não declarar P3 operacional antes da integração sequencial #595 → #664 → #666, aplicação de migrations aprovada, CI verde, preview/QA e release confirmada.
+
+
+### Atualização P3 — HEAD mais recente (30/11/2026)
+- PR #666 foi atualizada para HEAD `ca615b8fd13b4a50bb3a9143c1c2e7461a636f9c`; continua Draft e empilhada sobre a branch da #664.
+- A métrica usa `localStorage` somente após consentimento analytics; se o consentimento estiver ausente/revogado, o identificador local é removido. A deduplicação do servidor é uma visita por navegador/indicador/dia UTC; o banco mantém apenas hash diário específico do indicador.
+- O HEAD anterior `1a8c3563` passou o workflow específico P3 (build, TypeScript, contratos e gate de privacidade). O commit atual `ca615b8f` está com nova rodada de CI em andamento após o ajuste de armazenamento; não transportar a aprovação do SHA anterior.
+- A produção e o banco permanecem inalterados. Conferir checks do HEAD atual antes de retirar Draft ou propor merge.
