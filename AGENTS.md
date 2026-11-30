@@ -47,6 +47,7 @@
 
 - Para qualquer trabalho visual autorizado, ler `docs/skills/EMIL_DESIGN_ENGINEERING.md` antes de editar runtime. Aplicar diagnóstico, direção de arte autoral, decisão de motion por frequência/propósito, performance, reduced motion e QA 390/768/1440; reaproveitar tokens e bibliotecas existentes.
 - Referência oficial: https://github.com/emilkowalski/skills. As regras específicas deste repositório permanecem prioritárias. Esta documentação não autoriza execução automática de scripts, instalações, mudanças de código ou deploy.
+- Motion vivo e progressivo: aplicar a combinação Emil + [Cinematic Motion / método Reanimate](docs/skills/CINEMATIC_MOTION_SCROLL_EXPERIENCE.md) por jornada, sem copiar referências ou executar ferramentas externas automaticamente; preservar leitura, toque/teclado, reduced-motion, SEO e desempenho.
 
 ## Padrão universal de contato e seleção contextual (27/11/2026)
 
@@ -121,6 +122,7 @@ O portal permite atendimento presencial no endereço do cliente, suporte remoto 
 
 
 ## Continuidade visual oficial — referência LP4 R8 (29/11/2026)
+- **Escopo reforçado pelo proprietário em 30/11/2026:** toda aplicação de direção de arte, microinterações, motion, navegação e acabamento é feita diretamente na Home oficial `/` e nas rotas oficiais de navegação (diretório, perfis, serviços, guias, cobertura/regiões, áreas autenticadas conforme homologação). LP4 R8 é somente referência histórica de qualidade; não é destino de implementação, nem candidata a substituir a Home. LP2, LP3 e LP4 permanecem congeladas, inclusive mídia e componentes dedicados. Qualquer CSS compartilhado deve preservar a experiência congelada. A autorização de publicar é da plataforma oficial, respeitando a release seletiva e os gates vigentes.
 - Ler o [checkpoint de evolução visual do portal](docs/product/EVOLUCAO_VISUAL_PORTAL_CHECKPOINT_2026-11-29.md), especialmente o adendo de continuidade visual integrada, antes de cada alteração de Home, shell público, diretório, perfis, páginas editoriais ou áreas autenticadas. Aplicar os princípios e gates da LP4 na superfície oficial autorizada, sem reabrir R9/R10 da LP4, promover/indexar LP4, copiar sua rota ou alterar LP2/LP3/LP4 congeladas. As sete rodadas principais existentes permanecem a fila de execução; conciliar com #306, PRs e contratos, reusar o motor, preservar gates, consentimento, SEO, privacidade e publicação seletiva. Documentação não equivale a implementação ou deploy.
 
 ## Continuidade operacional — feito, em andamento e pendente (29/11/2026)

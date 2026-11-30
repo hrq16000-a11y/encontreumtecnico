@@ -17,11 +17,11 @@ export function PageShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <SiteHeader />
+      <CookieNotice presentation="inline" />
       <main id="conteudo-principal" tabIndex={-1} className="eut-soft-arrival flex-1">
         <PersistentPageShellContext.Provider value={true}>{children}</PersistentPageShellContext.Provider>
       </main>
       <SiteFooter />
-      <CookieNotice />
       <FreeSearchHelp />
       <BackToTop />
     </div>

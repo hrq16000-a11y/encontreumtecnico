@@ -273,3 +273,196 @@ A observação anterior de que o READY ainda envolvia o `AdminWorkspace` dentro 
 - A inspeção de código foi feita diretamente no SHA de produção, não inferida pela main. Os arquivos de shell e navegação publicados devem ser preservados.
 
 **Pendência real desta frente:** homologação visual autenticada do painel em 390/768/1440, inclusive estado de sessão/roles e navegação, quando houver preview autenticado acessível. A limitação de SSO do preview e o cancelamento do preview da #616 não autorizam forçar configuração de build. Corrigir apenas diferenças observadas; não recriar shell, topbar, breadcrumbs ou drawer.
+
+## Continuidade conciliada — #619 e #595 (29/11/2026)
+
+- **Produção consultada:** EUT V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`; lovable-editor igual. LP4 R8 congelada. Não republicar V3.1/E2.1 nem restaurar prematuramente um SHA anterior.
+- **Admin #619:** reconciliação não destrutiva da candidata existente com a release V4.1 em `33671861291aba51778e9fe82e7725d53c73ea93`. A diferença contra READY limita-se a admin-users-hub e teste correspondente; [CI #1007](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46327458379) SUCCESS. Navegação anônima a /admin confirmou exigência de login; não equivale à homologação autenticada. HOLD de promoção enquanto não houver sessão autorizada para validar roles, paginação, pesquisa/filtros, fichas e 390/768/1440. Não alterar Auth, RLS, OTP nem criar credenciais de atalho. #616 preservada.
+- **Migrations #595:** merge da main então `4cd5dbbb8` na branch existente, sem editar a lógica migratória (6 mudanças disjuntas); HEAD `ec60e76ca030f4936517386a23d1fc390e16c444`. [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46326769907), [OTP](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46326769815) e [P0](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46326769901) SUCCESS. Manter draft/HOLD. Nenhuma DDL executada em produção; antes de alteração produtiva, backup lógico restaurado e comparação integral de objetos, funções, gatilhos, ACL e storage, depois conciliar somente novos commits pertinentes.
+- **E2.2:** [checkpoint de catálogo](../product/EXPANSAO_CATALOGO_TECNICO_2026-11-29.md), commit `d63988515c80cb8c0c95e53370708da844bd9720`: consulta read-only demonstrou 10 categorias/25 serviços ativos, 5 famílias/26 serviços propostos sem colisão de nomes/slugs, mas nenhum vínculo exato explícito de cobertura para as propostas. Não ativar oferta como se houvesse capacidade confirmada.
+- Nenhum merge de release, publicação nova, alteração de dados, relaxamento de segurança, infraestrutura ou uso de créditos Lovable nesta intervenção. Próximas ações: confirmação explícita de cobertura por especialidade; QA autenticada autorizada; backup restaurado e paridade da #595. Registrar os resultados antes de promover cada candidata separadamente.
+
+## Checkpoint executivo — evolução A1.8, triagem inteligente, Admin 360° e publicação (29/11/2026 BRT / 30/11 UTC)
+
+Conciliação da nova ordem executiva do proprietário com o Git e Vercel atuais. As seis frentes abaixo são uma visão de aceite transversal do roteiro existente, **não** novas seis rodadas para substituir A1–A12/B1–B2 ou as sete macro-rodadas de produto. Não reiniciar trabalhos já realizados nem abrir frentes duplicadas.
+
+### Referências e publicação conferidas
+- Main lida na conciliação: `4a4c4223e6c75f9120b8ef3b2890baf63bbaaa09` (#631, checkpoint visual). Compare com READY: 315 commits à frente/10 atrás, divergência real. Não publicar main integralmente.
+- [Produção V4.2a](https://www.encontreumtecnico.com.br) READY `689aaf980e4dfb636696f0859707bf333e62300d` / [deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`](https://vercel.com/msolus/encontreumtecnico/63jvi88zWn5hgCFq4oCH5Soze4fe), target production, alias .com/.com.br com e sem www, aliasError null. Branch `release/eut-prod-baseline-lp2-20261129` e `lovable-editor` conferidas no mesmo SHA (sincronização Git, não prova de UI do editor).
+- Rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L` reconsultado. Não reimplantar V4.2a.
+- [Fila de PRs #306](https://github.com/hrq16000-a11y/encontreumtecnico/issues/306) consultada: 39 abertas no último snapshot, sem merge automático; três candidatas de release têm base diferente de main. Isso não autoriza fechamento/merge automático. Conservar os PRs e os responsáveis existentes.
+
+### FEITO / EM ANDAMENTO / FALTA — seis frentes solicitadas
+
+| Frente | Evidência e estado verificável | Falta para aceite integral |
+| --- | --- | --- |
+| 1. A1.8 e #585 | **Validada e integrada**: HEAD `76a975075f94b1b008c5d14ba78c106c4a33763c`, merge `785c96a338dcd3a08010696f48ec98c797c8c862`; 3/3 workflows SUCCESS. [Job Chromium](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46290467157/job/141432677098) confirma steps de gateway/Auth descartáveis, sessões, ACL, CRUD, prova bilateral, 390/768/1440, bloqueio de rede externa e destruição do stack. HTTP 409, idempotência, concorrência e auditoria preservados. | A1.9 **bloqueada para ativação**: 209/209 METADATA_PASS_ONLY não substituem backup/restauração, paridade integral, staging e autorização específica. Não reexecutar A1.8. Não ativar RPCs/flags antes da sequência autorizada. |
+| 2. Triagem pública | **Publicada parcialmente** (H4B/H5G, localização canônica, CEP, GPS consentido, descrição obrigatória, WhatsApp prioritário; V4.2a); nova evolução #627 **integrada** `7e1e81fdce40a9aeef54eadc7756dafc3072f7f7`, 9/9 SUCCESS, composer/dossiê sanitizado e handoff direto ao funil canônico. #630 **validada em CI**, não publicada; abaixo. | QA visual manual 390/768/1440, teclado, foco, acessibilidade, persistência autorizada, H4C conforme gate vigente. Não refazer composer ou criar nova release concorrente. |
+| 3. Persistência/CRM/Sheets | Contratos atuais registram em `contact_messages` antes de abrir WhatsApp; caixa `/admin/mensagens`, consentimento e protocolo existentes. #555 em Draft, adaptador privado desativado. Planilha existente identificada, nenhuma sincronização real comprovada. | Teste completo sintético em ambiente autorizado; OAuth mínimo, finalidade, retenção, ACL, lease, corte e piloto isolado. Não criar planilha/CRM paralelo; não compartilhar PII nem confundir abertura do WhatsApp com entrega. |
+| 4. Visual Admin 360° | **Shell publicado**: leitura de `src/routes/admin.tsx` e `src/components/admin-shell.tsx` no READY V4.2a confirmou AdminShell (fora de LP2), topbar de 60px, identidade, logout, breadcrumbs e módulos existentes; noindex/nofollow. Sidebar/drawer/favoritos/recentes já documentados. | Homologação autenticada nas três larguras, foco, contraste, gestão e dashboard real. Não recriar shell, links vazios ou usar métricas simuladas. |
+| 5. Funcional Admin 360° | Central Usuários 360°, técnicos, clientes, contas, solicitações/mensagens existem; #618 integrada na main, correção de cursor candidata #619; A1.8 comprovada no isolado. | CRUD direto de clientes e vínculo completos em produção dependem de A1.9; A2–A12 e B1–B2 aguardam aceites previstos, preservando papéis, RLS, identidade única, dados reais e operações persistidas. |
+| 6. Publicação/documentação | V4.2a/rollback/branches conferidos; contratos canônicos e registros existentes localizados. Esta micro-rodada é **documental**, não uma nova release de aplicação. | QA autenticada/preview autorizado; gates exatos, release seletiva, conferir domínio/rotas/rollback; atualizar o checkpoint após cada publicação elegível. |
+
+**Contagem:** A1.8 (micro-rodada) concluída e integrada. Nenhuma das seis frentes transversais recebeu aceite integral incondicional nesta consulta; seis com pendências (incluindo frentes parcialmente publicadas). A1–A12 e B1–B2 continuam com 14 aceites integrais pendentes; as sete macro-rodadas de produto continuam abertas. Não confundir contagens nem descartar evidências anteriores.
+
+### Candidatas ativas — HEAD exato e gate seguinte
+
+| PR | Estado observado | Gate seguinte |
+| --- | --- | --- |
+| [#595](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | Draft `d064780f13e623886d5c324c844061be8fa76e32`; 93 arquivos, 25 à frente/12 atrás da main lida; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999314), [OTP](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999346), [P0](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46328999177) SUCCESS. Recuperação de 86 versões remotas e 5 baselines (91). | HOLD: backup lógico externo restaurável, comparação integral dos cinco baselines, autorização para reconciliação remota e posteriormente A1.9. Sem DDL, repair, db push ou gravação em produção; conciliar apenas delta relevante quando necessário. |
+| [#555](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | Draft `0a3099f1b1ca2615e451f590a00b15c4a09b914a` (16 à frente/0 atrás da main lida, 7 arquivos). Outro chat já corrigiu limite de 1.400 caracteres: mensagem canônica até 3.000 pontos de código; recusa excedente, redação heurística reforçada, teste sintético de dossiê completo. [Friendly error](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46336158544) SUCCESS; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46336158501) SUCCESS na consulta. | Não repetir correção do dossiê. Confirmar CI, autorização de finalidade/retensão e identidade OAuth de menor privilégio (`drive.file` ainda requer piloto), lock/lease, token exclusivo, corte e piloto somente sintético. Sem ativação, compartilhamento ou alegação de sincronização. |
+| [#616](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | Aberta `4858758f19034b97b8f684051ff80cfd87731764`, 19/19 workflows SUCCESS, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334871150), oito arquivos sobre V4.2a. | QA autenticada autorizada cliente/técnico: localização e seleção de técnico, foco, serviços/rascunhos, permissões e persistência. |
+| [#619](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | Aberta `a94adc5a78f781b905dfe1dd308558d84a0389fb`, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334896832) SUCCESS 1/1, dois arquivos; Chromium anterior 390/768/1440 com API simulada. | QA autenticada real do cursor, busca/filtros/ficha/releitura (sem dados fictícios em produção); coordenar #616. |
+| [#630](https://github.com/hrq16000-a11y/encontreumtecnico/pull/630) | Aberta, já fora de Draft, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos sobre READY V4.2a; 9/9 workflows SUCCESS, [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334860365), [viewport](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46334860378). | Frente da triagem responsável conserva gate manual e H4C; não promover antes de cumprir. Não criar outra release. |
+
+Vercel listagem por cada SHA de #616/#619/#630 retornou zero deployments. Um status verde do conector Vercel no GitHub não significa preview READY ou aliases associados. Sem sessão autenticada de homologação/preview comprovada nesta consulta. **NO-GO** das três candidatas até os respectivos gates, ainda que o CI esteja verde. Não mesclar, publicar ou alterar proteção para contornar.
+
+### Contratos e prioridades preservados
+
+- [Localização universal](../CONTRATO_UNIVERSAL_LOCALIZACAO_AUTOMATICA.md), [triagem](../CONTRATO_DESCOBERTA_E_TRIAGEM_INTELIGENTE.md), [Admin 360°](../PLANO-USUARIOS-UNIFICADOS-2026-11-17.md), [H4C](../integrations/EUT_GOOGLE_SHEETS_H4C.md), [dossiê #627](../qa/AI_TRIAGE_DOSSIER_2026-11-30.md), [checkpoint visual](../product/EVOLUCAO_VISUAL_PORTAL_CHECKPOINT_2026-11-29.md) e AGENTS.md já cobrem os requisitos permanentes; atualizar adendos pertinentes, não multiplicar contratos.
+- Prioridade: A1.9/backup e paridade; QA autenticada das candidatas existentes e H4C em suas frentes; E2.2 continua aguardando cobertura explícita de 26 propostas, não ativar catálogo. LP2/LP3/LP4 congeladas. Sete macro-rodadas preservadas: R1 Admin/V3/persistência/homologação; R2 infraestrutura de indicação; R3 dashboards/recompensas; R4 E2; R5 expansão multissetorial; R6 SEO regional; R7 avaliações reais. Esta lista não substitui a numeração H4C/R3 interna à integração Sheets.
+- Decisão desta micro-rodada: publicar somente o registro na main; não criar deployment redundante nem ultrapassar gates. Nenhuma alteração de runtime, produção, banco, Auth, dados, RLS, credenciais, flags, configuração, preços, LPs ou Lovable/Max. Guardar evidência e rodar QA proporcional apenas quando houver delta ou ambiente autorizado.
+
+### Prompt de retomada — estágio atual
+
+> Retome o Encontre um Técnico exatamente do checkpoint vigente no GitHub (repositório hrq16000-a11y/encontreumtecnico; produção www.encontreumtecnico.com.br). Leia AGENTS.md, este roteiro e o checkpoint visual e confira a fila #306, main, branch oficial, Production READY, aliases, rollback e HEAD/checks das PRs ativas. Concilie o delta dos outros chats antes de editar; não reinicie, não recrie módulos, não abra uma segunda release da mesma frente.
+>
+> Ordem de execução: (1) Retome A1.9/#595: obtenha evidência de backup lógico externo restaurável, paridade integral de objetos/RLS/ACL/funcões/triggers/storage e staging; preserve A1.8 (já integrada, 390/768/1440 PASS) e a correção HTTP 409. Só com autorização específica e gates, implante A1.2→A1.3→A1.5→A1.6 exatas, com pós-condições/rollback, release isolada e flags desligadas até o aceite. (2) Coordene a QA das candidatas existentes #616 (cliente/técnico), #619 (admin/cursor), #630 (triagem/dossiê) nas três larguras, teclado/foco/permissões, persistência e segurança em ambiente autorizado; corrija apenas falhas comprovadas. Em #630 preserve triagem local, dossiê sanitizado, consentimento, WhatsApp após insert em contact_messages e /admin/mensagens. Não confunda handoff com entrega nem permita lead sintético em produção.
+>
+> (3) Retome #555/H4C, já reconciliada e com correção do limite de descrição do dossiê; conferir CI do HEAD exato, preservar a única planilha privada existente, OAuth mínimo server-only, retenção/finalidade, ACL, corte, lock/lease durável, RAW, idempotência e piloto sintético isolado. Não ativar nem transferir PII sem autorização; link real somente ao administrador autorizado. (4) Preserve AdminShell, topbar, breadcrumbs e navegação existentes já publicados; valide A2–A12 e B1–B2 pelo roteiro, corrigindo incrementalmente somente diferenças comprovadas. Mantenha localização IBGE cidade/UF única, fallback GPS consentido, e-mail opcional, WhatsApp prioritário, métricas reais, RLS e consulta canônica. (5) Publique uma candidata por vez apenas quando todos os gates do SHA exato estiverem aprovados; reconciliar as restantes sobre o novo READY, registrar deployment/aliases/rotas/rollback. Se uma etapa estiver bloqueada, documente o pré-requisito e avance em recorte independente elegível; não promover main divergente nem forçar build/SSO/flags.
+>
+> Atualize o registro canônico em cada micro-rodada com feito, em andamento, pendente, bloqueado, evidências, commits/PRs, gates, publicação, responsabilidade e próxima ação. Preserve as sete macro-rodadas executivas e LP2/LP3/LP4 congeladas, sem dados fictícios, alterações comerciais/DNS, fila Lovable, Max mode ou gastos. Trabalhe pelo GitHub/Actions, sem sessão Work; não reexecute gates homologados sem delta material. Não pare em diagnóstico quando houver ação segura e autorizada.
+
+
+
+## Checkpoint conciliado após integração da #636 — A1.9, triagem e Admin 360° (29/11 BRT / 30/11 UTC)
+
+### Estado de referência atualizado
+- **Main:** `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`. A main avançou durante a conciliação; a atualização documental foi rebaseada sobre este SHA, não sobre o checkpoint anterior.
+- **Produção:** V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, aliases .com/.com.br e www confirmados, sem erro de alias.
+- **Rollback:** V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84`, deployment `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`, aliases oficiais presentes.
+- **Fila #306:** snapshot em `01:57:12Z` listava 40 PRs e ainda mostrava #636 como QA pendente; esse snapshot antecede o merge da #636 às `01:59:19Z`. A consulta direta posterior retornou 39 PRs abertas. Aguardando o workflow guardian atualizar a fila; não editar manualmente o relatório automatizado nem alterar labels de QA.
+
+### Entregas novas conciliadas
+- **#635 — Motion M1:** integrada anteriormente à main, 13/13 workflows SUCCESS, CI 1.349/1.349 em 238 arquivos e build PASS. Continua fora da produção; não há novo deployment de runtime.
+- **#636 — composer autoral e resiliência:** integrada à main em `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1` às `01:59:19Z`; 4/4 workflows SUCCESS. Inclui exemplos editáveis sem iniciar atendimento, preservação de rascunho, foco no campo, expansão progressiva, feedback de processamento, bloqueio de submissão repetida e fallback local determinístico se a função server-side falhar. A validação automatizada passou (7/7 testes Home, 1.351/1.351 testes totais e build PASS, conforme checkpoint da PR #630). Não foi criado deployment/preview para o SHA da #636; QA visual real em 390/768/1440, toque, teclado e reduced-motion ainda não está comprovada.
+- **#627/#628/#634:** permanecem integradas. Não refazer o dossiê, a skill de motion ou a correção do teste de compartilhamento.
+
+### Frentes abertas — status reconsultado
+| PR / frente | Estado e evidência | Falta |
+| --- | --- | --- |
+| **#595 — A1.9 / banco** | Draft; CI, OTP local e P0 local 3/3 SUCCESS no HEAD `d064780f13e623886d5c324c844061be8fa76e32`. Consulta read-only ao projeto dedicado EUT `pqtzhctvjbfcunmrvxne`: `ACTIVE_HEALTHY`, PostgreSQL 17.11, 86 versões de migration listadas. As cinco versões baseline `20261110000000`, `20261110050000`, `20261111000000`, `20261111000001` e `20261129000000` não constam no registro remoto consultado. `public.contact_messages` existe com RLS habilitado e `whatsapp_e164` nullable. | Backup externo restaurável não comprovado; comparação integral atual de funções, triggers, policies, grants/ACL e storage não concluída. As leituras de migrations/tabelas são apenas metadados. Manter Draft/HOLD; sem DDL, `db push`, `migration repair`, alteração de Auth/RLS, flags ou dados. |
+| **#616 — áreas privadas** | Aberta, 19/19 workflows SUCCESS, HEAD `4858758f19034b97b8f684051ff80cfd87731764`, baseada no READY V4.2a. Nenhum deployment encontrado para o SHA. | QA autenticada autorizada de cliente/técnico, roles, localização, serviços, foco e persistência. |
+| **#619 — paginação Admin** | Aberta, CI 1/1 SUCCESS, HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`. Chromium anterior foi com API em memória, sem Auth real nem persistência Supabase. Nenhum deployment encontrado para o SHA. | QA autenticada de cursor, busca, filtros, ficha, gravação/releitura e permissões; coordenar com #616. |
+| **#630 — release triagem/dossiê** | Aberta, 9/9 workflows SUCCESS, HEAD `7370d9fd81f90d0265c1046f7395125a98603f7f`, 13 arquivos próprios sobre V4.2a. Nenhum deployment encontrado para o SHA. | QA manual 390/768/1440, teclado/foco e sessão administrativa autorizada. Preview anterior bloqueado por Vercel HTTP 402 `api-deployments-free-per-day`; nenhum contorno, novo plano ou alias. A #636 foi integrada à main depois da criação da #630; transportar seu delta para esta mesma candidata após reconciliar o READY, sem criar release concorrente. |
+| **#555 — Google Sheets R3/H4C** | Draft, 2/2 workflows SUCCESS, 10/10 testes R3, suíte 1.358/1.358 e build PASS no HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`. Planilha privada existente é única; sem sincronização ativa. | OAuth mínimo, finalidade/retensão, ACL, segredo server-only, writer único, lease durável, corte temporal e piloto sintético idempotente. Não transferir PII nem declarar sincronização. |
+
+### Produção versus desenvolvimento
+- Main contém #635 e #636, mas o domínio oficial permanece na V4.2a. A integração de código não publica automaticamente.
+- Vercel não encontrou deployment para os SHAs das candidatas #616, #619 e #630. Não afirmar preview, QA real ou publicação.
+- #630 permanece a única release seletiva de triagem. A #636 é refinamento de desenvolvimento já integrado à main e deve ser transportada para a #630, ou para uma candidata recriada sobre o READY futuro, somente após os gates.
+- O AdminShell, topbar, sidebar, breadcrumbs e módulos existentes devem ser preservados. A1.8/#585 permanece encerrada; não repetir seu Chromium sem delta material.
+
+### Próximas ações executivas
+1. A1.9/#595: obter backup lógico externo, provar restauração isolada e completar comparação integral; solicitar autorização específica antes da sequência A1.2→A1.3→A1.5→A1.6. Não executar DDL produtiva nesta etapa.
+2. #616/#619: agendar/obter sessão autenticada autorizada para QA direcionada, sem criar credenciais de atalho nem usar dados reais destrutivos.
+3. #630: aguardar quota/ambiente de preview permitido, validar triagem e dossiê sem lead real, e incorporar seletivamente #636 sobre o READY atual.
+4. #555: fechar autorização de finalidade/retensão e OAuth, lease, corte e piloto sintético isolado; manter desativada até aceite.
+5. Admin A2–A12/B1–B2: avançar sobre módulos existentes, apenas nas lacunas comprovadas, com CRUD persistido, permissões e auditoria.
+
+### Contagem sem misturar planos
+- A1.8 encerrada; A1.9 ainda aberta. A1–A12/B1–B2 são 14 frentes de aceite no roteiro, não 14 implementações novas.
+- As sete macro-rodadas de produto permanecem como plano superior. As seis frentes transversais do relatório são agrupamentos, não outra contagem de rodadas.
+- Estado desta micro-rodada: reconciliação de main, #636, fila, Vercel e metadados Supabase concluída; registro consolidado nesta PR documental #637; nenhuma alteração de runtime, banco, credenciais, flags ou produção.
+
+### Prompt de continuidade atualizado
+> Continue de `main 99fbbe326dbf08a5d0a92224baffacbfadb7b2d1` e produção V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`. Consulte o SHA completo neste roteiro, AGENTS.md, checkpoint da triagem e issue #306 antes de qualquer alteração. A1.8/#585 está encerrada. #635 e #636 estão integradas à main, mas não publicadas. #636 passou 4/4 workflows; faça QA visual real 390/768/1440, toque, teclado e reduced-motion quando houver preview permitido. A #630 continua sendo a única release seletiva de triagem: incorpore o delta #636 nela ou rebaseie seletivamente sobre o próximo READY, sem abrir release concorrente ou promover main divergente. #616 (19/19) e #619 (CI 1/1) continuam aguardando QA autenticada autorizada; seus SHAs não têm deployment encontrado. #555 continua Draft e desativada até OAuth mínimo, finalidade/retensão, ACL, lease, corte e piloto sintético. #595 continua Draft/HOLD: 86 migrations registradas, cinco baselines ausentes, backup externo restaurável e paridade integral ainda não comprovados; nenhuma DDL produtiva. Obtenha backup/restauração e paridade, depois solicite autorização específica para A1.2→A1.3→A1.5→A1.6. Preserve AdminShell e módulos existentes; avance A2–A12/B1–B2 apenas nas lacunas reais. Publique uma candidata por vez, com SHA, READY, domínio, rotas e rollback confirmados. Atualize o roteiro e concilie os outros chats em cada micro-rodada; não use Lovable/Max, não contorne quotas e não repita gates sem delta material.
+
+
+## Adendo de conciliação pós-PR #637 — movimento paralelo M2 (29/11 BRT / 30/11 UTC)
+
+- **PR #637** foi integrada à main em `26758a8a8feab0d64ea5c550ffe91f4c9929f40d` às `02:02:16Z`. Alteração exclusivamente documental no roteiro; nenhuma mudança de runtime, banco ou produção.
+- **Main atual neste adendo:** `26758a8a8feab0d64ea5c550ffe91f4c9929f40d`. O Production READY permanece V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`; rollback V4.1 `7caa7bda8a4c358661924ff805a4fed772cdcf84`. A integração da documentação não disparou deployment de runtime.
+- **Fila #306:** snapshot atualizado em `02:02:24Z` ainda lista 41 PRs e inclui #637, apesar do merge oito segundos antes. Consulta direta após o merge retorna 40 PRs abertas. Registrar como defasagem do workflow guardian; não editar manualmente o conteúdo gerado nem usar labels para forçar integração.
+- **Nova frente paralela #638 — V4.5-M2:** aberta sobre main `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`, HEAD `4dc55ed90ec9b0dda0d5596fd50040c919b18ef4`, seis arquivos (cards de busca, perfis públicos, CSS e documentação de motion). 12 gates específicos SUCCESS; CI geral ainda `in_progress` no último snapshot. QA visual 390/768/1440, toque, teclado e reduced-motion continuam pendentes antes de release. A base da #638 antecede o merge documental #637; reconciliar essa diferença de documentação antes de merge, preservando os seis arquivos próprios. Não duplicar M2 nem misturar com #630.
+- **Situação transversal:** #635 M1 e #636 composer estão integradas à main, mas não publicadas. #638 M2 está em validação. #630 continua sendo a release seletiva da triagem; #616/#619 aguardam QA autenticada; #595 aguarda backup/paridade/autorização; #555 aguarda OAuth/finalidade/retensão/lease/piloto. Nenhuma dessas pendências autoriza promover main integralmente.
+
+
+## Adendo final — PR #639, fila #306 e M2 homologada em CI (29/11 BRT / 30/11 UTC)
+
+- **PR #639** integrada à main em `cf00254532f914bee75c9e95fcc6e3bef378996b`. Foi somente documental: atualizou o estado pós-#637, a defasagem da fila e a frente #638. Sem alteração de runtime, banco ou produção.
+- **Main atual:** `cf00254532f914bee75c9e95fcc6e3bef378996b`.
+- **#638 — V4.5-M2:** CI geral e os 12 gates específicos concluíram SUCCESS (13/13). HEAD `4dc55ed90ec9b0dda0d5596fd50040c919b18ef4`, seis arquivos próprios. Compare com a main atual: branch 1 commit à frente e 6 atrás; os seis arquivos do escopo M2 continuam identificados. Não integrar ainda: reconciliar a base atual e concluir QA visual real 390/768/1440, teclado, toque e reduced-motion. Sem deployment/produção.
+- **Fila #306:** última versão consultada `02:02:24Z` ainda declara 41 PRs abertas e lista #637, já integrada às `02:02:16Z`; a consulta direta posterior retorna 40 PRs abertas. #639 também foi integrada depois do snapshot. Trata-se de defasagem do workflow guardian, não de 41 pendências atuais. Aguardar a próxima atualização automática; não editar manualmente a fila gerada.
+- **Produção:** permanece V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Nenhum deployment novo foi criado nesta sequência documental.
+
+
+## Checkpoint executivo — contagem de rodadas e conciliação #630/#641 (30/11/2026)
+
+### Fonte de verdade
+- Main observada antes deste adendo: `ce1ed9f61273142501d5303e4080f445a3838ceb`. A atualização anterior da main foi somente documental em `docs/qa/AI_TRIAGE_DOSSIER_2026-11-30.md`; preservada.
+- Produção reconsultada: V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; aliases oficiais sem erro.
+- Rollback: V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- AGENTS.md foi conferido integralmente: deploy automático por push desativado; CI, READY e QA real são estados distintos; publicação exige SHA exato, gates, rollback e QA; não usar force-push nem promover main divergente.
+- Issue #306, atualizada em `02:13:28Z`, informa 40 PRs abertas e já lista #641, sem #638. A listagem direta também retorna 40 PRs abertas. O snapshot anterior de 02:10:23Z estava defasado; o guardian atualizou a fila.
+
+### Quantas rodadas faltam
+**Sete macro-rodadas continuam abertas** no plano de produto:
+1. R1 — Admin/V3/persistência/homologação: em andamento; A1.8 concluída, A1.9 pendente.
+2. R2 — infraestrutura de indicações: aceite pendente.
+3. R3 — dashboards e recompensas: aceite pendente.
+4. R4 — expansão E2: parcialmente evoluída; cobertura/ativação pendente.
+5. R5 — expansão multissetorial: aceite pendente.
+6. R6 — SEO regional: parcialmente evoluída; consolidação/aceite pendente.
+7. R7 — avaliações reais: aceite pendente.
+
+**14 frentes administrativas ainda aguardam aceite integral:** A1–A12 e B1–B2. A1.8/#585 está encerrada; A1 continua aberta por A1.9. As frentes A2–A12/B1–B2 são critérios de aceite, não reconstruções obrigatórias. Reutilizar módulos e homologações existentes. Macro-rodadas, frentes de aceite e micro-rodadas são contagens diferentes.
+
+### Estado atualizado das frentes
+| Frente | Evidência | Situação / próximo gate |
+| --- | --- | --- |
+| **#595 — A1.9** | Draft, HEAD `d064780f13e623886d5c324c844061be8fa76e32`; CI, OTP local e P0 local 3/3 SUCCESS. Consulta read-only anterior: 86 versões remotas e cinco baselines ausentes. | HOLD: backup externo restaurável e paridade integral de funções, triggers, policies, grants/ACL e storage não comprovados. Sem DDL, `db push` ou `migration repair`. |
+| **#616 — áreas privadas** | HEAD `4858758f19034b97b8f684051ff80cfd87731764`; 19/19 workflows SUCCESS. | QA autenticada autorizada, roles e persistência pendentes. Não repetir CI sem delta. |
+| **#619 — Admin/paginação** | HEAD `a94adc5a78f781b905dfe1dd308558d84a0389fb`; CI 1/1 SUCCESS. | QA autenticada de cursor, busca, filtros, persistência/releitura e permissões pendente. Chromium anterior com API em memória não prova persistência Supabase. |
+| **#630 — triagem + #636** | HEAD `5795891d368677e4c75a00d7c1ba60318672190d`; 13 arquivos próprios; #636 transportada seletivamente em três caminhos. **9/9 workflows SUCCESS** no SHA exato. | Sem preview/QA visual válido. A tentativa anterior de preview retornou HTTP 402 `api-deployments-free-per-day`. Faltam QA 390/768/1440, teclado/foco/reduced-motion e QA autenticada em `/admin/mensagens`, sem lead real. Preservar esta candidata; não abrir outra release. |
+| **#555 — Google Sheets/H4C** | Draft, HEAD `0a3099f1b1ca2615e451f590a00b15c4a09b914a`; 2/2 workflows SUCCESS, 10/10 testes R3 e suíte 1.358/1.358 no checkpoint do HEAD. | Desativada. Faltam OAuth mínimo, finalidade/retensão, ACL, segredo server-only, writer único, lease durável, corte temporal e piloto sintético idempotente isolado. Nenhuma PII transferida. |
+| **#638 — M2 original** | Fechada sem merge; deployment do SHA original estava CANCELED. | Histórico preservado; substituída pela #641. |
+| **#641 — V4.5-M2 reconciliada** | Draft; HEAD `1a1fdb730f1599d0b4cdb4863f6ccbc5bb219f54`; seis arquivos próprios (3 runtime + 3 docs); 8 commits à frente e 2 atrás da main no snapshot de 02:13:09Z. Os dois commits atrás são somente atualizações de `docs/qa/AI_TRIAGE_DOSSIER_2026-11-30.md`. Os 13 workflows do novo HEAD foram disparados e estavam `in_progress`. | Não há preview válido confirmado. Falta conciliar os dois commits documentais sem sobrescrever o trabalho paralelo, concluir CI do HEAD exato e QA visual 390/768/1440, teclado, toque e reduced-motion. Não integrar/publicar runtime ainda. |
+
+### Concluído nesta micro-rodada
+- A #638 foi encerrada sem merge, preservando histórico e transferindo o delta M2 para a #641.
+- A #641 foi atualizada por outra frente no mesmo branch; suas alterações documentais foram preservadas, sem edição concorrente desta execução.
+- A #630 recebeu #636 seletivamente e atingiu 9/9 workflows SUCCESS.
+- A fila #306 voltou a listar #641 e removeu #638, com contagem direta de 40 PRs abertas.
+- Produção e rollback foram reconsultados. Nenhum deployment de runtime, DDL, mudança de Auth/RLS, credenciais, flags, dados ou DNS foi executado.
+
+### Próximas micro-rodadas executivas
+1. Acompanhar CI da #641 no HEAD `1a1fdb7...`; reconciliar as duas atualizações documentais da main antes de integrar, sem sobrescrever o branch paralelo.
+2. #630: com CI 9/9, aguardar preview permitido e concluir QA real. Não contornar a quota Vercel.
+3. A1.9/#595: obter backup externo, provar restauração isolada e concluir paridade; somente depois, com autorização específica e gates, aplicar A1.2→A1.3→A1.5→A1.6.
+4. #616/#619: realizar apenas QA autenticada pendente.
+5. #555: fechar OAuth, finalidade/retensão, ACL, lease, corte e piloto sintético antes de ativar a planilha.
+6. R2–R7 e A2–A12/B1–B2: evoluir sobre módulos existentes, uma lacuna comprovada por micro-rodada, com persistência, permissões e auditoria.
+
+### Estimativa de execução
+Há **cinco frentes imediatas**: A1.9; homologação #616/#619; release #630; CRM/Sheets #555; motion M2 #641. São frentes paralelas, não cinco rodadas sequenciais fixas. O total de micro-rodadas depende de backup/restauração, sessão autenticada e preview autorizado. O plano superior continua com **7 macro-rodadas abertas** e **14 frentes administrativas sem aceite integral**.
+
+### Prompt de retomada
+> Continue da main `ce1ed9f61273142501d5303e4080f445a3838ceb` e Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`. Leia AGENTS.md e este roteiro; confira main, #306, PRs, workflows e Vercel antes de cada mudança. Preserve #630 no HEAD `5795891d368677e4c75a00d7c1ba60318672190d`, com #636 seletivamente integrada e 9/9 workflows SUCCESS; aguarde preview permitido e QA real 390/768/1440, teclado/foco/reduced-motion e sessão admin autorizada. #641 substitui #638; seu HEAD observado é `1a1fdb730f1599d0b4cdb4863f6ccbc5bb219f54`, com dois commits documentais da main atrás e 13 workflows em execução no snapshot. Concilie sem sobrescrever o branch paralelo. #616/#619 aguardam QA autenticada; #555 permanece Draft/desativada; #595 permanece HOLD até backup restaurável e paridade integral. Não executar DDL, não contornar quota, não promover main divergente, não repetir gates verdes nem criar PR concorrente. Publique uma candidata seletiva por vez, com SHA, READY, aliases, rotas e rollback confirmados. Mantenha as sete macro-rodadas e as 14 frentes de aceite, documentando cada micro-rodada.
+
+
+## A2 — resultado verificável por conta em lote (#645) — 29/11 BRT / 30/11 UTC
+
+- **Feito:** micro-rodada em `AdminAccountsManager` existente, dois arquivos próprios (componente e regressão), sem novas RPCs ou duplicação de usuários. O lote mostra selecionadas, processadas, confirmadas, sem confirmação e não aplicáveis; resultado por nome/UUID; resposta de escrita não confirmada distinta de releitura não confirmada; nenhuma tentativa automática. Releitura exige exatamente uma conta por UUID e estado esperado. Pesquisa, recarga, filtros e paginação bloqueados durante execução; proteção de admin e restrição independente de telefone preservadas. A referência de lote é local e temporária, **não** um identificador persistido de auditoria; RPCs individuais permanecem auditados.
+- **Conciliação:** base `2a56aabdd82372266b4876215c85c5cb256609f2`; os dois blobs iniciais coincidem integralmente em main e Production READY V4.2a. #484 histórica já tem efeitos de ficha rápida/paginação presentes no código atual; #619 trata AdminUsersHub, #616 áreas privadas, #595 A1.9. Não reabrir ou substituir essas frentes. Contrato permanente do AGENTS e PLANO-USUARIOS-UNIFICADOS preservado.
+- **Evidências:** [#645](https://github.com/hrq16000-a11y/encontreumtecnico/pull/645), HEAD `46d40271365c7c0cc4ba2c265af7d15916ebd6fa`; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46343436061) **1.352/1.352 testes em 238 arquivos, 14/14 do módulo, build PASS**; [admin gate](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46343436171) SUCCESS (RLS/privacidade, rejeição de anonimato read-only, TypeScript e build). Merge squash `a53c0c0c39df4d2d7f1f335ef60d1feb4ae31edd` confirmado, sem nova release.
+- **Em andamento:** A2 parcialmente entregue; QA autenticada isolada de moderação e releitura/auditoria 390/768/1440, release seletiva coordenada com #619, ainda pendentes. Não confundir mocks com QA autenticada.
+- **Pendente:** A1.9 #595 HEAD `f4d2e1d784aeccdad77622491bdde3154c8d941c` 3/3 SUCCESS; recuperação do overlay legado, comparação de 5.571 IBGE e recorte de storage concluídos, mas backup externo restaurável e paridade integral ainda faltam. A2 edição de campos/categorias/localização, prévia/revisão e ID auditável agregado não foram homologados. #630 ganhou QA visual local parcial após 9/9 checks, sem preview hospedado; #641 13/13 SUCCESS, Draft; #643 correção de expectativa acessível em CI, Draft; #555 desativada. #616/#619 sem QA autenticada. Preservar estados e reconsultar HEADs antes de atuar.
+- **Produção:** alias www.encontreumtecnico.com.br reconsultado aponta para V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / READY `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Sem deploy novo, sem dados reais, DDL, vagas de preview, fila Lovable ou Max. Quota HTTP 402 registrada anteriormente: não contornar. A próxima publicação deve transportar apenas deltas aprovados sobre READY, nunca promover main divergente.
+- **Contagem:** A1.8 encerrada; esta micro-rodada A2 integrada, não publicada. As 7 macro-rodadas e 14 frentes administrativas aguardam aceite integral; não são 14 implementações novas. Próxima ação: QA autenticada A2/#619, conciliar release seletiva e, em A1.9, completar backup/restauração e paridade. Atualizar o roteiro sem reexecutar gates verdes sem mudança material.
+
+
+## Conciliação incremental A1.9 — 30/11/2026
+- **Feito:** Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` reconsultado; rollback V4.1 READY. A #595 em `f4d2e1d784aeccdad77622491bdde3154c8d941c` tinha 3/3 workflows SUCCESS (CI 46342187143, P0 46342187099, OTP 46342187149); 91 migrations locais, overlay preservado, 5.571 municípios conferidos segundo o registro anterior.
+- **Em andamento:** conciliação da própria branch #595 com a main `2a8ed2bed147121e5e9ce32735907a7a4498aa85` (35 commits desde a base comum), preservando os 93 arquivos próprios, os 29 arquivos independentes vindos da main e os adendos documentais de ambos os ramos sem apagar histórico. Novo HEAD precisa de CI automático próprio; resultados anteriores não se transferem ao novo SHA. Nenhum merge à main, deploy ou SQL produtivo.
+- **Pendente:** paridade integral de objetos/ACL/storage, backup externo efetivamente restaurável em ambiente isolado e procedimento autorizado antes de qualquer DDL/reparo remoto. QA autenticada de #616/#619, A2, persistência/releitura e release seletiva sobre READY. E2.2a documentou 0/5 famílias e 0/26 serviços, sem vínculos/cobertura comprovados; não ativar oferta fictícia. Preservar LP4 R8, quota Vercel e Lovable sem fila/Max. Não tratar este merge de branch como publicação.

@@ -94,3 +94,10 @@ GO para implementação somente com baseline visual, brief próprio da marca, pr
 - A produção READY `5f4e4c0f` já tem o diálogo contextual responsivo `FreeSearchHelp` e `MunicipalityPicker` com busca e ID oficial IBGE; preservados. A página de contato já prioriza o fluxo e não exibe cartões de e-mail/cidade institucional. A intervenção limita-se ao funil de assistência.
 - Pesquisa de serviço por texto, sugestões priorizadas sem acentos, catálogo ativo consultado pela validação existente e confirmação explícita por toque/teclado; texto livre só por opção explícita e jamais convertido em slug arbitrário. Prazo e UF mantêm o valor confirmado durante digitação; município/bairro são limpos apenas quando a UF realmente muda. Limite de sugestões e nenhum motion recorrente, novas dependências ou alteração de arquitetura.
 - Testes previstos: contexto do perfil, pesquisa por teclado, serviço livre, UF com nome e sigla, preservação de município IBGE, modalidade/consentimento e navegação segura. QA visual 390/768/1440 e release isolado sobre SHA READY devem ser aprovados separadamente; não promover main integral.
+
+
+## Continuidade V4.5-M1 — Motion vivo, 29/11/2026 BRT
+
+A baseline de Home e o diagnóstico R0/R1.1 acima são registros históricos, não o estado atual. V4.2a publicou a correção de cookies; V4.1 publicou a Home oficial e navegação. A referência Emil permanece normativa. Reconsulta do upstream: [`cdc447ac`](https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95), módulos `animate` e `emil-design-eng`; adoção da filosofia, não instalação de CLI ou dependência.
+
+A nova diretriz de motion vivo integra [Cinematic Motion e Reanimate](CINEMATIC_MOTION_SCROLL_EXPERIENCE.md). M1 acrescenta feedback visual de ações, movimento discreto de filhos nos cartões e marcador de seção progressivo por scroll apenas na Home oficial. Estados frequentes e teclado permanecem imediatos; sem animação de conteúdo essencial, consultas, lista, montagem de formulário, hero/LCP ou LPs. Consultar o checkpoint central para branch, gates e publicação; não tratar esta descrição como homologação visual.
