@@ -54,7 +54,7 @@ export function canBulkAct(row: DirectoryActionRow, action: TechnicianBulkAction
   if (row.demo) return false;
   if (action === "import")
     return (
-      !row.registry &&
+      !row.registry && row.recordState !== "excluido" &&
       (row.origin === "guiafix" || (row.origin === "wordpress" && row.wpPostId !== undefined))
     );
   if (row.registry) return action === "archive" ? !row.registry.archived : row.registry.archived;

@@ -54,6 +54,7 @@ describe("visualização e operações em lote de técnicos", () => {
     expect(canBulkAct(imported, "archive")).toBe(true);
     expect(canBulkAct({ ...wp, demo: true }, "import")).toBe(false);
     expect(canBulkAct({ ...wp, recordState: "excluido" }, "restore")).toBe(true);
+    expect(canBulkAct({ ...wp, recordState: "excluido" }, "import")).toBe(false);
   });
 
   it("não confunde ausência de data/estado com autorização ativa", () => {
