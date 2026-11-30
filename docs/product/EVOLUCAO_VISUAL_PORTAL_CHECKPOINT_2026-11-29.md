@@ -653,3 +653,12 @@ Ao retomar, consultar este código, `AGENTS.md`, este checkpoint, o roteiro admi
 - **#643 — V4.5 M3 /guias:** HEAD `0c67cae9`, CI 2/2 SUCCESS; comparação com main: 3 commits próprios / 47 atrás. Diff restrito à rota /guias e dois testes; Draft/HOLD por falta de preview hospedado e QA visual/funcional.
 - **Produção:** V4.2a continua a única release oficial READY (`dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, SHA `689aaf980e4dfb636696f0859707bf333e62300d`). Nenhum novo deployment confirmado para #630/#641/#643. Quota de preview é bloqueio real; não contornar por projeto/domínio alternativo.
 - **Próxima sequência:** concluir o CI do HEAD `77c29a23`; se verde, ainda aguardar preview protegido e homologação autorizada. Depois reconciliar #641 3-way com a main sem perder M2, e manter #643 isolada até janela de preview. Reconciliar #555 com a main apenas na frente responsável, sem ativação. Sem SQL/dados reais, sem Vercel manual, sem Lovable/Max.
+
+
+## P2 em execução — PR #664 (30/11/2026 BRT)
+
+- PR **#664**: `feat(referrals): P2 — ledger privado de benefícios 3/7/1`, Draft empilhada sobre a branch da #595; HEAD `e4b592c524fa384129ffa469273f76868e302932`.
+- Migration candidata `20261130120000_eut_referral_benefits_3_7_1.sql`, ledger privado, eventos append-only, idempotência por convidado/ciclo, preservação dos elegíveis legados, ativação somente após elegibilidade real e janelas sequenciais sem sobreposição.
+- CI do HEAD exato: **11/11 workflows SUCCESS**. PR ainda Draft, fora da main; Vercel consultada por SHA retornou zero deployments/preview.
+- O processador usa pg_cron condicional (1 minuto) quando disponível; a existência de `cron.job`/`cron.schedule` foi verificada apenas por catálogo read-only. Nenhum job foi criado e nenhuma migration/DDL foi aplicada ao banco produtivo.
+- A UI `technician-missions.tsx` ainda é 2/2. P3 deve atualizar o dashboard real antes de qualquer release conjunta. #664 continua empilhada sobre #595 e não pode ser promovida isoladamente.

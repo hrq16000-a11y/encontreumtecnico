@@ -89,3 +89,12 @@ Durante a homologação R3, a Vercel registrou Production READY `02733bf286a66a6
 - P3 deve consumir somente a RPC privada do próprio técnico para mostrar cliques/atribuições confirmadas, progresso, benefícios disponíveis/ativos, início e expiração; nunca estimar valores no navegador nem exibir dados de terceiros.
 - A migration base `20261110011433_eut_opt_in_technician_referral_missions_no_fabricated_reward_20261109.sql` está recuperada na branch da PR #595, não na main atual. A #595 continua Draft/HOLD por backup externo restaurável e paridade integral. A nova migration deve ser sequenciada após a reconciliação dessa base, não aplicada diretamente ao Supabase produtivo.
 - A regra antiga de ranking ainda usa `pioneer_bronze` como desempate em `src/lib/technician-local-ranking.ts`; isso precisa ser reconciliado com o contrato de origem neutra e completude real, sem favorecer a origem cadastral.
+
+
+## Candidata P2 3/7/1 — PR #664 (30/11/2026)
+
+- PR Draft #664, HEAD `e4b592c524fa384129ffa469273f76868e302932`, empilhada sobre a branch da #595; CI exato do HEAD: 11/11 workflows SUCCESS.
+- A migration cria ledger privado e auditoria append-only, usa corte temporal, idempotência por convidado/ciclo, preserva elegíveis da regra antiga, concede 7 dias ao indicador a cada três novos técnicos confirmados e 24 horas a cada indicado. Ativação depende de elegibilidade pública; períodos são sequenciais e processados por gatilhos, painel e pg_cron condicional.
+- A RPC pública permanece read-only. O destaque no diretório só é aplicado dentro de UF/área compatível; busca nacional e candidatos fora da região não recebem o desempate.
+- Estado operacional permanece inalterado: PR Draft, fora da main, sem preview/deployment; nenhum DDL, migration ou job foi executado no Supabase produtivo. O catálogo `cron.job`/`cron.schedule` foi apenas consultado em modo read-only.
+- Dependências: #595 (backup restaurável e reconciliação do histórico) + P3 (dashboard real e substituição da mensagem 2/2). Não promover P2 isoladamente.
