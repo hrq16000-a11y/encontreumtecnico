@@ -675,3 +675,15 @@ Comparação direta de commits após os últimos avanços documentais:
 - **#630:** HEAD `77c29a23`, CI 11/11 SUCCESS, mas sem preview hospedado por quota HTTP 402; produção V4.2a permanece intacta.
 
 Essas contagens são um snapshot da comparação com a main indicada, não instrução para merge automático. Consultar novamente os HEADs antes de qualquer integração, pois os chats paralelos continuam atualizando a main.
+
+
+## P3 — Dashboard real de indicações — PR #666 (30/11/2026 BRT)
+
+- Branch: `feat/eut-referral-dashboard-p3-stack664-20261130`; PR [#666](https://github.com/hrq16000-a11y/encontreumtecnico/pull/666), Draft; HEAD `1a8c356309f674d71c5ef3b6f5cce82cf5c8d10e`.
+- Encadeamento: #666 → branch da #664 → branch da #595 → main. Não retargetear nem integrar isoladamente; cada camada depende da anterior.
+- O dashboard substitui a mensagem legada 2/2 por dados do servidor: visitas únicas consentidas nos últimos 30 dias, técnicos confirmados, grupos completos, progresso e quantidade restante para o próximo grupo de três, elegibilidade pública e histórico de benefícios com status e expiração.
+- Compartilhamento e cópia do link individual agora estão disponíveis no painel técnico padrão, sem depender do modo promocional.
+- A página `/convite/$codigo` só registra visita se `discoveryAnalyticsAllowed()` confirmar consentimento analytics. O token aleatório de sessão é transformado em hash diário específico por indicador; deduplicação por navegador/dia, limite de 10 mil visitas por indicador/dia, retenção de 90 dias e limpeza por pg_cron condicional. A tabela não guarda token bruto, IP, user-agent, telefone, e-mail ou texto pessoal. A RPC pública retorna resposta uniforme para impedir enumeração de códigos.
+- Migration candidata: `20261130143000_eut_referral_dashboard_metrics_20261130.sql`; RPC `eut_record_technician_invite_click(text, uuid)`; dashboard privado continua protegido por autenticação e papel técnico.
+- Primeiro CI detectou erros TypeScript TS4111 (acesso a campos de Record por notação ponto) e PromiseLike sem `.catch`; ambos foram corrigidos no HEAD atual `1a8c3563`. O novo CI do HEAD atual estava em execução na hora deste registro; conferir o SHA antes de promover.
+- Nenhuma migration/DDL/cron foi aplicada ao Supabase produtivo. Sem preview, deployment ou alteração de runtime publicado. A release exige #595, #664, #666, backup/paridade, CI verde e rollout/rollback autorizados.
