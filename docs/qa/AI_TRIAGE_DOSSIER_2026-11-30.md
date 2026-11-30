@@ -222,3 +222,15 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Próxima sequência: (1) aguardar quota e criar um preview protegido da #630; (2) QA hospedada autorizada, sem lead/PII real; (3) publicar seletivamente a primeira camada #630; (4) preparar uma nova release sobre o READY com R3.1/R4.1 já integradas e validar o handoff completo. #555 permanece Draft/desativada; não ativar Sheets nesta sequência.
 - **Main consultada:** `20ff8763a32a744b9d2489dceba7297e507945d0`. Sem alterações de runtime na main nesta atualização.
 - Referência: `EUT-TRIAGEM-20261130-MAIN-R3-R4-RELEASE-630`.
+
+
+### Checkpoint de conciliação após atualizações paralelas — 30/11/2026 03:46 BRT
+
+- **Main atual:** `96cedd3468479d56b23c14c1405aa7dc618d9023`. A comparação desde o checkpoint anterior `20ff8763a32a744b9d2489dceba7297e507945d0` mostra 3 commits, todos documentais (contrato de posicionamento/equidade, checkpoint visual e este dossiê); nenhuma alteração de runtime foi promovida nesse intervalo.
+- **PR #630:** HEAD avançou de `888db05d5c8a2fcc809cc042b2d46b8e63791543` para `77c29a2315266c1d1015504041d604a74428c40f`. O único delta é documental: `docs/qa/AI_TRIAGE_DOSSIER_2026-11-30.md` (+5/-3); nenhum arquivo de runtime mudou.
+- **CI do HEAD exato #630:** 11/11 workflows SUCCESS, incluindo CI geral, PostgreSQL efêmero, privacidade, triagem determinística, localização, viewport/teclado e handoff. O commit documental não introduziu delta de runtime; não repetir testes locais sem necessidade.
+- **Conciliação paralela:** PR #650/R3.1 e #655/R4.1 seguem integradas à main (merge commits `f6fee24f5790d44b9de58afcf1ba3badaa576c95` e `11be9d50acd2064cf51acc10307dc4f7af6c8240`). A release #630 continua isolada sobre Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`; não fazer merge direto para main.
+- **Vercel:** o deployment mais recente do projeto continua sendo o cancelamento M2 `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` por ignored-build-step, não um deploy da #630. O último Production READY confirmado permanece `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` / V4.2a; rollback V4.1 `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Não há preview da #630.
+- **Quota:** respeitar o último HTTP 402 `api-deployments-free-per-day` com `retry-after: 86400s`; ainda não há evidência de janela liberada. Não tentar deployment, alterar plano, trocar equipe, criar projeto alternativo ou contornar o limite. Reconsultar quota/deployments antes de uma única tentativa.
+- **Próximo passo:** quando a janela permitir, criar um único preview protegido do runtime SHA `e767252c2cc93ef51a5602a56ccc4db050da8342` (commit com prefixo `release:`), concluir QA hospedada focada sem PII/lead real e publicar seletivamente após GO. Depois do novo READY, transportar os deltas de R3.1/R4.1 para uma nova candidata baseada nesse READY, sem trazer os 378 commits exclusivos da main.
+- Referência: `EUT-TRIAGEM-20261130-HEAD-77C29A-READY-QUOTA`.
