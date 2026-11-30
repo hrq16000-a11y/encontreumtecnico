@@ -35,12 +35,12 @@ describe("Cabeçalho do novo portal", () => {
   it("mostra ícones Lucide nos destinos do topo e nos links do menu mobile", () => {
     render(<SiteHeader />);
     const desktop = screen.getByRole("navigation", { name: "Navegação principal" });
-    for (const destination of ["/", "/servicos", "/como-funciona"]) {
+    for (const destination of ["/", "/servicos", "/guias", "/cobertura", "/como-funciona"]) {
       expect(desktop.querySelector(`a[href="${destination}"] svg`)).toBeTruthy();
     }
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
     const mobile = screen.getByRole("navigation", { name: "Navegação móvel" });
-    for (const destination of ["/", "/tecnicos", "/servicos", "/como-funciona", "/area-cliente", "/cadastro"]) {
+    for (const destination of ["/", "/tecnicos", "/servicos", "/guias", "/cobertura", "/como-funciona", "/area-cliente", "/cadastro"]) {
       expect(mobile.querySelector(`a[href="${destination}"] svg`)).toBeTruthy();
     }
     expect(mobile.querySelector('a[href="/entrar"] svg')).toBeTruthy();
@@ -68,8 +68,11 @@ describe("Cabeçalho do novo portal", () => {
   it("fecha com Escape e após tocar em um link", () => {
     render(<SiteHeader />);
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
+    const link = screen.getByRole("navigation", { name: "Navegação móvel" }).querySelector<HTMLAnchorElement>('a[href="/guias"]')!;
+    link.focus();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "Navegação móvel" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Abrir menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Abrir menu" }));
     const menu = screen.getByRole("navigation", { name: "Navegação móvel" });
     fireEvent.click(menu.querySelector('a[href="/tecnicos"]')!);
