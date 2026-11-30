@@ -12,6 +12,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({useServerFn: () => mocked.triage}));
 vi.mock("@/lib/problem-triage.functions", () => ({triageProblem: vi.fn()}));
+vi.mock("@/lib/technical-expansion", async importActual => ({
+  ...await importActual<typeof import("@/lib/technical-expansion")>(),
+  expandedLocalTriage: () => null,
+}));
 vi.mock("@/hooks/use-active-categories", () => ({useActiveCategories: () => ({
   categories: [{slug:"computadores",label:"Informática",description:"Manutenção"}], loading:false, error:false,
 })}));
@@ -48,6 +52,41 @@ describe("Home oficial — console de busca", () => {
     expect(screen.getByRole("textbox",{name:"Descrição do problema"})).toHaveValue("Meu notebook não liga desde ontem.");
     expect(mocked.triage).not.toHaveBeenCalled();
     expect(mocked.navigate).not.toHaveBeenCalled();
+  });
+
+  it("prepara o dossiê e abre diretamente a triagem sem confirmar categoria", async () => {
+    const description = "Meu celular travou e não abre os aplicativos";
+    mocked.triage.mockResolvedValue({
+      ok: true,
+      category: "Todas",
+      reason: "Não há uma especialidade ativa única para este relato.",
+      city: "",
+      region: "",
+      keywords: ["celular", "travou"],
+      dossier: {
+        summary: "Celular com travamentos que impedem abrir aplicativos.",
+        equipment: "Celular / smartphone",
+        symptoms: ["Travamentos ou congelamentos"],
+        urgency: "unknown",
+        nextStep: "A equipe vai revisar o relato e confirmar a modalidade adequada antes de qualquer atendimento.",
+      },
+    });
+    render(<Home />);
+    fireEvent.change(await screen.findByRole("textbox", {name:"Descrição do problema"}), {target:{value:description}});
+    fireEvent.click(screen.getByRole("button", {name:"Preparar atendimento"}));
+    await waitFor(() => expect(mocked.help).toHaveBeenCalledTimes(1));
+    expect(mocked.triage).toHaveBeenCalledWith({data:{description}});
+    expect(mocked.help).toHaveBeenCalledWith(expect.objectContaining({
+      mode:"managed",
+      draftScope:"portal-home-sintoma",
+      triagePrepared:true,
+      service:"Outro serviço",
+      initialProblem:description,
+      triageDossier:expect.objectContaining({equipment:"Celular / smartphone"}),
+    }));
+    expect(screen.queryByText(/Serviço ou especialidade sugerida/)).toBeNull();
+    expect(screen.queryByRole("button", {name:/Buscar técnicos com esses filtros/})).toBeNull();
+    expect(screen.queryByRole("button", {name:/Solicitar ajuda com este problema/})).toBeNull();
   });
 
   it("detecta Curitiba automaticamente e muda cidade/UF numa única digitação", async () => {
