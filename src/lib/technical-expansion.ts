@@ -81,7 +81,7 @@ const families: readonly ProposedFamily[] = [
       ),
       service(
         "Reparo de conector de carregamento",
-        "Diagnóstico do conector de energia e acessórios compatíveis.",
+        "Diagnóstico do conector de carregamento de smartphones e tablets, conforme modelo.",
       ),
     ],
   },
@@ -144,9 +144,12 @@ const families: readonly ProposedFamily[] = [
     services: [
       service(
         "Conserto de videogame",
-        "Diagnóstico de consoles com falhas de inicialização, imagem ou funcionamento.",
+        "Diagnóstico e reparo corretivo de consoles com falhas de inicialização, imagem ou funcionamento.",
       ),
-      service("Manutenção de console", "Avaliação preventiva e corretiva conforme equipamento."),
+      service(
+        "Manutenção de console",
+        "Manutenção preventiva de consoles, como limpeza e inspeção, conforme equipamento.",
+      ),
       service(
         "Conserto de controle de videogame",
         "Diagnóstico de controles, botões, conectividade e alimentação.",
