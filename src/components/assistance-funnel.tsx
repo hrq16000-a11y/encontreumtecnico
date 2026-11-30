@@ -9,6 +9,7 @@ import { rememberServiceLocality } from "@/lib/service-locality";
 import { UnifiedMunicipalityChoice } from "@/components/unified-municipality-choice";
 import { buildAssistanceLead, isValidAssistanceEmail, normalizeAssistanceContact, normalizeAssistanceWhatsApp, type AssistanceMode } from "@/lib/assistance-intent";
 import { buildSavedLeadWhatsAppUrl, type SavedAssistanceLead } from "@/lib/assistance-whatsapp";
+import { declaredTriageRows } from "@/lib/triage-declared-details";
 import { useActiveCategories } from "@/hooks/use-active-categories";
 import { useActiveServices } from "@/hooks/use-active-services";
 import { assistanceDirectoryFilters } from "@/lib/assistance-directory-filters";
@@ -85,6 +86,10 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
   const genericIntent = context.draftScope?.endsWith("-geral");
   const initialProblem = restored ? restored.problem : context.initialProblem || "";
   const [problem, setProblem] = useState(genericIntent && initialProblem === context.initialProblem ? "" : initialProblem);
+  const unchangedPreparedReport = preparedTriage && problem.trim() === (context.initialProblem ?? "").trim();
+  const officialPreparedDetails = unchangedPreparedReport && context.draftScope === "portal-home-sintoma";
+  const declaredDetails = useMemo(() => officialPreparedDetails && context.triageDossier ? declaredTriageRows(problem) : [],
+    [officialPreparedDetails, context.triageDossier, problem]);
   const [city, setCity] = useState(restored?.city || (restored?.uf ? "" : context.city || ""));
   const [uf, setUf] = useState(restored?.city || restored?.uf ? restored.uf : context.uf || "");
   const [cityIbgeId, setCityIbgeId] = useState<number | null>(null);
@@ -190,8 +195,9 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
       neighborhood: cityIbgeId ? neighborhood : "",
       technicianId: context.technicianId, technicianName: context.technicianName,
       sourceGuide: context.guideSlug,
-      triageDossier: preparedTriage && problem.trim() === (context.initialProblem ?? "").trim() ? context.triageDossier : undefined,
-      modalityGuidance: preparedTriage && problem.trim() === (context.initialProblem ?? "").trim() ? context.modalityGuidance : undefined,
+      triageDossier: unchangedPreparedReport ? context.triageDossier : undefined,
+      includeDeclaredTriageDetails: officialPreparedDetails,
+      modalityGuidance: unchangedPreparedReport ? context.modalityGuidance : undefined,
     });
     if (!payload) { setError("Confira o problema e o tipo de serviço."); return; }
     const lead = { id: requestId, ...payload };
@@ -361,6 +367,7 @@ export function AssistanceFunnel({ context, onClose }: { context: FreeHelpContex
             {preparedTriage && context.triageDossier ? <>
               <p className="whitespace-pre-wrap break-words text-foreground">{context.triageDossier.summary}</p>
               {context.triageDossier.equipment && <p className="mt-1 text-muted-foreground">Equipamento: <strong>{context.triageDossier.equipment}</strong></p>}
+              {declaredDetails.map(row => <p key={row.label} className="mt-1 break-words text-muted-foreground">{row.label}: <strong>{row.value}</strong></p>)}
               {context.triageDossier.symptoms.length > 0 && <p className="mt-1 text-muted-foreground">Sintomas: {context.triageDossier.symptoms.join(", ")}</p>}
               <p className="mt-1 text-muted-foreground">Urgência: {({urgent:"Declarada como urgente",tomorrow:"Amanhã",flexible:"Sem urgência",unknown:"A combinar"} as const)[context.triageDossier.urgency]}</p>
               {context.modalityGuidance && <p className="mt-1 text-muted-foreground">Modalidade: {context.modalityGuidance}</p>}
