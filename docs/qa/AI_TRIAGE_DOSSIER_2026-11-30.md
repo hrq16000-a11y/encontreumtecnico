@@ -169,3 +169,34 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Para fechar a linha principal triagem + handoff: **3–5 micro-rodadas**, condicionadas à quota e à homologação hospedada. São etapas incrementais, não reconstruções.
 - Sheets, Admin 360°/A1.9 e Motion permanecem frentes independentes; não estão incluídas nessa estimativa.
 - Código de referência: `EUT-TRIAGEM-20261130-RELEASE-GATE-MAIN-97933434`.
+
+
+## Atualização de execução — correções de revisão na release #630 (30/11/2026 BRT)
+
+### Estado de código
+- Main documental consultada: `1b29a5e2cb0eac833656c6d854bd304f4c017a14`. Nenhum runtime da main foi promovido nesta rodada.
+- Candidata seletiva #630: branch `release/eut-ai-triage-dossier-on-ready-20261130`, HEAD `e767252c2cc93ef51a5602a56ccc4db050da8342`, base de produção `689aaf980e4dfb636696f0859707bf333e62300d`.
+- Commit `release: corrigir revisão de segurança e robustez da triagem (#630)` altera 11 arquivos da própria candidata, sem abrir PR concorrente ou tocar LP2/LP3/LP4.
+
+### Revisão de código — resolvida no HEAD e767252c
+- Sanitizador remove segredos sob rótulos descritivos como “senha de acesso”, antes do gateway de IA.
+- Dossiê opcional deixa de invalidar solicitação válida acima de 3.000 caracteres; problema e campos obrigatórios permanecem.
+- Revisão final mostra a descrição editada e não exibe o dossiê antigo após alteração.
+- Câmera fotográfica deixa de ser identificada como CFTV; segurança/DVR/NVR permanecem explícitos.
+- Negação de urgência precede sinais positivos.
+- Consultas IBGE nacional/estadual têm deadline de 8s e liberam a jornada/caches após timeout.
+- Regressões sintéticas adicionadas para os casos acima e para o helper de deadline. O finding de 1.400 caracteres da projeção Sheets continua tratado separadamente na #555.
+
+### CI e Vercel
+- No snapshot desta atualização: 10/11 workflows SUCCESS no novo HEAD; CI geral ainda `in_progress`. Não declarar o SHA aprovado até 11/11.
+- A mensagem de commit começa com `release:` para satisfazer o ignored-build-step do projeto (que só deixa prosseguir mensagens `release:` ou `[publish]`). O antigo prefixo `release(triage):` não correspondia a essa expressão.
+- O último erro HTTP 402 `api-deployments-free-per-day` / `retry-after: 86400s` permanece como bloqueio de quota Hobby. Nenhum preview foi criado para #630; não repetir a tentativa antes da janela.
+- Um deployment recente da M2 foi cancelado pelo ignored-build-step com exit code 0; esse cancelamento é distinto do HTTP 402 e não representa falha de runtime.
+- Produção preservada: V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+
+### Próxima ação
+1. Confirmar CI 11/11 no SHA `e767252c`.
+2. Respeitar a quota Vercel; quando liberada, revalidar HEAD/base/READY/rollback e criar um único preview protegido.
+3. Executar QA hospedada autorizada, sem lead/PII real; só então publicar seletivamente #630.
+4. Depois do GO, reconciliar #650/R3.1 e #655/R4.1 sobre o READY novo. #659/R5.1 continua sem DDL/ativação; #555 Sheets, #641/#643 Motion, #619 Admin e #595 A1.9 permanecem independentes.
+- Referência de continuidade: `EUT-TRIAGEM-20261130-SECURITY-ROBUSTNESS-E767252C`.
