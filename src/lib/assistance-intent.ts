@@ -1,4 +1,5 @@
 import type { TriageDossier } from "./problem-triage-local";
+import { declaredTriageRows } from "./triage-declared-details";
 import { assistanceCrmContext, normalizeAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 export type AssistanceMode = "direct" | "managed";
 
@@ -16,6 +17,8 @@ type LeadFields = {
   cityIbgeId?: number | null;
   locationSource?: "context" | "ip" | "gps" | "manual";
   triageDossier?: TriageDossier | undefined;
+  /** Only the official Home prepared flow opts into extra declared details. */
+  includeDeclaredTriageDetails?: boolean | undefined;
   modalityGuidance?: string | undefined;
 };
 
@@ -76,6 +79,7 @@ export function buildAssistanceLead(fields: LeadFields) {
     flexible: "Sem urgência, conforme relato",
     unknown: "A combinar — não informado",
   };
+  const statusLine = "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.";
   const result = {
     name, ...contact,
     subject: ((fields.mode === "managed" ? "Gestão assistida sem antecipação — " : "Interesse em aquisição de contato (NÃO PAGO) — ") + service).slice(0, 150),
@@ -99,10 +103,20 @@ export function buildAssistanceLead(fields: LeadFields) {
         ...(fields.modalityGuidance ? ["Modalidade orientativa: " + dossierText(fields.modalityGuidance)] : []),
         "Próximo passo: " + dossierText(fields.triageDossier.nextStep),
       ] : []),
-      "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.",
+      statusLine,
       ...(crmContext ? [crmContext] : []),
     ].join("\n"),
   };
+  // Optional derived details never make a previously valid record too long:
+  // retain the complete original report and legacy dossier if they don't fit.
+  if (fields.triageDossier && fields.includeDeclaredTriageDetails) {
+    const extra = declaredTriageRows(issue).map(row => row.label + ": " + row.value);
+    if (extra.length) {
+      const pivot = result.message.lastIndexOf("\n" + statusLine);
+      const extended = result.message.slice(0, pivot) + "\n" + extra.join("\n") + result.message.slice(pivot);
+      if (Array.from(extended).length <= 3000) result.message = extended;
+    }
+  }
   // Existing DB constraint: never silently truncate the issue or send a payload too long.
   return Array.from(result.message).length <= 3000 ? result : null;
 }

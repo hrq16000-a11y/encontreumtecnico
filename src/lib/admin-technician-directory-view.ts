@@ -1,7 +1,7 @@
 export type TechnicianViewMode = "rows" | "cards" | "avatars";
 export type TechnicianSortMode = "name-asc" | "name-desc" | "newest" | "updated";
 export type TechnicianStateFilter = "all" | "active" | "inactive" | "review";
-export type TechnicianBulkAction = "import" | "archive" | "restore";
+export type TechnicianBulkAction = "import" | "archive" | "restore" | "add_category";
 
 export type TechnicianCatalogFilter = "all" | "missing" | "missing-category" | "missing-service";
 
@@ -52,9 +52,10 @@ export function technicianState(row: DirectoryActionRow): Exclude<TechnicianStat
 /** Never offer a bulk mutation the server cannot perform for this row. */
 export function canBulkAct(row: DirectoryActionRow, action: TechnicianBulkAction): boolean {
   if (row.demo) return false;
+  if (action === "add_category") return Boolean(row.registry && !row.registry.archived);
   if (action === "import")
     return (
-      !row.registry &&
+      !row.registry && row.recordState !== "excluido" &&
       (row.origin === "guiafix" || (row.origin === "wordpress" && row.wpPostId !== undefined))
     );
   if (row.registry) return action === "archive" ? !row.registry.archived : row.registry.archived;

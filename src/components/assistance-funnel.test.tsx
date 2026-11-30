@@ -8,6 +8,7 @@ const directoryMock = vi.hoisted(() => ({
   regional: null as import("@/lib/regional-suggestion").RegionalSuggestion | null,
   draft: null as import("@/lib/assistance-draft").AssistanceDraft | null,
   navigate: vi.fn(),
+  openSavedLeadWhatsApp: vi.fn(),
   servicesLoading: false,
   categories: [
     { slug: "computadores", label: "Computadores e notebooks" },
@@ -18,6 +19,10 @@ const directoryMock = vi.hoisted(() => ({
   ],
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => directoryMock.navigate }));
+vi.mock("@/lib/assistance-whatsapp", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/assistance-whatsapp")>(),
+  openSavedLeadWhatsApp: directoryMock.openSavedLeadWhatsApp,
+}));
 vi.mock("@/hooks/use-active-categories", () => ({
   useActiveCategories: () => ({ categories: directoryMock.categories, loading: false, error: false }),
 }));
@@ -49,6 +54,7 @@ afterEach(() => {
   directoryMock.servicesLoading = false;
   directoryMock.regional = null;
   directoryMock.navigate.mockReset();
+  directoryMock.openSavedLeadWhatsApp.mockReset();
   vi.clearAllMocks();
 });
 
@@ -60,7 +66,7 @@ describe("Localidade do atendimento guiado", () => {
     const context = {
       mode: "managed" as const,
       service: "Computadores e notebooks",
-      initialProblem: "Meu celular travou e não abre os aplicativos",
+      initialProblem: "Meu celular Samsung A54 travou e não abre os aplicativos; erro: E-01; contexto: empresa.",
       draftScope: "portal-home-sintoma" as const,
       triagePrepared: true,
       triageDossier: {
@@ -75,19 +81,59 @@ describe("Localidade do atendimento guiado", () => {
     render(<AssistanceFunnel context={context} onClose={vi.fn()} />);
     expect(screen.getByText(/falta confirmar seu contato/)).toBeTruthy();
     expect(screen.getByText(/Celular \/ smartphone/)).toBeTruthy();
-    expect(screen.queryByRole("button", {name:/Continuar/})).toBeNull();
+    expect(screen.getByText("Marca relatada:")).toBeTruthy();
+    expect(screen.getByText("Samsung")).toBeTruthy();
+    expect(screen.getByText("Modelo relatado:")).toBeTruthy();
+    expect(screen.getByText("A54")).toBeTruthy();
+    expect(screen.getByText("Erro relatado:")).toBeTruthy();
+    expect(screen.getByText("E-01")).toBeTruthy();
+    expect(screen.getByText("Contexto relatado:")).toBeTruthy();
+    expect(screen.getByText("Empresarial")).toBeTruthy();
+    expect(screen.getByRole("button", {name:"Continuar pelo WhatsApp"})).toBeDisabled();
+    expect(screen.queryByRole("button", {name:"Registrar pedido"})).toBeNull();
     expect(screen.queryByRole("textbox", {name:/Qual problema está acontecendo/})).toBeNull();
     fireEvent.change(screen.getByRole("textbox", {name:/Seu nome/}), {target:{value:"Cliente sintético"}});
     fireEvent.change(screen.getByRole("textbox", {name:/WhatsApp/}), {target:{value:"41999991234"}});
     fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", {name:"Registrar pedido"}));
+    fireEvent.click(screen.getByRole("button", {name:"Continuar pelo WhatsApp"}));
     await waitFor(() => expect(screen.getByText("Pedido registrado!")).toBeTruthy());
     expect(insert).toHaveBeenCalledTimes(1);
+    expect(directoryMock.openSavedLeadWhatsApp).toHaveBeenCalledExactlyOnceWith(insert.mock.calls[0]?.[0]);
     expect(insert.mock.calls[0]?.[0].message).toContain("Dossiê inicial da triagem");
     expect(insert.mock.calls[0]?.[0].message).toContain("Equipamento identificado: Celular / smartphone");
     expect(insert.mock.calls[0]?.[0].message).toContain("Sintomas relatados: Travamentos ou congelamentos");
     expect(insert.mock.calls[0]?.[0].message).toContain("Urgência: A combinar — não informado");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Marca relatada: Samsung");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Modelo relatado: A54");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Erro relatado: E-01");
+    expect(insert.mock.calls[0]?.[0].message).toContain("Contexto relatado: Empresarial");
     expect(screen.getByRole("link", {name:/Abrir WhatsApp com mensagem pronta/})).toBeTruthy();
+  });
+
+  it("não reaproveita detalhes declarados quando o visitante corrige o relato", async () => {
+    const insert = vi.fn().mockResolvedValue({error:null});
+    const {supabase} = await import("@/integrations/supabase/client");
+    vi.mocked(supabase.from).mockReturnValue({insert} as never);
+    render(<AssistanceFunnel context={{
+      mode:"managed", service:"Computadores e notebooks", draftScope:"portal-home-sintoma", triagePrepared:true,
+      initialProblem:"Meu notebook Dell XPS13 não liga; erro: E-01.",
+      triageDossier:{summary:"Notebook não liga.",equipment:"Notebook",symptoms:[],urgency:"unknown",nextStep:"Revisar."},
+    }} onClose={vi.fn()} />);
+    expect(screen.getByText("Dell")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Voltar ao problema"}));
+    fireEvent.change(screen.getByRole("textbox",{name:/Qual problema está acontecendo/}),{target:{value:"Minha impressora deixou de funcionar."}});
+    fireEvent.click(screen.getByRole("button",{name:"Continuar"}));
+    expect(screen.queryByText("Dell")).toBeNull();
+    expect(screen.getByText(/O dossiê inicial será desconsiderado/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox",{name:/Seu nome/}),{target:{value:"Cliente sintético"}});
+    fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"41999991234"}});
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button",{name:"Continuar pelo WhatsApp"}));
+    await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeTruthy());
+    const message=insert.mock.calls[0]?.[0].message;
+    expect(message).toContain("Minha impressora deixou de funcionar.");
+    expect(message).not.toContain("Marca relatada:");
+    expect(message).not.toContain("Dossiê inicial da triagem");
   });
 
   it("reaproveita uma localização já escolhida na Home sem perguntar novamente", async () => {
@@ -564,4 +610,90 @@ it("portal real: retorno tardio não remove um novo rascunho no mesmo escopo", a
   acknowledge({error:null});
   await new Promise(resolve=>setTimeout(resolve,0));
   expect(clearAssistanceDraft).not.toHaveBeenCalled();
+});
+
+const preparedHomeContext = {
+  mode: "managed" as const, service: "Computadores e notebooks", draftScope: "portal-home-sintoma" as const,
+  triagePrepared: true, initialProblem: "Meu notebook não liga desde ontem.",
+};
+function authorizePreparedHome() {
+  fireEvent.change(screen.getByRole("textbox", {name:/Seu nome/}), {target:{value:"Cliente sintético"}});
+  fireEvent.change(screen.getByRole("textbox", {name:/WhatsApp/}), {target:{value:"41999991234"}});
+  const submit = screen.getByRole("button",{name:"Continuar pelo WhatsApp"});
+  expect(submit).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(submit).toBeEnabled();
+  return submit;
+}
+
+it("Home preparada: uma única ação registra antes do handoff; sem navegação durante INSERT", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  let ack!: (value:{error:null})=>void;
+  const insert = vi.fn((_lead:unknown)=>new Promise<{error:null}>(resolve=>{ack=resolve;}));
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={preparedHomeContext} onClose={vi.fn()}/>);
+  const submit = authorizePreparedHome();
+  expect(screen.getByText(/abriremos nesta aba o WhatsApp/)).toBeInTheDocument();
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(directoryMock.openSavedLeadWhatsApp).not.toHaveBeenCalled();
+  expect(screen.getByRole("checkbox")).toBeDisabled();
+  expect(screen.queryByText("Pedido registrado!")).toBeNull();
+  ack({error:null});
+  await waitFor(()=>expect(directoryMock.openSavedLeadWhatsApp).toHaveBeenCalledExactlyOnceWith(insert.mock.calls[0]![0]));
+  expect(screen.getByText("Pedido registrado!")).toBeInTheDocument();
+  expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeInTheDocument();
+});
+
+it.each(["23505","23514","NETWORK"])("Home preparada: não navega após erro %s", async code => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const insert=vi.fn().mockResolvedValue({error:{code}});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={preparedHomeContext} onClose={vi.fn()}/>);
+  fireEvent.click(authorizePreparedHome());
+  await waitFor(()=>expect(screen.getByRole("alert")).toBeInTheDocument());
+  expect(directoryMock.openSavedLeadWhatsApp).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link",{name:/Abrir WhatsApp/})).toBeNull();
+  expect(insert).toHaveBeenCalledTimes(1);
+});
+
+it("Home preparada: falha no handoff mantém o recibo aprovado e o link, não repete INSERT", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const insert=vi.fn().mockResolvedValue({error:null});
+  directoryMock.openSavedLeadWhatsApp.mockImplementation(()=>{throw new Error("navigation blocked");});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={preparedHomeContext} onClose={vi.fn()}/>);
+  fireEvent.click(authorizePreparedHome());
+  await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeInTheDocument());
+  expect(directoryMock.openSavedLeadWhatsApp).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(insert).toHaveBeenCalledTimes(1);
+});
+
+it("Home preparada: confirmação tardia depois de fechar não inicia navegação externa", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  let ack!: (value:{error:null})=>void;
+  vi.mocked(supabase.from).mockReturnValue({insert:vi.fn(()=>new Promise<{error:null}>(resolve=>{ack=resolve;}))} as never);
+  const view=render(<AssistanceFunnel context={preparedHomeContext} onClose={vi.fn()}/>);
+  fireEvent.click(authorizePreparedHome());
+  view.unmount();
+  ack({error:null});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(directoryMock.openSavedLeadWhatsApp).not.toHaveBeenCalled();
+});
+
+it("entradas preparadas fora da Home mantêm confirmação e link manual", async () => {
+  const {supabase} = await import("@/integrations/supabase/client");
+  const insert=vi.fn().mockResolvedValue({error:null});
+  vi.mocked(supabase.from).mockReturnValue({insert} as never);
+  render(<AssistanceFunnel context={{...preparedHomeContext,draftScope:"portal-lp4-sintoma"}} onClose={vi.fn()}/>);
+  fireEvent.change(screen.getByRole("textbox",{name:/Seu nome/}),{target:{value:"Cliente sintético"}});
+  fireEvent.change(screen.getByRole("textbox",{name:/WhatsApp/}),{target:{value:"41999991234"}});
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button",{name:"Registrar pedido"}));
+  await waitFor(()=>expect(screen.getByText("Pedido registrado!")).toBeInTheDocument());
+  expect(directoryMock.openSavedLeadWhatsApp).not.toHaveBeenCalled();
+  expect(screen.getByRole("link",{name:/Abrir WhatsApp/})).toBeInTheDocument();
 });

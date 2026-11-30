@@ -83,6 +83,8 @@ beforeEach(() => {
   profilesMock.mockReset();
   rpcMock.mockReset();
   clientFlag.enabled = false;
+  window.localStorage.removeItem("eut-admin-users-view-v1");
+  window.localStorage.removeItem("eut-admin-users-columns-v1");
   window.history.replaceState(null, "", "/admin/usuarios");
 });
 afterEach(cleanup);
@@ -520,5 +522,133 @@ describe("Reconciliação R2 — ficha de cliente e gestão exata coexistem", ()
     expect(await screen.findByTestId("account-manager-stub")).toHaveTextContent(accountId);
     fireEvent.click(screen.getByRole("button", { name: "Voltar ao diretório de usuários" }));
     expect(screen.getByRole("tab", { name: "Clientes" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("Painel 360° — visões da mesma consulta canônica (A3)", () => {
+  const preference = "eut-admin-users-view-v1";
+  const id = "66666666-6666-4666-8666-666666666666";
+  const account = {
+    user_key: "account:" + id, record_key: "account:" + id, auth_user_id: id,
+    name: "Pessoa Sintética", roles: ["cliente", "tecnico"], status: "ATIVO",
+    email: "synthetic@example.invalid", city: "Curitiba", uf: "PR",
+  };
+  const page = (items: unknown[], total = items.length, next: null | { after_name: string; after_key: string } = null) =>
+    ({ data: { total, items, next_cursor: next, has_more: next !== null }, error: null });
+
+  it("alterna tabela, cards e lista sem nova consulta, sem duplicar identidades e preserva filtros/cursor", async () => {
+    const first = Array.from({ length: 30 }, (_, i) => ({
+      ...account, name: "Pessoa " + String(i).padStart(2, "0"),
+      user_key: "imported:fixture:" + i, record_key: "imported:fixture:" + i, auth_user_id: null,
+    }));
+    const next = { after_name: "pessoa 29", after_key: first[29]!.user_key };
+    rpcMock.mockImplementation((_, args) => Promise.resolve(
+      args._after_key ? page([account], 31) : page(first, 31, next),
+    ));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.change(screen.getByRole("textbox", { name: /Buscar usuário/ }), { target: { value: "Pessoa" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Buscar$/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Situação" }), { target: { value: "ativo" } });
+    await screen.findByText(/31 usuário\(s\) · página 1 de 2/);
+    fireEvent.click(screen.getByRole("button", { name: /^Próxima$/ }));
+    await screen.findByRole("heading", { name: account.name });
+    const calls = rpcMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Tabela compacta" }));
+    const table = screen.getByRole("table", { name: "Usuários unificados" });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("rowheader")).toHaveTextContent(account.name);
+    expect(within(table).getByRole("button", { name: "Gerenciar conta" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Cards$/ }));
+    expect(within(screen.getByRole("list", { name: "Cards de usuários" })).getAllByRole("listitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Lista detalhada" }));
+    expect(within(screen.getByRole("list", { name: "Lista detalhada de usuários" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(rpcMock).toHaveBeenCalledTimes(calls);
+    expect(screen.getByText(/31 usuário\(s\) · página 2 de 2/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Buscar usuário/ })).toHaveValue("Pessoa");
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveValue("ativo");
+    expect(localStorage.getItem(preference)).toBe("list");
+    fireEvent.click(screen.getByRole("button", { name: "Gerenciar conta" }));
+    expect(await screen.findByTestId("account-manager-stub")).toHaveTextContent(id);
+  });
+
+  it("restaura somente preferência válida e mantém permissões por identidade", async () => {
+    localStorage.setItem(preference, "table");
+    const orphan = { ...account, name: "Importado sem vínculo", auth_user_id: null,
+      record_key: "imported:1", user_key: "imported:1" };
+    rpcMock.mockResolvedValue(page([orphan]));
+    const { unmount } = render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    const table = await screen.findByRole("table", { name: "Usuários unificados" });
+    expect(await within(table).findByText(/consulta é somente leitura/)).toBeInTheDocument();
+    expect(within(table).queryByRole("button", { name: "Gerenciar conta" })).not.toBeInTheDocument();
+    unmount();
+    localStorage.setItem(preference, "invalido");
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    expect(screen.getByRole("button", { name: "Lista detalhada" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("não perde editor de registro ao mudar visão e executa ação pelo UUID exato", async () => {
+    const record = { ...account, user_key: "registry:" + id, record_key: "registry:" + id,
+      auth_user_id: null, roles: ["tecnico"] };
+    rpcMock.mockImplementation((name: string) => Promise.resolve(name === "eut_admin_users_unified_360"
+      ? page([record]) : { data: [{ technician_id: id, display_name: account.name,
+        origin: "manual", source_id: "synthetic:" + id, updated_at: "2026-11-28T01:00:00Z", total_count: 1 }], error: null }));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tabela compacta" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Região" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Editar ficha$/ }));
+    const editor = await screen.findByTestId("editor-exato");
+    expect(editor).toHaveTextContent(id);
+    expect(screen.getByRole("button", { name: /^Cards$/ })).toBeDisabled();
+    expect(editor.closest("td")).toHaveAttribute("colspan", "4");
+    expect(screen.getByRole("checkbox", { name: "Contatos" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Região" })).toBeDisabled();
+    fireEvent.click(within(editor).getByRole("button", { name: "Salvar ficha sintética" }));
+    expect(await screen.findByText("Ficha salva e conferida")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Cards$/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Tabela compacta" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("configura colunas sem reconsultar a RPC nem ocultar identidade, situação ou gestão", async () => {
+    rpcMock.mockResolvedValue(page([account]));
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    await screen.findByRole("heading", { name: account.name });
+    const calls = rpcMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Tabela compacta" }));
+    const table = screen.getByRole("table", { name: "Usuários unificados" });
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Contatos" }));
+    expect(within(table).queryByRole("columnheader", { name: "Contatos" })).not.toBeInTheDocument();
+    expect(within(table).queryByText(/synthetic@example.invalid/)).not.toBeInTheDocument();
+    expect(within(table).getByText("Curitiba / PR")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Região" }));
+    expect(within(table).queryByRole("columnheader", { name: "Região" })).not.toBeInTheDocument();
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
+    expect(within(table).getByRole("rowheader")).toHaveTextContent(account.name);
+    expect(within(table).getByText("ATIVO")).toBeInTheDocument();
+    expect(within(table).getByRole("button", { name: "Gerenciar conta" })).toBeInTheDocument();
+    expect(localStorage.getItem("eut-admin-users-columns-v1")).toBe("essential");
+    fireEvent.click(screen.getByRole("button", { name: "Lista detalhada" }));
+    expect(screen.getByText(/synthetic@example.invalid/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tabela compacta" }));
+    expect(screen.getByRole("checkbox", { name: "Contatos" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Contatos" }));
+    expect(within(screen.getByRole("table", { name: "Usuários unificados" })).getAllByRole("columnheader")).toHaveLength(4);
+    expect(localStorage.getItem("eut-admin-users-columns-v1")).toBe("contacts");
+    expect(rpcMock).toHaveBeenCalledTimes(calls);
+  });
+
+  it("restaura apenas um valor de preferência permitido e volta às cinco colunas quando inválido", async () => {
+    localStorage.setItem(preference, "table");
+    localStorage.setItem("eut-admin-users-columns-v1", "locality");
+    rpcMock.mockResolvedValue(page([account]));
+    const first = render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    const table = await screen.findByRole("table", { name: "Usuários unificados" });
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(4);
+    expect(screen.getByRole("checkbox", { name: "Região" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Contatos" })).not.toBeChecked();
+    first.unmount();
+    localStorage.setItem("eut-admin-users-columns-v1", "invalido");
+    render(<AdminUsersHub adminOwnerId="admin-sintetico" />);
+    expect(within(await screen.findByRole("table", { name: "Usuários unificados" })).getAllByRole("columnheader")).toHaveLength(5);
   });
 });
