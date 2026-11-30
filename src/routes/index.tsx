@@ -179,20 +179,20 @@ function HomePage() {
 
   return (
     <PageShell>
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-navy via-[#124b76] to-brand-navy px-4 pb-10 pt-8 sm:py-14 lg:py-16">
+      <section className="relative overflow-hidden bg-gradient-to-br from-brand-navy via-[#124b76] to-brand-navy px-4 pb-8 pt-6 sm:py-14 lg:py-16">
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 lg:grid-cols-[1.22fr_0.78fr] lg:gap-12">
           <div className="min-w-0">
             <p className="flex items-center gap-3 text-xs font-semibold tracking-wide text-brand-glow">
               <span aria-hidden="true" className="h-px w-6 shrink-0 bg-brand-glow" />
               <BadgeCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> Portal de serviços técnicos · encontre pela sua região
             </p>
-            <h1 className="mt-4 text-[2.15rem] font-extrabold leading-[1.1] tracking-tight text-white sm:text-5xl">
-              Precisou? <span className="block text-brand-glow">Encontrou!</span>
+            <h1 className="mt-3 text-[1.9rem] font-extrabold leading-[1.15] tracking-tight text-white sm:mt-4 sm:text-5xl sm:leading-[1.1]">
+              Precisou? <span className="text-brand-glow sm:block">Encontrou!</span>
             </h1>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:mt-4 sm:text-base">
               Conte o que aconteceu ou escolha uma especialidade. Encontre profissionais da sua região e combine o serviço diretamente.
             </p>
-            <div className="mt-6" id="busca-home">
+            <div className="mt-4 sm:mt-6" id="busca-home">
               <Tabs.Root value={searchMode} onValueChange={setSearchMode}>
                 <Tabs.List aria-label="Como deseja buscar?" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-white/20 bg-white/10 p-1">
                   <Tabs.Trigger value="symptom" className="flex min-h-12 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold text-white data-[state=active]:bg-card data-[state=active]:text-card-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -278,7 +278,10 @@ function HomePage() {
                     <AutomaticSearchGps onLocated={area => applyLocality({...area, source:"gps"})} />
                   </div>}
                 <p className="text-xs leading-relaxed text-white/80">A busca prioriza sua região automaticamente. Não inclua endereço completo, senhas ou documentos na descrição.</p>
-                <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="w-fit text-sm font-semibold text-brand-glow underline underline-offset-4">Consultar o diretório nacional</Link>
+                <nav aria-label="Outros caminhos de descoberta" className="flex flex-wrap items-center gap-x-4 gap-y-0">
+                  <Link to="/tecnicos" onClick={clearDirectoryTriageHandoff} search={{ especialidade: "Todas", cidade: "", regiao: "", prioridade: "nacional" }} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">Consultar o diretório nacional</Link>
+                  <Link to="/guias" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-glow underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">Guias técnicos <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                </nav>
               </div>
             </div>
             <p className="mt-5 flex flex-wrap items-center gap-x-2 text-sm text-white/80">
