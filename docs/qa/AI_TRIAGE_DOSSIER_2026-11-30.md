@@ -209,3 +209,16 @@ Aguardar a quota de preview normalizar; reconsultar HEAD e Production READY; cri
 - Para o preview futuro, usar o SHA de runtime `e767252c` (assunto `release:`), não o commit documental posterior `docs(qa):`, pois o ignored-build-step do projeto avalia a mensagem do último commit do deployment.
 - Vercel segue sem preview da #630; HTTP 402/retry-after 86400s ainda bloqueia a criação. Production V4.2a READY e rollback V4.1 READY preservados. Sem deploy/merge/SQL produtivo nesta rodada.
 - Referência vigente: `EUT-TRIAGEM-20261130-REVIEWFIX-888DB05`.
+
+
+### Reconciliação paralela confirmada — R3.1/R4.1 e release seletiva #630 — 30/11/2026 BRT
+
+- **PR #650 / R3.1:** merge confirmado em `2026-11-30T04:32:51Z`, merge commit `f6fee24f5790d44b9de58afcf1ba3badaa576c95`; merge commit é ancestral da main atual. Não reimplementar. R3.1 está integrada à main, mas não está na produção V4.2a.
+- **PR #655 / R4.1:** merge confirmado em `2026-11-30T04:58:25Z`, merge commit `11be9d50acd2064cf51acc10307dc4f7af6c8240`; merge commit é ancestral da main atual. Não reimplementar. R4.1 está integrada à main, mas não está na produção V4.2a.
+- **Candidata seletiva #630:** branch `release/eut-ai-triage-dossier-on-ready-20261130`, HEAD documental `888db05d5c8a2fcc809cc042b2d46b8e63791543`, commit de runtime `e767252c2cc93ef51a5602a56ccc4db050da8342`, baseada na V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`.
+- Comparação atual branch #630 vs main: **26 commits exclusivos da candidata e 378 commits exclusivos da main**. É uma release seletiva e divergente; **não fazer merge direto da #630 para main**. Depois da primeira publicação/homologação, transportar somente os deltas R3.1/R4.1 necessários para uma candidata baseada no READY de produção, conciliando os arquivos sobrepostos (`assistance-funnel.tsx`, `assistance-intent.ts`, `assistance-whatsapp.ts`) e adicionando `triage-declared-details.ts` com seus testes.
+- **Vercel:** equipe `msolus` confirmada no plano Hobby. A tentativa de deployment M2 `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` (commit `4dc55ed9`, mensagem `feat(motion):...`) foi cancelada pelo ignored-build-step; isso não é erro de runtime e não é o HTTP 402 de quota. A produção V4.2a `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` permanece READY. Nenhum preview da #630 existe.
+- **Bloqueio independente:** último HTTP 402 conhecido `api-deployments-free-per-day` com `retry-after: 86400s`; não tentar deployment enquanto a janela não expirar. Para #630, solicitar preview pelo commit de runtime `e767252c` (assunto `release:`), não pelo commit documental `888db05d` (assunto `docs(qa):`), para satisfazer o ignored-build-step.
+- Próxima sequência: (1) aguardar quota e criar um preview protegido da #630; (2) QA hospedada autorizada, sem lead/PII real; (3) publicar seletivamente a primeira camada #630; (4) preparar uma nova release sobre o READY com R3.1/R4.1 já integradas e validar o handoff completo. #555 permanece Draft/desativada; não ativar Sheets nesta sequência.
+- **Main consultada:** `20ff8763a32a744b9d2489dceba7297e507945d0`. Sem alterações de runtime na main nesta atualização.
+- Referência: `EUT-TRIAGEM-20261130-MAIN-R3-R4-RELEASE-630`.
