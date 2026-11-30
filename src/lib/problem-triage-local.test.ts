@@ -56,6 +56,8 @@ describe("triagem local sem gateway pago", () => {
     expect(safe).toContain("[documento removido]");
     expect(safe).toContain("[dado de acesso removido]");
     expect(safe).not.toMatch(/99999-1234|ana@example|123\.456\.789-00|segredo123/);
+    expect(triageLocally("Meu celular travou. WhatsApp (41) 99999-1234, ana@example.com").dossier.summary)
+      .not.toMatch(/99999-1234|ana@example/);
   });
 
   it("normaliza rótulos antigos para os slugs ativos", () => {
