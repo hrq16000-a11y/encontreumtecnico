@@ -454,3 +454,83 @@ Há **cinco frentes imediatas**: A1.9; homologação #616/#619; release #630; CR
 - **Publicação:** reconsulta do alias oficial www.encontreumtecnico.com.br: V4.2a `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, READY, SHA `689aaf980e4dfb636696f0859707bf333e62300d`. Rollback V4.1 `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L` READY. #619 SHA `1cb1b4111266ab5f863d541f2db4c116372c55cb` ainda sem deployment listado. Bloqueio HTTP 402 / retry-after 86400 da #630 ainda vigente; zero deployments novos, não contornar quota, não promover main divergente. Após janela, retomar release seletiva e QA hospedada antes de promover.
 - **Andamento:** A1.8/#585 concluída; sete macro-rodadas/14 frentes ainda sem aceite integral, não todas a iniciar. A1.9/#595 Draft HOLD: backup restaurável, paridade de RPCs/ACL/storage e autorização. A2: outros campos/classificações, especialidades, localidade, idempotência e auditoria agregada. A3: pesquisa sem acentos, filtros combinados, ordenação global e QA autenticada dos novos modos/colunas. A4–A12/B1/B2 permanecem em evolução. Manter triagem #630, áreas privadas #616, WhatsApp, geolocalização, persistência e Google Sheets privado/desativado #555. Sem Lovable/Max/fila, SQL produtivo, escrita em dados reais ou gasto adicional.
 - **Retomada:** informar o código desta seção no novo chat, consultar AGENTS.md, contrato unificado, roteiro e resultados dos gates, HEADs e alias atuais antes de agir; preservar trabalho paralelo, evitar reimplementação e publicar apenas com evidência.
+
+
+## Checkpoint de continuidade Git — EUT-CONTINUIDADE-20261130-0233-GIT-9793343
+
+Data: 30/11/2026, 02:33 BRT. Natureza: conciliação documental e preparação de publicação; sem alteração de runtime.
+
+### Fonte de verdade e publicação
+
+- Main conferida em `9793343460777288cd4aa1f318ffaa7c5ce562c9`, commit `feat(servicos): descoberta pesquisável no catálogo oficial V4.5-M3c (#658)`, parent `499104c7d969bbf278469273574639b06d2142de`.
+- PR [#658](https://github.com/hrq16000-a11y/encontreumtecnico/pull/658) integrada em 30/11 às 05:33 UTC. Recorte M3c de `/servicos`: busca acessível por nome/slug/categoria/serviço, mantém links canônicos e SSR, sem alterar catálogo no banco, SEO, LP2/LP3/LP4 ou dependências. Evidências no HEAD candidato `82178d662b9888639bc9f5413f375416172adc5e`: React/SSR 5/5, Chromium 4/4 (320/390/768/1440), CI 5/5. A integração à main não é publicação em produção.
+- Produção verificada na Vercel: V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, aliases oficiais sem erro. Rollback V4.1 READY `7caa7bda8a4c358661924ff805a4fed772cdcf84` / `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`.
+- O projeto desativa deploy automático por push. A última tentativa de preview documentada retornou HTTP 402 `api-deployments-free-per-day`, `retryAfter=86400s`; a janela ainda estava vigente às 02:33 BRT. Consulta de deployments não encontrou previews para #630, #641 ou #643. Não repetir tentativa antes do fim da janela, não alterar plano/equipe/segurança e não criar infraestrutura alternativa.
+
+### Entregas já integradas à main — não reconstruir
+
+- [#651](https://github.com/hrq16000-a11y/encontreumtecnico/pull/651): recorte de CRUD/lote com QA autenticada em replay descartável, 21 operações sintéticas auditadas.
+- [#652](https://github.com/hrq16000-a11y/encontreumtecnico/pull/652): base A3 do diretório administrativo unificado.
+- [#656](https://github.com/hrq16000-a11y/encontreumtecnico/pull/656): configuração de colunas, quatro combinações e QA Chromium local.
+- [#657](https://github.com/hrq16000-a11y/encontreumtecnico/pull/657): inclusão de categoria técnica em lote, sem apagar categorias/serviços existentes; CI e QA Auth em replay local descartável, seis escritas e seis casos incompatíveis ignorados.
+- [#658](https://github.com/hrq16000-a11y/encontreumtecnico/pull/658): catálogo oficial de serviços pesquisável e acessível, integrado no HEAD atual.
+
+Essas integrações não equivalem, isoladamente, à ativação hospedada ou à publicação das respectivas releases.
+
+### Candidatas abertas — HEAD e próximo gate
+
+| PR | HEAD consultado | CI/workflows | Estado e gate |
+|---|---|---:|---|
+| [#595 A1.9](https://github.com/hrq16000-a11y/encontreumtecnico/pull/595) | `1821899af57126f50dc3c62fa240febb6eb62817` | 3/3 SUCCESS | Draft/HOLD; compare main → branch divergente, 28 commits à frente e 15 atrás, mergeable=false. Falta backup externo restaurável e paridade integral. |
+| [#619 Admin/A2](https://github.com/hrq16000-a11y/encontreumtecnico/pull/619) | `1cb1b4111266ab5f863d541f2db4c116372c55cb` | 5/5 SUCCESS | QA autenticada em replay descartável concluída: 21 clientes sintéticos, cursor, edição, releitura por UUID, auditoria e logout. Falta preview/QA hospedada e release seletiva. |
+| [#630 Triagem](https://github.com/hrq16000-a11y/encontreumtecnico/pull/630) | `5795891d368677e4c75a00d7c1ba60318672190d` | 9/9 SUCCESS | Release seletiva aberta; faltam preview, QA visual hospedada e QA autenticada de `/admin/mensagens`, sem lead real. |
+| [#616 Áreas privadas](https://github.com/hrq16000-a11y/encontreumtecnico/pull/616) | `4858758f19034b97b8f684051ff80cfd87731764` | 19/19 SUCCESS | Homologação autenticada autorizada ainda pendente. |
+| [#555 Google Sheets](https://github.com/hrq16000-a11y/encontreumtecnico/pull/555) | `82a4b5169da69646ef35325fba2d4ed8853e8360` | 2/2 SUCCESS | Draft e desativada. Faltam OAuth de escopo mínimo, finalidade/retensão, ACL, lease de escritor único e piloto sintético idempotente. |
+| [#641 Motion M2](https://github.com/hrq16000-a11y/encontreumtecnico/pull/641) | `f58df66835cf7e64d7ea1a52a641b51e311e59cd` | 14/14 SUCCESS | Draft; sem preview. QA visual 390/768/1440, teclado, toque e reduced-motion pendentes. Não transportar novamente M1/M2 já presentes. |
+| [#643 Guias M3](https://github.com/hrq16000-a11y/encontreumtecnico/pull/643) | `0c67cae9398d18ced05762c63becc0cd652397f6` | 2/2 SUCCESS | Draft; sem preview. QA visual, toque/teclado, reduced-motion e preservação dos links/SSR pendentes. |
+
+Os candidatos de release baseados no Production READY não devem ser mesclados indiscriminadamente à main divergente. Transportar somente deltas aprovados para o READY vigente, após QA e confirmação de rollback.
+
+### A1.9 — risco de banco que permanece aberto
+
+- A #595 não está pronta para merge nem para execução remota, mesmo com 3/3 workflows locais verdes.
+- A investigação read-only confirmou diferenças reais entre o replay versionado e produção em `eut_admin_technician_record_archive` e `eut_admin_users_unified_360`. A restauração histórica do estado `admin_active` e a guarda de administrador bloqueado devem ser preservadas; não substituir os corpos produtivos pelo replay antigo.
+- Backup externo restaurável ainda não foi obtido. A comparação integral de ACL, funções, triggers, policies, grants e storage também não foi concluída.
+- Não executar `db push`, `migration repair`, DDL, migration, seed, Auth/RLS ou escrita no Supabase produtivo. Não copiar credenciais, PII ou backups para Git/chat.
+- Próximo passo A1.9: obter backup lógico externo restaurável e provar restore isolado; finalizar inventário read-only de overlays/ACL/storage; documentar as diferenças e o plano reversível. Só depois avaliar autorização específica para A1.2 → A1.3 → A1.5 → A1.6.
+
+### Contagem executiva — não misturar planos
+
+- **7 macro-rodadas de produto permanecem abertas:** R1 em andamento; R4 e R6 parcialmente evoluídas; R2, R3, R5 e R7 aguardam aceite integral.
+- **14 frentes administrativas aguardam aceite integral:** A1–A12 e B1–B2. A1.8 está concluída; A1.9 permanece em HOLD; A2 e A3 estão parcialmente entregues; A4–A12/B1–B2 não devem ser tratadas como 11+2 reconstruções obrigatórias, pois vários componentes já existem e precisam apenas de conclusão/aceite.
+- Macro-rodadas, frentes de aceite e micro-rodadas são contagens diferentes. Não transformar 14 frentes em 14 novas implementações nem anunciar número fixo de micro-rodadas antes dos gates externos.
+
+### Sequência de continuidade
+
+1. A1.9: backup/restauração e paridade read-only; sem escrita produtiva.
+2. Quando a janela de quota Vercel expirar: solicitar preview somente para a candidata prioritária, evitando deployments redundantes; concluir QA hospedada e liberar uma única release seletiva sobre o READY confirmado.
+3. Fechar a homologação/release de #619 e #630, coordenando a ordem para não sobrescrever uma publicação com outra.
+4. Executar QA autenticada autorizada de #616.
+5. Fechar segurança/retensão/OAuth/piloto de #555 antes de ativar sincronização.
+6. Continuar A2/A3 e R2–R7 a partir dos módulos já integrados, com micro-PRs e documentação incremental.
+
+### Limites preservados
+
+Sem alteração de runtime nesta atualização documental; sem publicação de aplicação, SQL produtivo, dados reais, credenciais, mudança de DNS, plano Vercel, Lovable ou Max mode. LP2/LP3/LP4 permanecem preservadas. Reconsultar main, PRs, workflows e Production READY antes de cada integração/publicação.
+
+Código de referência para novo chat: `EUT-CONTINUIDADE-20261130-0233-GIT-9793343`.
+
+
+### EUT-ADMIN360-20261130-A2-AUDIT-PR663 — A2: correlação de auditoria de lote (30/11/2026 BRT)
+
+- **Em execução:** [PR #663](https://github.com/hrq16000-a11y/encontreumtecnico/pull/663), HEAD `6d5bab4a1a8841c9429724d51e0eeedcf031f44c`, base `192fd62a50766eeefc17201c2c96b6d88ded6071`. #651/#652/#656/#657 preservadas; #658 catálogo e checkpoint paralelo conciliados, não há sobreposição nos cinco caminhos da PR. Rastreabilidade: referência de recibo derivada bijetivamente de UUID aleatório sem dígitos, sufixo idêntico no motivo de todos os cinco caminhos RPC (categoria, importação, registry archive/restore, portal, legado). Limite 400 com reserva explícita, nenhuma truncagem, guardas de privacidade/revisão/releitura e falha parcial intactos. Não é ID de evento, chave idempotente, entidade agregada ou prova de registro de tentativa incerta; recibo ainda local. Nenhuma migração ou gravação em produção.
+- **Validação:** helper Node/sintaxe PASS; [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367506), [admin](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367520) e [QA Auth real isolada](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367474) em andamento; verificar 12 lotes/27 escritas e 1 tentativa obsoleta, cardinalidade exata por referência, motivo completo, duplicidade zero. Não confundir gates ou merge com publicação. Guardar checkpoint final após resultado.
+- **Conciliado:** produção V4.2a alias `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` (SHA `689aaf980e4dfb636696f0859707bf333e62300d`), rollback V4.1; #630 HTTP 402/retry-after 86400 ainda em janela; #619 e #630 sem preview autorizado, não promover main divergente. A1.9/#595 HOLD backup externo restaurável/paridade/autorização; #616 áreas privadas; #555 Sheets desativada; manter triagem, WhatsApp, geolocalização e persistência. Sete macro-rodadas/14 frentes sem aceite integral. Sem Lovable/Max/fila, dados reais ou SQL produtivo.
+
+
+### EUT-ADMIN360-20261130-A2-AUDIT-PR663 — fechamento verificado A2 (30/11/2026 BRT)
+
+- **Entregue e integrado:** [PR #663](https://github.com/hrq16000-a11y/encontreumtecnico/pull/663), HEAD `6d5bab4a1a8841c9429724d51e0eeedcf031f44c`, squash `ddaa950d2f505bc166c9d52fc09456d3b1eb6305`, merge confirmado. Main reconsultada imediatamente antes do merge `46777682f252939c5f9259ec80fe056a9474bf80`, sem sobreposição dos cinco caminhos. Rastreabilidade: a referência única do recibo é persistida no motivo de cada evento individual das cinco rotas de escrita existentes; não é ID de evento, chave idempotente nem tabela de lotes. Seleção, resultado de falhas e recibo permanecem locais; consulta agregada por referência na interface, relatório durável e idempotência agregada ainda pendentes. Limite 400, validação de contato, proveniência e revisão preservados.
+- **Gates exatos 3/3 SUCCESS:** [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367506) 243 arquivos / 1.407 testes, 22 no helper; [admin](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367520); [QA autenticada replay isolado](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367474). Chromium 390/768/1440, 27 escritas auditadas em 12 lotes confirmados (9 archive, 9 restore, 3 import, 6 category); mesma referência exata por lote, cardinalidade por ator/sufixo e motivo completo, referências distintas, tentativa obsoleta sem escrita/evento; recusa anon/não-admin, ausência de retry, campos/modalidades intactos, duplicata sem escrita, logout, 0 overflow/externo. Replay fixado, descartável e destruído; não é QA hospedada. Preservadas #651/#652/#656/#657, #658 e demais frentes paralelas, nenhuma migração/PII real.
+- **Publicação:** alias www reconsultado após merge `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` — V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, rollback V4.1 READY `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. #630 registrou HTTP 402 retry-after 86400, janela ainda não expirada; zero deployments novos nesta rodada. #619 continua candidata administrativa autenticada local 5/5, não incorporar #663 indiscriminadamente nem promover a main divergente. Retomar preview seletivo e QA hospedada após liberação, coordenar #619/#630. #595 HOLD backup externo recuperável, paridade integral/ACL/storage e autorização; #616 áreas privadas, #555 Sheets desativada. Não usar Lovable/Max/fila, alterar plano Vercel/DNS, escrever dados reais ou executar SQL produtivo.
+- **Restante:** sete macro-rodadas/14 frentes ainda sem aceite integral; não são todas implementações inéditas. A1.8 encerrada; A1.9 bloqueada; A2 agora possui correlação persistida individual, ainda faltam lote durável/idempotência agregada, outros campos/especialidades/localidade; A3 busca sem acentos/filtros antes de paginação, ordenação global, QA dos modos; A4–A12/B1/B2. Manter triagem, geolocalização, WhatsApp, persistência e Sheets. Retomar pelo código desta seção, AGENTS.md, contrato unificado, HEADs e READY vigentes.

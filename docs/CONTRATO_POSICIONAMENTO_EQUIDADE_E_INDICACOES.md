@@ -68,3 +68,33 @@ A regra de três **cadastros confirmados**, não três cliques, substitui a regr
 ### Evidência de release concorrente — 29/11/2026
 
 Durante a homologação R3, a Vercel registrou Production READY `02733bf286a66a65266c50557599159eb5681bc3`, deployment `dpl_CVyvsVtnjjm6uWkfhzN2D5T6qDWn` (#591), posterior ao checkpoint R2. A P1 já inclui promoção do compartilhamento de perfil, link de convite, evolução de descoberta e catálogo multissetorial, com a documentação de origem em [docs/product](product/CONTRATO_POSICIONAMENTO_INDICACOES_E_VALORIZACAO_2026-11-29.md) e [expansão de catálogo](product/EXPANSAO_CATALOGO_TECNICO_2026-11-29.md). Seus 14 arquivos foram considerados na reconciliação, preservando as mudanças anteriores de cadastro, acessibilidade e Admin 360°. A recompensa 3/7/1 permanece planejada; não substituir a regra efetiva de servidor nem afirmar que foi ativada.
+
+
+---
+
+## Reconciliação read-only do backend de indicações — 30/11/2026
+
+### Estado observado no Supabase dedicado
+- Inspeção somente de definições de funções, colunas, constraints e índices. Nenhuma linha de pessoa/cliente/técnico foi lida; nenhum SQL de escrita, migration, DDL, repair ou alteração de RLS foi executado.
+- `public.eut_technician_invite_codes`: uma chave por `technician_user_id`, código opaco único de 32 caracteres hexadecimais.
+- `public.eut_technician_referrals`: uma atribuição por convidado (`invited_user_id` como chave primária), `inviter_user_id`, `invited_at`, FK para Auth e constraint contra autoindicação.
+- `public.eut_accept_technician_invite(text)`: exige sessão com e-mail confirmado e papel técnico, janela de conta de até 30 dias, código válido, indicador ainda técnico, bloqueia autoindicação e usa conflito/idempotência para não reatribuir um convidado. **Não grava recompensa nem benefício temporal.**
+- `public.eut_my_referral_dashboard()`: retorna o código e as contagens antigas `invited_accounts` e `invited_public_profiles`, além de perfil publicado/presença. A interface atual ainda apresenta “duas indicações de técnicos que publicarem seus próprios perfis” e progresso de 0/2.
+- `public.eut_public_referral_highlights(uuid[])`: retorna somente IDs públicos aprovados, mas o critério real instalado ainda é `count(DISTINCT invited.id) >= 2`; não há janela temporal, prazo de 7 dias, benefício de 24 horas ou ledger. A função `eut_visibility.eut_public_technician_eligible(uuid)` também confirma status aprovado, contato privado E.164 com permissão e ausência de bloqueio; essa guarda é obrigatória para qualquer novo destaque.
+
+### Conclusão P2/P3
+- O mecanismo de atribuição existe e deve ser reaproveitado; não criar segundo cadastro, código de convite ou sistema financeiro.
+- A regra nova **3 cadastros confirmados → 7 dias regionais para o indicador + 24 horas para cada indicado**, com expiração, sequenciamento sem sobreposição, idempotência, antifraude, auditoria e preservação dos benefícios antigos, **ainda não está implementada no backend ativo**.
+- P2 deve criar ledger privado de benefícios e eventos append-only, definir um instante de corte para contar apenas novos cadastros posteriores, conceder cada grupo de três uma única vez e preservar elegíveis históricos da regra antiga sem créditos retroativos fictícios. Benefícios aguardam até o perfil ficar publicamente elegível e usam relógio do servidor.
+- P3 deve consumir somente a RPC privada do próprio técnico para mostrar cliques/atribuições confirmadas, progresso, benefícios disponíveis/ativos, início e expiração; nunca estimar valores no navegador nem exibir dados de terceiros.
+- A migration base `20261110011433_eut_opt_in_technician_referral_missions_no_fabricated_reward_20261109.sql` está recuperada na branch da PR #595, não na main atual. A #595 continua Draft/HOLD por backup externo restaurável e paridade integral. A nova migration deve ser sequenciada após a reconciliação dessa base, não aplicada diretamente ao Supabase produtivo.
+- A regra antiga de ranking ainda usa `pioneer_bronze` como desempate em `src/lib/technician-local-ranking.ts`; isso precisa ser reconciliado com o contrato de origem neutra e completude real, sem favorecer a origem cadastral.
+
+
+## Candidata P2 3/7/1 — PR #664 (30/11/2026)
+
+- PR Draft #664, HEAD `e4b592c524fa384129ffa469273f76868e302932`, empilhada sobre a branch da #595; CI exato do HEAD: 11/11 workflows SUCCESS.
+- A migration cria ledger privado e auditoria append-only, usa corte temporal, idempotência por convidado/ciclo, preserva elegíveis da regra antiga, concede 7 dias ao indicador a cada três novos técnicos confirmados e 24 horas a cada indicado. Ativação depende de elegibilidade pública; períodos são sequenciais e processados por gatilhos, painel e pg_cron condicional.
+- A RPC pública permanece read-only. O destaque no diretório só é aplicado dentro de UF/área compatível; busca nacional e candidatos fora da região não recebem o desempate.
+- Estado operacional permanece inalterado: PR Draft, fora da main, sem preview/deployment; nenhum DDL, migration ou job foi executado no Supabase produtivo. O catálogo `cron.job`/`cron.schedule` foi apenas consultado em modo read-only.
+- Dependências: #595 (backup restaurável e reconciliação do histórico) + P3 (dashboard real e substituição da mensagem 2/2). Não promover P2 isoladamente.
