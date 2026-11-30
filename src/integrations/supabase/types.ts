@@ -1437,6 +1437,10 @@ export type Database = {
           technician_id: string
         }[]
       }
+      eut_record_technician_invite_click: {
+        Args: { _code: string; _visitor_token: string }
+        Returns: boolean
+      }
       eut_publish_my_technician: {
         Args: {
           _bio?: string

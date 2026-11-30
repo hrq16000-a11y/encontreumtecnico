@@ -1,5 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageShell } from "@/components/page-placeholder";
+import { supabase } from "@/integrations/supabase/client";
+import { discoveryAnalyticsAllowed } from "@/lib/discovery-analytics";
+
+const db = supabase as unknown as SupabaseClient;
 
 const CODE_PATTERN = /^[0-9a-f]{32}$/;
 
@@ -18,6 +24,29 @@ function TechnicianInvitePage() {
   const { codigo } = Route.useParams();
   const navigate = useNavigate();
   const valid = CODE_PATTERN.test(codigo);
+
+  useEffect(() => {
+    if (!valid) return;
+    const visitorKey = "eut-referral-analytics-visitor";
+    try {
+      if (!discoveryAnalyticsAllowed()) {
+        localStorage.removeItem(visitorKey);
+        return;
+      }
+      let visitorToken = localStorage.getItem(visitorKey);
+      if (!visitorToken) {
+        visitorToken = window.crypto?.randomUUID?.() ?? null;
+        if (!visitorToken) return;
+        localStorage.setItem(visitorKey, visitorToken);
+      }
+      void Promise.resolve(db.rpc("eut_record_technician_invite_click", {
+        _code: codigo,
+        _visitor_token: visitorToken,
+      })).catch(() => { /* Analytics never interrupts invitation flow. */ });
+    } catch {
+      // Disabled browser storage means no visit metric; invitation still works.
+    }
+  }, [codigo, valid]);
 
   function continueWithInvite() {
     if (!valid) return;
