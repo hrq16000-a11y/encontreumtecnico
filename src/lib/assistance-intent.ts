@@ -1,3 +1,4 @@
+import type { TriageDossier } from "./problem-triage-local";
 import { assistanceCrmContext, normalizeAssistanceAttribution, type AssistanceAttribution } from "./assistance-attribution";
 export type AssistanceMode = "direct" | "managed";
 
@@ -14,6 +15,8 @@ type LeadFields = {
   searchModality?: string | undefined;
   cityIbgeId?: number | null;
   locationSource?: "context" | "ip" | "gps" | "manual";
+  triageDossier?: TriageDossier | undefined;
+  modalityGuidance?: string | undefined;
 };
 
 /** Brazilian visitor number, not a technician contact and never a substitute e-mail. */
@@ -66,25 +69,47 @@ export function buildAssistanceLead(fields: LeadFields) {
   const attribution = normalizeAssistanceAttribution(fields.attribution ?? { sourcePath: fields.sourcePath });
   const sourcePath = attribution.sourcePath ?? "";
   const crmContext = assistanceCrmContext(attribution, fields.categorySlug, fields.serviceSlug, fields.searchModality);
-  const result = {
+  const dossierText = (value: string) => value.replace(/[\r\n<>]/g, " ").trim().slice(0, 180);
+  const urgencyLabels: Record<TriageDossier["urgency"], string> = {
+    urgent: "Urgência declarada pelo visitante",
+    tomorrow: "Amanhã, conforme relato",
+    flexible: "Sem urgência, conforme relato",
+    unknown: "A combinar — não informado",
+  };
+  const leadingLines = [
+    "Solicitação originada no funil guiado do Encontre um Técnico.",
+    ...(phone ? ["WhatsApp para retorno: " + phone] : []),
+    "Modalidade: " + (fields.mode === "managed" ? "Gestão da equipe, sem pagamento antecipado" : "Contato direto, apenas interesse, nenhum pagamento efetuado"),
+    "Serviço: " + service,
+    ...(sourceGuide ? ["Origem do pedido: Guia público /guias/" + sourceGuide] : sourcePath ? ["Origem do pedido: " + sourcePath] : []),
+    "Técnico de interesse: " + (technicianName || "não selecionado") + (technicianId ? " (perfil " + technicianId + ")" : ""),
+    "Quando: " + fields.when.trim().slice(0, 80),
+    "Localidade aproximada ou informada: " + (location || "não identificada"),
+    ...(fields.cityIbgeId && fields.city ? ["Município IBGE: " + fields.cityIbgeId + " · fonte: " + (fields.locationSource || "context")] : []),
+    "Problema: " + issue,
+  ];
+  const dossierLines = fields.triageDossier ? [
+    "Dossiê inicial da triagem (orientativo):",
+    "Resumo: " + dossierText(fields.triageDossier.summary),
+    ...(fields.triageDossier.equipment ? ["Equipamento identificado: " + dossierText(fields.triageDossier.equipment)] : []),
+    ...(fields.triageDossier.symptoms.length ? ["Sintomas relatados: " + fields.triageDossier.symptoms.map(dossierText).slice(0, 4).join("; ")] : []),
+    "Urgência: " + urgencyLabels[fields.triageDossier.urgency],
+    ...(fields.modalityGuidance ? ["Modalidade orientativa: " + dossierText(fields.modalityGuidance)] : []),
+    "Próximo passo: " + dossierText(fields.triageDossier.nextStep),
+  ] : [];
+  const trailingLines = [
+    "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.",
+    ...(crmContext ? [crmContext] : []),
+  ];
+  const completeMessage = [...leadingLines, ...dossierLines, ...trailingLines].join("\n");
+  const baseMessage = [...leadingLines, ...trailingLines].join("\n");
+  // The dossier is optional; keep the valid request and its full problem text when the extra context would exceed the DB limit.
+  const message = Array.from(completeMessage).length <= 3000 ? completeMessage : baseMessage;
+  if (Array.from(message).length > 3000) return null;
+  return {
     name, ...contact,
     subject: ((fields.mode === "managed" ? "Gestão assistida sem antecipação — " : "Interesse em aquisição de contato (NÃO PAGO) — ") + service).slice(0, 150),
-    message: [
-      "Solicitação originada no funil guiado do Encontre um Técnico.",
-      ...(phone ? ["WhatsApp para retorno: " + phone] : []),
-      "Modalidade: " + (fields.mode === "managed" ? "Gestão da equipe, sem pagamento antecipado" : "Contato direto, apenas interesse, nenhum pagamento efetuado"),
-      "Serviço: " + service,
-      ...(sourceGuide ? ["Origem do pedido: Guia público /guias/" + sourceGuide] : sourcePath ? ["Origem do pedido: " + sourcePath] : []),
-      "Técnico de interesse: " + (technicianName || "não selecionado") + (technicianId ? " (perfil " + technicianId + ")" : ""),
-      "Quando: " + fields.when.trim().slice(0, 80),
-      "Localidade aproximada ou informada: " + (location || "não identificada"),
-      ...(fields.cityIbgeId && fields.city ? ["Município IBGE: " + fields.cityIbgeId + " · fonte: " + (fields.locationSource || "context")] : []),
-      "Problema: " + issue,
-      "Status: contato ainda não liberado; esta solicitação não confirma nenhuma compra.",
-      ...(crmContext ? [crmContext] : []),
-    ].join("\n"),
+    message,
   };
-  // Existing DB constraint: never silently truncate the issue or send a payload too long.
-  return Array.from(result.message).length <= 3000 ? result : null;
 }
 

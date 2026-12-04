@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { withDeadline } from "@/lib/with-deadline";
 import { BRAZIL_STATES } from "@/lib/service-taxonomy";
 
 export type Municipality = {
@@ -13,6 +14,7 @@ export type Municipality = {
 
 const db = supabase as unknown as SupabaseClient;
 const cache = new Map<string, Promise<Municipality[]>>();
+const MUNICIPALITY_LOOKUP_DEADLINE_MS = 8_000;
 
 export function normalizedCityText(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -40,7 +42,11 @@ export function useMunicipalities(uf: string) {
     }
     setState({ uf, cities: [], loading: true, error: false });
     if (!cache.has(uf)) {
-      cache.set(uf, loadMunicipalities(uf).catch((error: unknown) => {
+      cache.set(uf, withDeadline(
+        loadMunicipalities(uf),
+        MUNICIPALITY_LOOKUP_DEADLINE_MS,
+        "State municipality lookup exceeded its deadline",
+      ).catch((error: unknown) => {
         cache.delete(uf);
         throw error;
       }));

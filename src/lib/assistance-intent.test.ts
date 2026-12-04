@@ -10,6 +10,41 @@ describe("Funil comercial não concede contato pago",()=>{
     expect(result?.message).toContain("Batel");
     expect(JSON.stringify(result)).not.toMatch(/contact_entitlement|phone_e164|card_number/i);
   });
+  it("inclui o dossiê orientativo no registro privado sem mudar o schema",()=>{
+    const lead=buildAssistanceLead({
+      ...data,mode:"managed",
+      triageDossier:{
+        summary:"Celular com travamentos que impedem abrir aplicativos.",
+        equipment:"Celular / smartphone",
+        symptoms:["Travamentos ou congelamentos"],
+        urgency:"unknown",
+        nextStep:"A equipe vai revisar o relato e confirmar a modalidade adequada.",
+      },
+      modalityGuidance:"A modalidade será confirmada pela equipe.",
+    });
+    expect(lead?.message).toContain("Dossiê inicial da triagem");
+    expect(lead?.message).toContain("Equipamento identificado: Celular / smartphone");
+    expect(lead?.message).toContain("Urgência: A combinar — não informado");
+    expect(Object.keys(lead!)).toEqual(["name","email","whatsapp_e164","subject","message"]);
+  });
+  it("preserva o pedido e a descrição quando o dossiê opcional excede 3000 caracteres",()=>{
+    const lead=buildAssistanceLead({
+      ...data,mode:"managed",problem:"a".repeat(1400),service:"s".repeat(100),when:"w".repeat(80),
+      city:"c".repeat(80),uf:"PR",neighborhood:"b".repeat(80),technicianName:"n".repeat(100),
+      technicianId:"78af4122-a5c7-4f2b-8c32-f88bc7899b00",
+      attribution:{sourcePath:"/tecnicos/"+"a".repeat(140),placement:"lp4-regional-preview",utmSource:"instagram",utmMedium:"paid_social",utmCampaign:"eut-campanha-"+"c".repeat(25)},
+      categorySlug:"c".repeat(100),serviceSlug:"s".repeat(100),searchModality:"pickup_delivery",
+      triageDossier:{
+        summary:"r".repeat(180),equipment:"e".repeat(80),symptoms:["s".repeat(60),"t".repeat(60),"u".repeat(60),"v".repeat(60)],
+        urgency:"urgent",nextStep:"n".repeat(180),
+      },
+      modalityGuidance:"m".repeat(180),
+    });
+    expect(lead).toBeTruthy();
+    expect(lead!.message).toContain("a".repeat(1400));
+    expect(lead!.message).not.toContain("Dossiê inicial da triagem");
+    expect(lead!.message.length).toBeLessThanOrEqual(3000);
+  });
   it("interesse de compra não equivale a pagamento",()=>{
     const result=buildAssistanceLead({...data,mode:"direct"});
     expect(result?.subject).toContain("NÃO PAGO");
