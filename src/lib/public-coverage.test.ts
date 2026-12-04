@@ -50,6 +50,22 @@ describe("cobertura real a partir de perfis públicos", () => {
     expect(locations.reduce((sum, location) => sum + location.profiles.length, 0)).toBe(2);
     expect(locations.map((location) => location.city)).toEqual(["Curitiba", "Tubarão"]);
   });
+  it("agrupa identificadores opacos canônicos sem relaxar a proteção de campos livres", () => {
+    const slug = "tecnico-123456789abc4def8abc123456789abc";
+    const locations = groupPublishedCoverage([
+      { state_uf: "SC", city: "Tubarão", public_slug: slug, display_name: "Perfil importado" },
+      { state_uf: "SC", city: "Tubarão", public_slug: slug, display_name: "Duplicado" },
+      { state_uf: "PR", city: "Curitiba", public_slug: "tecnico-41999999999", display_name: "Slug com contato" },
+      { state_uf: "RS", city: "51 99999 9999", public_slug: "tecnico-123456789abc4def8abc123456789abd", display_name: "Cidade inválida" },
+      { state_uf: "SC", city: "Tubarão", public_slug: "tecnico-123456789abc4def8abc123456789abe", display_name: "Nome 48999999999" },
+    ]);
+    expect(locations).toHaveLength(1);
+    expect(locations[0]?.city).toBe("Tubarão");
+    expect(locations[0]?.profiles).toHaveLength(2);
+    expect(locations[0]?.profiles).toContainEqual({ slug, displayName: "Perfil importado" });
+    expect(locations[0]?.profiles.some(p => p.displayName === "Profissional cadastrado")).toBe(true);
+    expect(JSON.stringify(locations)).not.toMatch(/41999999999|48999999999|51 99999 9999/);
+  });
   it("inclui links para busca e perfis, declara limites e mantém canonical oficial", () => {
     const route = readFileSync("src/routes/cobertura.tsx", "utf8");
     expect(route).toContain('createFileRoute("/cobertura")');
