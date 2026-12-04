@@ -1,0 +1,103 @@
+name: EUT Admin 360 — diretório autenticado
+on:
+  pull_request:
+    paths:
+      - '.github/qa/eut-admin-directory-a2/**'
+      - '.github/workflows/eut-admin-directory-authenticated-qa.yml'
+      - 'src/components/admin-users-hub.tsx'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eut-admin-directory-a2-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  directory-a2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPABASE_ACCESS_TOKEN: ''
+      SUPABASE_DB_PASSWORD: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          # #595 exact replay validated by OTP/P0/CI; never merge it into this release.
+          ref: decb002946b401b6b4a6b5453555c7321e5057f4
+          path: .qa-db
+          persist-credentials: false
+          sparse-checkout: |
+            supabase/migrations
+            supabase/config.toml
+            docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - name: Replay exact existing migrations in detached local stack
+        shell: bash
+        working-directory: .qa-db
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = decb002946b401b6b4a6b5453555c7321e5057f4
+          test "$(find supabase/migrations -maxdepth 1 -name '*.sql' | wc -l)" -eq 91
+          test ! -d supabase/.temp
+          printf 'project_id = "eut-admin-directory-a2-qa"\n' > supabase/config.toml
+          supabase start > "$RUNNER_TEMP/eut-directory-start.log" 2>&1 || { echo "Disposable replay failed"; exit 1; }
+          supabase status -o env > "$RUNNER_TEMP/eut-directory-local.env"
+          set -a
+          source "$RUNNER_TEMP/eut-directory-local.env"
+          set +a
+          node --input-type=module -e '
+            for(const [name,port] of [["API_URL","54321"],["DB_URL","54322"]]){
+              const v=new URL(process.env[name]||"");
+              if(v.hostname!=="127.0.0.1"||v.port!==port)throw Error("FAIL CLOSED: "+name);
+            }
+            if(!process.env.ANON_KEY||!process.env.SERVICE_ROLE_KEY)throw Error("Local credentials absent");
+          '
+          command -v psql >/dev/null
+          psql "$DB_URL" -X -Aqt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM auth.users" | grep -qx 0
+          # The historical replay has the pre-blocked-admin guard body. Restore the
+          # separately versioned, production-matching read contract locally only.
+          psql "$DB_URL" -X -Aqt -v ON_ERROR_STOP=1 -c "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.eut_admin_users_unified_360(text,text,text,integer,text,text)'::regprocedure" | grep -qx f974c83d11911af60e29c6065b8aed70
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f docs/sql/eut-admin-users-unified-read-360-v12-20261122.sql >/dev/null
+          psql "$DB_URL" -X -Aqt -v ON_ERROR_STOP=1 -c "SELECT md5(prosrc) FROM pg_proc WHERE oid='public.eut_admin_users_unified_360(text,text,text,integer,text,text)'::regprocedure" | grep -qx dcc84f415eb99c8778a696626790fef4
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema'"
+          sleep 3
+          echo "PASS: 91-version replay, empty real Auth, exact published v1.2 directory contract"
+      - name: Install locked production dependencies and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/eut-directory-browser" --no-save --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/eut-directory-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real GoTrue, original UI, persisted account edit and cursor audit at 390/768/1440
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/eut-directory-local.env"
+          set +a
+          export VITE_EUT_QA_LOCAL_API="$API_URL"
+          export VITE_EUT_QA_LOCAL_ANON="$ANON_KEY"
+          ./node_modules/.bin/vite --config .github/qa/eut-admin-directory-a2/vite.config.mjs > "$RUNNER_TEMP/eut-directory-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4179/ >/dev/null && break || sleep 1; done
+          curl -fsS http://127.0.0.1:4179/ >/dev/null
+          node .github/qa/eut-admin-directory-a2/browser-check.mjs
+      - name: Destroy ephemeral stack and private logs
+        if: always()
+        working-directory: .qa-db
+        shell: bash
+        run: |
+          supabase stop --no-backup > /dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/eut-directory-local.env" "$RUNNER_TEMP/eut-directory-start.log" "$RUNNER_TEMP/eut-directory-vite.log"
