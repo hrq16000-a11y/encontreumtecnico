@@ -77,3 +77,47 @@ Data de referência: 2026-11-20. Fonte comercial: mensagem de recrutamento forne
 - Anúncios consentidos e identificados, sem interferência em CTA e sem violação de privacidade.
 - CI direcionado + build + TypeScript + gates de privacidade quando afetados, SHA exato, publicação única e verificação READY, somente após homologação.
 - Sem SQL, RLS, dados, importações, suspensos, Pioneiros, banners de anunciantes ou flags de produção nesta primeira PR.
+
+
+---
+
+## Adendo operacional — Field Service Sul (04/12/2026)
+
+**Checkpoint:** `EUT-FIELD-SERVICE-SUL-20261204-R1` • Fonte: convocação de recrutamento para atendimento em campo de um acionador, compartilhada pelo proprietário em 04/12/2026. Identidade e mensagens privadas preservadas fora do repositório público. A solicitação busca recursos nas cidades **ou proximidades**; não informa volumes por cidade, especialidades, SLA, valor, contratos ou ordens de serviço confirmadas.
+
+### R1 — inventário e captação territorial
+
+| UF | Menções recebidas | Municípios canônicos |
+| --- | ---: | ---: |
+| PR | 91 | 90 |
+| SC | 97 | 97 |
+| RS | 110 | 110 |
+| Total | 298 | 297 |
+
+Reconciliação de cada nome/UF/ID com `data/municipios-ibge-20261110.csv`, sem serviço externo nem mudança no catálogo:
+- `Piçarras/SC` → **Balneário Piçarras/SC**, IBGE 4212809.
+- `Porto União/PR` → **Porto União/SC**, IBGE 4213609, já incluído na lista SC. União da Vitória/PR continua distinta.
+- `Herval d’Oeste/SC` → **Herval d'Oeste/SC**, IBGE 4206702.
+- `Santana do Livramento/RS` → **Sant'Ana do Livramento/RS**, IBGE 4317103.
+- 297 IDs distintos; homônimos de UFs diferentes não são fundidos. Mantida a campanha de 20/11 com 65 cidades em 18 outras UFs e abrangência contínua PR/SC/RS/SP/RJ: 362 cidades nominadas distintas entre as duas listas.
+
+### Entrega técnica e limites
+
+- `src/lib/field-service-recruitment.ts`: lista datada, nome oficial, UF e ID do catálogo municipal, sem alterar cobertura de técnicos; filtro textual tolerante a acentos/apóstrofos.
+- `src/components/recruitment-coverage-callout.tsx`: seção existente em `/cobertura#field-service-sul`, 3 grupos recolhíveis por UF, filtro por cidade, links para busca canônica com cidade/UF inequívocas, CTA de cadastro já existente e acesso ao painel do profissional para revisar cobertura. Preserva a campanha histórica e os CTAs anteriores. Apresentação funcional, sem dependências, sem novo motion, sem redesign da rota.
+- Testes unitários e do componente cobrem 297 IDs contra o CSV, 362 links, grafias populares, Porto União, filtragem, ausência de resultados e rotas canônicas. Validação de integridade do inventário feita antes do commit; execução do CI e QA hospedada dependem de evidência do SHA da PR.
+- As listas são **prioridade editorial de recrutamento**, não pedidos, ofertas, métricas de prestação, vínculos contratuais ou disponibilidade. Não alimentar perfis, contagem pública de oferta, ranking, campanhas financeiras ou sitemap de cidades a partir dessa lista.
+- Base main inspecionada: `f8aac76fa4416f7521a95cf0f9b43639d355faac`; Vercel Production READY verificado: `689aaf980e4dfb636696f0859707bf333e62300d` (V4.2a, `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`). Os blobs existentes de cobertura e componente coincidem com o READY. #483/#630/#641/#643/#439/#668 sem sobreposição nos arquivos desta entrega na inspeção. Preservar LPs congeladas, Home, funis, CRM, Supabase e regras de contato.
+- Estado no commit: implementação em branch isolada, CI/homologação/integração/publicação ainda não confirmadas. Não promover main divergente; depois dos gates, transportar somente os arquivos de runtime desta PR sobre o READY vigente na janela coordenada de release. A fila de continuidade é #306.
+
+### R2 — inteligência de cobertura real (pendente)
+
+Reutilizar administração 360°, diretório e `operational-coverage.ts`, não criar um cadastro paralelo. Para cada município (ID IBGE), comparar com profissionais públicos elegíveis por modalidade de campo e especialidades reais; separar **cidade-base**, **cidade de cobertura explicitamente declarada**, **estado inteiro declarado**, **raio/proximidade de referência que exige confirmação** e **nenhum elegível encontrado**. Contar pessoas/perfis distintos segundo a identidade canônica; não usar DDD, IP, bairro inferido ou proximidade como cobertura comprovada. Exibir ao único administrador filtros UF/município/especialidade, elegíveis, cobertura declarada, pendência de confirmação e lacuna de captação, com data da consulta e ação para cadastro/atualização. Em erro de consulta, mostrar indisponibilidade de dados, nunca zero fictício. Não transferir contatos privados nem alterar dados de produção por coleta automatizada.
+
+Para Field Service, aproveitar o contrato de perfil operacional existente: cidades atendidas, raio, modalidades (presencial no cliente), deslocamento/viagens, ferramentas/equipamentos, janela de disponibilidade, ETA, custos de deslocamento e especialidades efetivamente declaradas. Não assumir informática, rede, telecom, impressoras, eletrônica ou outras especialidades a partir da convocação genérica: registrar apenas as selecionadas pelo acionador e pelo técnico. Solicitar atualização voluntária; nenhum cadastro duplicado, divulgação de telefone ou alerta sem consentimento.
+
+### R3 — acionadores e demandas empresariais (pendente)
+
+Aproveitar o papel de cliente/empresa e a triagem/CRM existentes, não criar marketplace ou leilão, novo papel/banco/painel ou intermediação automática. Uma empresa/acionador poderá informar localidade(s), periodicidade, atividade/escopo, equipamentos, janela, urgência, requisitos técnicos, documentação necessária, deslocamento e quantidade de profissionais quando conhecidos; classificar cada necessidade e registrar apenas após revisão/consentimento. Encaminhamento e negociação direta segundo a regra comercial vigente (cadastro técnico gratuito, contato protegido); eventual contratação e pagamentos são entre as partes. Não inventar tarifa B2B, modalidade de pagamento, exclusividade, vínculo com o acionador ou SLA. Novas regras comerciais, notificações, dados, RLS, integrações e migrations dependem de escopo e autorização específicos.
+
+Operação recomendada: demanda recebida → validada → comparação territorial → captação de lacunas → profissionais aptos interessados (consentidos) → contato autorizado → acompanhamento real. Não disparar mensagens a terceiros, publicar lista nominal nem transformar recrutamento em OS fictícia. Priorizar municípios demandados por critérios comprovados de lacuna e recorrência, não origem de cadastro nem volume suposto. Encerrar/renovar campanha ao confirmar vigência com o acionador; campanha histórica permanece referência sem garantir vaga. Medir captação e cobertura somente com dados reais, separar busca de cadastro, contato autorizado e contratação efetiva.
