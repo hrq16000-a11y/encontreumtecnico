@@ -34,6 +34,8 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
   it("usa a lista do servidor apenas de perfis aprovados e não apresenta contato", () => {
     const picker = readFileSync("src/components/client-technician-picker.tsx", "utf8");
     expect(picker).toContain("listApprovedTechnicians({");
+    expect(picker).toContain("uf: uf.trim()");
+    expect(picker).toContain("[category, city, uf, reload]");
     expect(picker).toContain("publishedTechnicianSuggestions(profiles, category)");
     expect(picker).toContain("onSelect(technician.id)");
     expect(picker).toContain("onSelect(null)");
@@ -90,6 +92,7 @@ describe("Escolha de técnico dentro do formulário mobile", () => {
     expect(selected).not.toContain("setForm(");
     expect(selected).not.toContain("navigate(");
     expect(route).toContain("<ClientTechnicianPicker");
+    expect(route).toContain("uf={localityUf}");
     expect(route).toContain("onSelect={chooseTechnicianInWizard}");
     expect(route).toContain("checked={shareNow}");
     expect(route).toContain("eut_share_direct_request");

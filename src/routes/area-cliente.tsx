@@ -26,7 +26,7 @@ import { accountScopedRows, canAcceptAccountResult } from "@/lib/account-scoped-
 import { persistClientRequest } from "@/lib/client-request-save";
 import { saveClientRequestDraftImmediately } from "@/lib/client-request-live-draft";
 import { ownedRequestForAction } from "@/lib/client-request-action";
-import { clientRequestStepError, type ClientRequestDraft, type ClientRequestStep } from "@/lib/client-request-wizard";
+import { clientRequestCityChanged, clientRequestStepError, type ClientRequestDraft, type ClientRequestStep } from "@/lib/client-request-wizard";
 import { mayShareDirectRequest, regionalClientReturnPath, regionalRequestRecipient } from "@/lib/regional-client-intent";
 import { ClientPanelNavigation } from "@/components/client-panel-navigation";
 import { CLIENT_PANEL_TABS, clientTabFromHash, clientTabHref, initialClientTab, type ClientPanelTab } from "@/lib/client-panel-navigation";
@@ -79,7 +79,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
   const [form, setForm] = useState({ title: "", description: "", category: "", city: "", region: "" });
   const { area: regionalHint, loading: locating } = useServiceLocality();
   const [locationEditor, setLocationEditor] = useState(false);
-  const localityUf = regionalHint && placeKey(regionalHint.city) === placeKey(form.city) ? regionalHint.uf : "";
+  const [requestLocality, setRequestLocality] = useState<{ city: string; uf: string } | null>(null);
+  const localityUf = requestLocality && placeKey(requestLocality.city) === placeKey(form.city)
+    ? requestLocality.uf
+    : regionalHint && placeKey(regionalHint.city) === placeKey(form.city) ? regionalHint.uf : "";
   const [msg, setMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<ClientRequestStep>(1);
@@ -295,9 +298,10 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
     const nextForm = { ...form, [key]: value };
     saveLiveDraft(nextForm, step);
     setForm(nextForm);
-    // A professional chosen for an earlier category must not remain the
-    // recipient when the client changes the type of service requested.
-    if (key === "category" && value !== form.category) {
+    // A professional selected for a category or municipality must not silently
+    // remain the recipient after the client changes either one.
+    if ((key === "category" && value !== form.category) ||
+        (key === "city" && clientRequestCityChanged(form.city, value))) {
       clearTechnicianTarget();
       setTechnicianTarget(null);
     }
@@ -617,19 +621,39 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                     const nextForm = source === "automatic" && form.city.trim() ? form :
                       { ...form, city: area.city, region: area.neighborhood };
                     if (nextForm !== form) {
-                      rememberServiceLocality({...area,source:"gps"});
+                      setRequestLocality({ city: nextForm.city, uf: area.uf });
+                      try {
+                        rememberServiceLocality({...area,source:"gps"});
+                      } catch {
+                        // The request-local selection remains authoritative if session storage fails.
+                      }
                       saveLiveDraft(nextForm, step);
                       setForm(nextForm);
+                      if (clientRequestCityChanged(form.city, nextForm.city, localityUf, area.uf)) {
+                        clearTechnicianTarget();
+                        setTechnicianTarget(null);
+                      }
                       setShareNow(false);
                     }
                   }} />}
                   {locationEditor && <>
                     <UnifiedMunicipalityChoice id="cliente-localidade" city={form.city} uf={localityUf}
                       onChange={(city,uf,_id,bairro) => {
-                        const nextForm = {...form, city, region: bairro ?? (placeKey(city) === placeKey(form.city) ? form.region : "")};
-                        rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        const municipalityChanged = clientRequestCityChanged(form.city, city, localityUf, uf);
+                        const nextForm = {...form, city, region: bairro ?? (municipalityChanged ? "" : form.region)};
+                        setRequestLocality({ city, uf });
+                        try {
+                          rememberServiceLocality({city,uf,neighborhood:bairro ?? "",source:"manual"});
+                        } catch {
+                          // The request-local selection remains authoritative if session storage fails.
+                        }
                         if (bairro !== undefined) setLocationEditor(false);
-                        saveLiveDraft(nextForm,step); setForm(nextForm); setShareNow(false);
+                        saveLiveDraft(nextForm,step); setForm(nextForm);
+                        if (municipalityChanged) {
+                          clearTechnicianTarget();
+                          setTechnicianTarget(null);
+                        }
+                        setShareNow(false);
                       }} />
                     <label className="text-sm font-medium text-foreground">Bairro ou região aproximada (opcional)
                       <input maxLength={80} className={input} value={form.region}
@@ -653,6 +677,7 @@ export function ClientAreaPage({ tecnico, modo, categoria }: ClientAreaPageProps
                   ) : <ClientTechnicianPicker
                     category={form.category}
                     city={form.city}
+                    uf={localityUf}
                     selectedId={technicianTarget}
                     onSelect={chooseTechnicianInWizard}
                   />}

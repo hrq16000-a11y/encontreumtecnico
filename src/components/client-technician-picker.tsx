@@ -6,6 +6,7 @@ import { TechnicianAvatar } from "@/components/technician-avatar";
 type Props = {
   category: string;
   city: string;
+  uf: string;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 };
@@ -14,7 +15,7 @@ type Props = {
  * request. It loads only PUBLIC approved profiles, not private contact data.
  * No result is automatically selected and no request is sent by this widget.
  */
-export function ClientTechnicianPicker({ category, city, selectedId, onSelect }: Props) {
+export function ClientTechnicianPicker({ category, city, uf, selectedId, onSelect }: Props) {
   const [results, setResults] = useState<PublicTechnician[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -32,7 +33,7 @@ export function ClientTechnicianPicker({ category, city, selectedId, onSelect }:
     void listApprovedTechnicians({
       data: {
         especialidade: category, cidade: city.trim(), regiao: "", servico: "",
-        uf: "", bairro: "", prioridade: "regiao",
+        uf: uf.trim(), bairro: "", prioridade: "regiao",
       },
     }).then((profiles) => {
       if (!current) return;
@@ -45,7 +46,7 @@ export function ClientTechnicianPicker({ category, city, selectedId, onSelect }:
       setLoading(false);
     });
     return () => { current = false; };
-  }, [category, city, reload]);
+  }, [category, city, uf, reload]);
 
   return (
     <section aria-label="Escolher técnico sem sair da solicitação"
