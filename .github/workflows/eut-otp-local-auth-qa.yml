@@ -63,6 +63,23 @@ jobs:
             }
           '
           command -v psql >/dev/null
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $eut_check$
+          BEGIN
+            IF (SELECT count(*) FROM public.eut_ibge_municipalities) <> 5571
+               OR to_regclass('public.eut_admin_management_log') IS NULL
+               OR to_regprocedure('public.eut_admin_technician_action(uuid,text,jsonb,text)') IS NULL
+               OR to_regprocedure('public.eut_admin_legacy_action(bigint[],text,text,text)') IS NULL
+               OR to_regprocedure('public.eut_account_operational()') IS NULL
+               OR to_regprocedure('public.eut_admin_accounts_snapshot(text,text,integer)') IS NULL
+               OR to_regprocedure('public.eut_admin_account_edit_name(uuid,text,text)') IS NULL
+               OR position('service_modalities' in pg_get_functiondef('public.eut_public_admin_technicians(text,text,text,text,text,text,integer,integer)'::regprocedure))=0
+               OR position('c.phone_e164 ~' in pg_get_functiondef('public.eut_public_admin_technicians(text,text,text,text,text,text,integer,integer)'::regprocedure))=0
+               OR position('service_modalities' in pg_get_functiondef('public.eut_admin_technician_change(uuid,timestamptz,jsonb,text)'::regprocedure))=0 THEN
+              RAISE EXCEPTION 'Local IBGE, admin-audit, moderation or H2B1 baseline missing/incomplete';
+            END IF;
+          END $eut_check$;
+          SQL
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/otp-local/bootstrap.sql
 
           # Extração literal da função oficial anterior, já preservada no rollback
