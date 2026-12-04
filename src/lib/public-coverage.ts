@@ -16,6 +16,9 @@ export type CoverageLocation = {
 };
 
 const VALID_STATES = new Set<string>(BRAZIL_STATES);
+// Reserved server-generated public key already recognized by the directory/profile RPCs:
+// 'tecnico-' || replace(record.id::text, '-', ''). Not a free-text identity field.
+const ADMIN_PUBLIC_SLUG = /^tecnico-[a-f0-9]{32}$/;
 
 /** A single actual approved base location counts once per public profile.
  * No inferred travel radius, IP/GPS, availability or unverified municipality claim.
@@ -29,7 +32,8 @@ export function groupPublishedCoverage(records: readonly CoverageSource[]): Cove
     const slug = row.public_slug ?? "";
     if (!VALID_STATES.has(uf) || !city || city.length > 100
       || publicTextProblem(city, "identity")
-      || !isValidTechnicianSlug(slug) || publicTextProblem(slug, "identity")
+      || !isValidTechnicianSlug(slug)
+      || (!ADMIN_PUBLIC_SLUG.test(slug) && publicTextProblem(slug, "identity"))
       || seenSlugs.has(slug)) continue;
     seenSlugs.add(slug);
     const cityKey = city.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
