@@ -164,6 +164,104 @@ Segundo run [46290227100](https://github.com/hrq16000-a11y/encontreumtecnico/act
 - Contagem executiva do roteiro: **A1 permanece aberta; A2–A12, B1–B2 ainda aguardam aceite integral (14 frentes contando A1, sem confundir micro-rodadas com fases)**. A1.8 já encerrada, A1.9 avançou na inspeção. O próximo recorte técnico é backup/paridade/ativação autorizada; partes independentes podem ser preparadas sem ultrapassar os gates e sem abandonar H4C. Nenhum deploy necessário para esta entrega documental e consulta read-only.
 
 
+#### Atualização concorrente após a R3 — 29/11/2026
+
+- A main avançou de `39130580` para `a3df2b4bd0957ad6bf24173d72d48ab8f050aec1` com a norma permanente de coordenação entre chats e frentes em `AGENTS.md` e o registro de reconciliação. Essa norma agora é obrigatória para esta frente: conferir SHA/base e produção antes de cada micro-rodada; preservar alterações paralelas; não criar painel duplicado.
+- A produção avançou além do H5G para a navegação cliente/prestador da PR #593: Production READY `0529e0340a362a059331c9f3624e439976612644`, deployment `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. A PR #594 integrou a história concorrente à main com 20/20 workflows e 44 testes dirigidos aprovados; nenhuma nova migration ou alteração Supabase. Não republicar a prévia R3 antiga nem regredir o estado #593.
+- A PR #595 foi reconciliada por merge normal com essa atualização de main. O baseline IBGE continua apenas na branch candidata; nenhuma alteração no Supabase produtivo.
+
+
+### Segunda dependência SQL manual — 29/11/2026
+
+- O replay local passou pelo baseline IBGE e pelas migrations até `20261120215405`, mas o preflight dessa versão parou por ausência de `public.eut_account_operational()`.
+- A origem foi identificada em `docs/sql/eut-admin-accounts-moderation-20261111.sql`, também fora de `supabase_migrations`. O script depende das tabelas de moderação já criadas em `20261110220247` e precisa anteceder `20261111065634`/`20261111075718`.
+- Consulta read-only em produção confirmou a existência de `eut_account_operational()`, `eut_admin_accounts_snapshot`, `eut_admin_account_edit_name`, dois guards, duas policies, dois triggers e a constraint de auditoria correspondente. Isso comprova presença dos objetos, não igualdade integral dos corpos/ACLs; a comparação completa continua pendente antes de qualquer reconciliação remota.
+- A PR #595 agora inclui o segundo baseline versionado `20261111000000`. O replay local passa a ter **88 arquivos**: 86 versões já registradas remotamente e dois baselines de SQL manual previamente aplicado, ausentes do histórico remoto. O workflow local exige os três objetos principais antes de executar o OTP.
+- Nenhum SQL, migration repair, DDL ou dado foi executado em produção. Ambos os baselines precisam de backup externo restaurável e comparação integral antes de serem registrados como aplicados no projeto remoto.
+
+
+### Terceira dependência SQL manual — auditoria administrativa (29/11/2026)
+
+- O replay avançou pelo catálogo IBGE e pelo baseline de moderação, mas a migração local seguinte encontrou `public.eut_admin_management_log` ausente.
+- A origem foi localizada em `docs/sql/eut-admin-management-actions-20261111.sql`, que cria a tabela privada de auditoria, política SELECT exclusiva de admin, índice, triggers e RPCs administrativos. O script também não consta em `supabase_migrations`.
+- Consulta read-only em produção confirmou nove colunas, PK, constraint de tipo, índice recente, RLS, policy SELECT para admin, grants restritos e existência das duas funções de auditoria e duas RPCs. Nenhuma linha da auditoria foi lida.
+- A PR #595 adiciona o baseline `20261111000000` para o log de gestão e reposiciona a moderação de contas para `20261111000001`, respeitando dependências. O replay local passa a ter **89 arquivos**: 86 migrations remotas e três baselines de SQL manual.
+- Nenhuma alteração produtiva. Os três baselines continuam sem registro no histórico remoto e exigem backup externo restaurável e comparação integral antes de qualquer repair ou aplicação.
+
+
+### Quarta dependência manual — endurecimento do catálogo público (29/11/2026)
+
+- O replay passou pelas 86 migrations remotas e pelos três baselines anteriores, chegando à migration H2B1 `20261129050039`. O guard abortou porque a projeção anterior `public.eut_public_admin_technicians` no replay não continha o predicado E.164 que o guard exige.
+- O contrato isolado H2B já registra exatamente essa etapa intermediária: `.github/workflows/eut-technician-modalities-ephemeral.yml` restaura o bloco `$previous$` de `docs/sql/eut-technician-modalities-h2b-proposal-20261129.sql` antes de aplicar H2B1. Esse bloco foi usado como fonte exata do baseline `20261129000000`; não foi inventada uma projeção nova.
+- Consulta read-only em produção confirmou que a função pública atual contém o filtro E.164 e `service_modalities`, e que a RPC administrativa de alteração também contém `service_modalities`. A migração H2B1 já está registrada/aplicada no banco produtivo; nenhum SQL foi executado nesta inspeção.
+- A PR #595 adiciona o quarto baseline histórico, anterior a `20261129050039`. O replay local passa a conter **90 arquivos**: 86 migrations remotas e quatro etapas SQL manuais recuperadas. O workflow verifica a projeção H2B1 final.
+- Atualização paralela: a main avançou para `8807c573bfa959f2fbfeed886fc393f4ffea901c` após PR #597; a ficha pública e seu teste foram atualizados e o último READY documentado é `56848e3632` / `dpl_6H2RoUsTFPujhZAVKC1pnMdmav43`. Esta branch incorpora integralmente essa evolução sem sobrescrever os arquivos de perfil público.
+- Nenhum dado, DDL, migration ou repair foi executado em produção. Os quatro baselines continuam sem registro no histórico remoto e exigem backup restaurável e comparação integral antes da reconciliação.
+
+
+### Ajuste do gate local OTP — 29/11/2026
+
+- O `supabase start` concluiu o replay das **90 migrations locais** sem erro, incluindo os quatro baselines recuperados.
+- A execução parou somente na asserção SQL adicionada ao workflow: a delimitação dollar-quoted foi gravada como `DO $`/`END $` e gerou erro de sintaxe antes do bootstrap OTP.
+- Corrigido o delimitador para `$eut_check$`. Nenhuma migration ou SQL produtivo foi alterado; o teste OTP ainda precisa ser executado após esta correção.
+
+
+### Atualização paralela Admin V3.1 — PR #598 (29/11/2026)
+
+- A main avançou para `d9014a8d62af08af32a6305bf4223ed11dc26d05` com a correção V3.1 do diretório administrativo: fichas sem categoria ou serviço passam a ser filtradas antes da paginação, sem inferir especialidades, desabilitar cadastros ou alterar contatos.
+- Evidência read-only registrada pela PR: 505/505 fichas da projeção pública retornavam categorias/serviços vazios; 7/7 perfis elegíveis da tabela própria tinham ambos preenchidos. PR #598 foi integrada; CI/admin gate e Chromium local 390/768/1440 passaram. Homologação autenticada ainda está pendente e a correção não foi publicada.
+- Último Production READY registrado após #596: commit `56848e3632cb308b5095b95bea1ef40e31b6b614`, deployment `dpl_Fm8oREJajd42tcHNwpS2EMC4PEGC`. Não promover a main divergente nem declarar V3.1 em produção.
+- A PR #595 incorpora essa atualização sem sobrescrever os arquivos de diretório, testes ou ficha pública. Os bootstraps OTP/P0 foram ajustados para validar o esquema reconstruído e não recriar schemas/tabelas/RPCs já fornecidos pelas migrations. O P0 mantém apenas seed sintético idempotente de taxonomia.
+
+
+### Correção do fixture P0 para a taxonomia canônica — 29/11/2026
+
+- A leitura read-only do catálogo produtivo confirmou que `formatacao` pertence à categoria `software`, e que o serviço de Wi-Fi é `configuracao-wifi` na categoria `redes`. O fixture antigo usava `informatica`/`wifi`, valores de um catálogo simplificado e incompatíveis com o contrato canônico.
+- O teste local P0 foi ajustado para `software + formatacao` e `software/redes + formatacao/configuracao-wifi`. O bootstrap semeia somente esses slugs canônicos com `ON CONFLICT DO NOTHING`, sem criar categorias/tabelas artificiais nem alterar registros existentes.
+- A correção é exclusivamente de fixture local; nenhuma taxonomia, perfil ou dado produtivo foi alterado.
+
+
+### Correção do assert de schemas no bootstrap OTP — 29/11/2026
+
+- O replay das 90 migrations terminou sem erro e a asserção chegou ao bootstrap.
+- O bootstrap falhou porque usava `to_regclass()` para testar nomes de schemas; essa função procura relações, não namespaces. Corrigido para `to_regnamespace()`. As verificações de tabelas e RPCs permanecem inalteradas.
+- É uma correção exclusiva do teste local; não indica falha de migration nem alteração no Supabase produtivo.
+
+
+### Quinta dependência manual — slugs públicos de técnicos (29/11/2026)
+
+- O P0 confirmou que `public.technicians.public_slug` é NOT NULL em produção, mas não era criado por nenhuma das 86 migrations registradas.
+- A origem foi localizada em `docs/sql/eut-technician-public-slugs-20261110.sql`: gerador determinístico, trigger imutável após atribuição, backfill, índice único e constraint de formato. Consulta read-only confirmou esses objetos em produção.
+- A PR #595 adiciona o baseline `20261110050000`, depois do baseline IBGE e antes das migrations de catálogo público. O replay passa a ter **91 arquivos**: 86 migrations remotas e cinco etapas SQL manuais/intermediárias.
+- O P0 agora valida a função, trigger, índice e coluna de slug; nenhum perfil ou slug produtivo foi consultado ou alterado.
+- O OTP recebeu instrumentação local sem expor tokens: a próxima execução registrará apenas timestamps/booleans da janela de envio e da sessão GoTrue para identificar por que o JWT magiclink válido recebe HTTP 403. A regra de segurança não foi relaxada.
+
+
+### Correção dos dois gates funcionais — 29/11/2026
+
+- Diagnóstico OTP do último run: challenge presente, envio dentro da janela, sessão GoTrue existente e criada junto do AMR, token recente. A única condição falsa era `amr_after_sent`: o timestamp AMR em segundos foi arredondado para `20:46:08.000`, enquanto `recovery_sent_at` era `20:46:08.862`. O guard do SQL de proposta agora admite tolerância de 2 segundos antes do envio, mantendo o limite superior de duas horas e a janela de frescor de 15 min/+2 min. É ajuste da proposta/QA local, não aplicado em produção.
+- Diagnóstico P0: a primeira publicação e a releitura em nova sessão passaram; a segunda publicação falhou porque o fixture atualizado ainda enviava categoria antiga `informatica`. Corrigido para `software` e mantidos os serviços `formatacao`/`configuracao-wifi`. A mensagem de falha do teste agora inclui o corpo HTTP para diagnóstico.
+- Ambos aguardam nova execução; nenhum dado ou função produtiva foi alterado.
+
+
+### Sincronização do fingerprint de rollback OTP — 29/11/2026
+
+- OTP local passou após tolerância de 2s; P0 passou com a taxonomia canônica e o baseline de slugs.
+- O CI geral teve 1 falha entre 1.311 testes: o contrato comparou o novo corpo de `eut_attest_technician_email_otp()` com um fingerprint MD5 antigo no rollback.
+- O hash foi recalculado diretamente do corpo da função da proposta e conferido por SQL read-only: `88cdf9a36d55dfa8c55afcbcb574d48a`. Atualizado somente o fingerprint dessa função no rollback; os hashes das outras três funções e do trigger permaneceram intactos.
+- A próxima execução deve confirmar o contrato de rollback, OTP, P0 e CI no mesmo HEAD. Nenhum rollback ou SQL produtivo foi executado.
+
+
+### Conciliação de release e E2.1 paralelos — 29/11/2026
+
+- PR #599 / V3.1 foi integrada e publicada. Production READY: commit `57f17167cc4d7c9defb0167a77ac9d2c3ee72ac0`, deployment `dpl_2EDywyDpCATjRRwLi1Rm76NUBDBM`. Vercel confirmou aliases `www.encontreumtecnico.com.br`, `encontreumtecnico.com.br` e `encontreumtecnico-msolus.vercel.app`.
+- A branch `lovable-editor` está exatamente no mesmo SHA do Production READY #599. A sincronização Git está confirmada; o conector do editor visual não respondeu nesta sessão, portanto preview/editor UI permanece sem confirmação direta.
+- A main avançou para `3208b86cba5a333536532c29911e7c27c21972fc` via PR #601 (E2.1 readiness). A preparação de catálogo foi integrada, mas os novos grupos/serviços ainda não foram ativados nem publicados. A proposta continua dependente de reconciliação/backup e gates.
+- PR #602 tentou publicar a release isolada E2.1, mas o deployment `dpl_395i2yTaiY1bBpf7wuMNKLsowDFg` foi **CANCELED** por build step ignorado; não promoveu produção nem Lovable. A branch de release contém uma alteração adicional de JSON-LD ainda não publicada.
+- PR #600 permanece uma correção isolada de teste smoke; não duplicar nem misturar com esta migração.
+- Esta PR #595 incorpora a main #601 por merge normal e preserva os 93 arquivos próprios da reconciliação. Nenhum deployment foi disparado por esta integração.
+
+
 ## Correção de checkpoint — shell administrativo publicado (29/11/2026)
 
 A observação anterior de que o READY ainda envolvia o `AdminWorkspace` dentro do `PageShell` comercial está **superada** para a rota administrativa oficial.
@@ -409,6 +507,18 @@ Há **cinco frentes imediatas**: A1.9; homologação #616/#619; release #630; CR
 - **Em andamento:** #651 gate autenticado sobre 91 migrations descartáveis #595. [46354734499](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46354734499) falhou na fixture, não em operação real da UI. Diagnóstico [46355064187](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355064187), SHA `8db85757fb9b9293b6870536bd75835fc03404d3`, identificou seed de portal SQLSTATE P0001: técnico aprovado exige especialidade revisada; não remover guarda. Corrigida fixture com especialidade e serviço ativos do catálogo local, Curitiba/PR, HEAD `3f84e40ec70d9f5a662f7654c84e2585a0d28dca`. [Gate real](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355422687), [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355422676), [admin](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355422700) aguardando resultado. 12 caminhos, 5 runtime/regressão e 7 QA/documentação. Não afirmar homologação real do novo lote antes do PASS.
 - **Produção:** alias www confirmado READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, rollback V4.1 READY `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. Zero preview/deployment da #619 no SHA aprovado. Quota 402/24h da #630 ainda vigente; nenhum novo deploy/merge de release, sem contornar. 
 - **Restante:** 7 macro-rodadas e 14 frentes A1–A12/B1–B2 aguardam aceite integral, não são 14 implementações do zero; A1.9 #595 Draft/HOLD backup externo recuperável/paridade; #651 QA/merge pendentes; #619 preview/QA hospedada/publicação; #630 triagem/handoff; #616 áreas privadas; #555 Sheets privado Draft/inativo. Próximos recortes A2 edição de campos/categorias/localização e ID auditável agregado. Preservar geolocalização, WhatsApp, persistência e demais frentes; nenhuma alteração de LPs, SQL produtiva, Lovable/Max ou fila. 
+## Conciliação incremental A1.9 — 30/11/2026
+- **Feito:** Production READY V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` reconsultado; rollback V4.1 READY. A #595 em `f4d2e1d784aeccdad77622491bdde3154c8d941c` tinha 3/3 workflows SUCCESS (CI 46342187143, P0 46342187099, OTP 46342187149); 91 migrations locais, overlay preservado, 5.571 municípios conferidos segundo o registro anterior.
+- **Em andamento:** conciliação da própria branch #595 com a main `2a8ed2bed147121e5e9ce32735907a7a4498aa85` (35 commits desde a base comum), preservando os 93 arquivos próprios, os 29 arquivos independentes vindos da main e os adendos documentais de ambos os ramos sem apagar histórico. Novo HEAD precisa de CI automático próprio; resultados anteriores não se transferem ao novo SHA. Nenhum merge à main, deploy ou SQL produtivo.
+- **Pendente:** paridade integral de objetos/ACL/storage, backup externo efetivamente restaurável em ambiente isolado e procedimento autorizado antes de qualquer DDL/reparo remoto. QA autenticada de #616/#619, A2, persistência/releitura e release seletiva sobre READY. E2.2a documentou 0/5 famílias e 0/26 serviços, sem vínculos/cobertura comprovados; não ativar oferta fictícia. Preservar LP4 R8, quota Vercel e Lovable sem fila/Max. Não tratar este merge de branch como publicação.
+
+
+## Continuidade conciliada A1.9 — ECO-20261130-EUT595-GIT
+
+- **Feito / candidato Git:** conciliação da #595 de `decb002946b401b6b4a6b5453555c7321e5057f4` com main `38ad240d67de09deb625451c38d6400bbe4c6e18`. Único conflito no roteiro administrativo; união aditiva das duas versões, sem apagar histórico. As 93 mudanças próprias da trilha anterior e as 14 mudanças independentes da main foram preservadas; as migrations, scripts OTP/P0 e contratos de segurança não foram editados nesta intervenção. A #652 A3 e a evolução de triagem/catálogo são heranças da main, não novos escopos da #595.
+- **Validação de referência:** HEAD anterior #595 3/3 SUCCESS, replay isolado 91 migrations, P0/OTP e CI. Novo HEAD exige checks próprios. #619 5/5 e QA autenticada descartável; #630 9/9; #641 14/14. Produção V4.2a `689aaf980e4dfb636696f0859707bf333e62300d` / `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`, READY reconsultado. Nenhum merge à main, deploy, SQL, alteração de dados ou uso de Lovable.
+- **HOLD / próximo:** manter #595 Draft, confirmar replay/CI no SHA reconciliado; cotejar as definições divergentes e preservar a guarda de administrador bloqueado. Antes de qualquer intervenção produtiva, exigir backup lógico externo efetivamente restaurado em ambiente isolado, paridade de objetos/ACL/storage, autorização e procedimento auditado. E2.2 não ativa oferta sem cobertura comprovada. Não contornar quota nem promover main divergente.
+- **Retomada:** `ECO-20261130-EUT595-GIT` é um código de referência documental, não ID interno do chat. Ler este roteiro, AGENTS.md e PR #595; reconsultar refs/CI/produção e demais chats.
 
 
 **Atualização EUT-ADMIN360-20261130-A2-PR651:** [gate 46355422687](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355422687) chegou ao fluxo real 390 após corrigir fixture, três arquivamentos confirmados e auditados, três respostas/releituras de restauração confirmadas; falhou na asserção externa que esperava `admin_active=true`. O replay exato da migration `20261114040437_admin_technician_registry_additive_20261114.sql` mantém `admin_active=false` ao restaurar; proposta docs/sql restaura estado anterior. Registrar a discrepância como verificação adicional da A1.9, **sem declarar diferença produtiva nem aplicar SQL**. HEAD #651 `3fa454689bed8d39f4b5751448a87ef997db7202` ajusta a asserção ao replay, esclarece no recibo que restauração não é reativação de conta/contatos, e documenta semântica no README. [QA 46355774614](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355774614), [CI 46355774591](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355774591), [admin 46355774537](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46355774537). Status: em homologação, sem merge/publicação.
@@ -534,3 +644,21 @@ Código de referência para novo chat: `EUT-CONTINUIDADE-20261130-0233-GIT-97933
 - **Gates exatos 3/3 SUCCESS:** [CI](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367506) 243 arquivos / 1.407 testes, 22 no helper; [admin](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367520); [QA autenticada replay isolado](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/46361367474). Chromium 390/768/1440, 27 escritas auditadas em 12 lotes confirmados (9 archive, 9 restore, 3 import, 6 category); mesma referência exata por lote, cardinalidade por ator/sufixo e motivo completo, referências distintas, tentativa obsoleta sem escrita/evento; recusa anon/não-admin, ausência de retry, campos/modalidades intactos, duplicata sem escrita, logout, 0 overflow/externo. Replay fixado, descartável e destruído; não é QA hospedada. Preservadas #651/#652/#656/#657, #658 e demais frentes paralelas, nenhuma migração/PII real.
 - **Publicação:** alias www reconsultado após merge `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` — V4.2a READY `689aaf980e4dfb636696f0859707bf333e62300d`, rollback V4.1 READY `dpl_72PbMyseoJuxGSbUV7r8xCtMoS1L`. #630 registrou HTTP 402 retry-after 86400, janela ainda não expirada; zero deployments novos nesta rodada. #619 continua candidata administrativa autenticada local 5/5, não incorporar #663 indiscriminadamente nem promover a main divergente. Retomar preview seletivo e QA hospedada após liberação, coordenar #619/#630. #595 HOLD backup externo recuperável, paridade integral/ACL/storage e autorização; #616 áreas privadas, #555 Sheets desativada. Não usar Lovable/Max/fila, alterar plano Vercel/DNS, escrever dados reais ou executar SQL produtivo.
 - **Restante:** sete macro-rodadas/14 frentes ainda sem aceite integral; não são todas implementações inéditas. A1.8 encerrada; A1.9 bloqueada; A2 agora possui correlação persistida individual, ainda faltam lote durável/idempotência agregada, outros campos/especialidades/localidade; A3 busca sem acentos/filtros antes de paginação, ordenação global, QA dos modos; A4–A12/B1/B2. Manter triagem, geolocalização, WhatsApp, persistência e Sheets. Retomar pelo código desta seção, AGENTS.md, contrato unificado, HEADs e READY vigentes.
+
+
+### Sincronização Git A1.9 — 30/11/2026
+- Merge normal da main `b3d5b24c576f82253956068873e50bf9a709f30b` na candidata #595 `1821899af57126f50dc3c62fa240febb6eb62817`, sem rebase/force-push. As alterações da main foram incorporadas integralmente; a única sobreposição foi o roteiro administrativo, reconciliado por união aditiva dos blocos exclusivos dos dois lados.
+- Preservados os 85 arquivos de migrations históricas, os quatro arquivos de testes e os contratos/fixtures próprios da #595. Nenhuma migration foi executada, editada nesta sincronização ou aplicada ao Supabase.
+- A branch segue Draft/HOLD: CI deve ser reexecutada no novo SHA; backup externo restaurável e prova de restore, paridade integral de objetos/ACL/storage e plano autorizado continuam pré-requisitos para qualquer ação remota.
+
+
+### A1.9 — leitura read-only ampliada e evidência de backup (30/11/2026)
+- Supabase EUT `pqtzhctvjbfcunmrvxne`: `ACTIVE_HEALTHY`, PostgreSQL 17.11. Histórico remoto com **86 migrations**, latest `20261129063735`; cinco baselines ainda não constam no ledger: `20261110000000`, `20261110050000`, `20261111000000`, `20261111000001`, `20261129000000`.
+- Preflight SQL versionado `docs/sql/eut-admin-client-a19-readonly-preflight-20261129.sql`: **209/209 checks**, resultado `METADATA_PASS_ONLY`. As 75 tabelas de aplicação inventariadas em sete schemas têm RLS habilitado; não foram encontradas tabelas de aplicação sem RLS. Foram encontrados os 16/16 endpoints/funções esperados dos cinco baselines, os 8/8 triggers de controle/auditoria previstos ativos e as 10/10 policies específicas consultadas.
+- Catálogo IBGE: **5.571 linhas**; `eut_legacy_employer_management` e `eut_admin_management_log` com RLS habilitado. Nenhuma função `SECURITY DEFINER` dos schemas de aplicação foi encontrada sem `search_path` fixo.
+- Fingerprints de produção confirmados: `eut_admin_users_unified_360` MD5 `dcc84f415eb99c8778a696626790fef4` (24.514 chars), `eut_admin_technician_record_archive` MD5 `257920890a384a536d2d6f58ec07e3ef` (3.214 chars), `eut_guard_managed_employer` MD5 `8b387cbb5108a1cecb53c53cbd26e4de`, `eut_account_operational` MD5 `d347337cb2a9359fb3ac3fe0a85ce52e` e `eut_admin_legacy_action` MD5 `d0eb68608301f42ecd80228d262c940f`. Os dois endpoints administrativos principais correspondem exatamente aos corpos produtivos esperados, com owner `postgres`, `SECURITY DEFINER`, `search_path=pg_catalog`, sem execução anon e com execução authenticated.
+- Storage: **4 buckets / 7 policies**. `eut-technician-avatars` contém 2 objetos; os outros três buckets, incluindo `eut-legacy-media`, contêm 0. Os 2 avatares existentes não representam restauração do acervo histórico.
+- As funções de trigger em `eut_moderation`/`eut_migration` têm schema sem `USAGE` para anon/authenticated; o EXECUTE herdado do PUBLIC não torna esses triggers endpoints REST invocáveis. Os endpoints públicos identificados estão em schemas deliberadamente expostos e usam `search_path` fixo.
+- A Library ainda lista os arquivos WXR (35.398.989 bytes), media ZIP (113.808.220 bytes) e dump SQL (98.201.630 bytes), mas `files.materialize` foi recusado para os três com “no authorized raw-byte materialization path”. Portanto não há SHA-256, teste CRC/ZIP, restauração isolada nem prova de backup restaurável.
+- Esta rodada foi exclusivamente read-only no Supabase. Nenhuma migration, DDL, repair, seed, cron, escrita de dados ou alteração de Auth/RLS foi executada.
+- **Decisão A1.9:** avanço de paridade de metadados, ainda não é paridade integral nem backup/restore. #595 permanece Draft/HOLD até backup lógico externo restaurável, prova de restore isolado, comparação integral de ACL/objetos/Storage e rollout/rollback auditado. Não executar `db push` ou `migration repair` enquanto esses gates não forem comprovados.
