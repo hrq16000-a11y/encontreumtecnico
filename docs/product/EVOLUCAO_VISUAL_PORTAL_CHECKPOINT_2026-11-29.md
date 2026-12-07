@@ -548,6 +548,11 @@ Micro-rodada de conciliação, sem iniciar novas frentes. GitHub e Actions remot
 
 ---
 
+## Registro histórico preservado da candidata M2 #641 (30/11/2026 BRT)
+
+- A antiga #638, sobre `99fbbe326dbf08a5d0a92224baffacbfadb7b2d1`, foi encerrada sem merge e substituída pela #641; deployment `dpl_83AzAokzGmRSbNoV9U76mKgknfKM` CANCELED. O histórico do transporte original (base `e25c76ceb1e137877e21ee5b5502236b57f28a13` e tentativa HTTP 402/86400s no SHA `40b421a27969b3689d75e07d2619774b85aeb7c6`) permanece nos commits ancestrais/PR. Não é estado corrente.
+- Reconciliação normal de main `9793343460777288cd4aa1f318ffaa7c5ce562c9` na própria #641: os seis blobs técnicos do HEAD anteriormente aprovado `f58df66835cf7e64d7ea1a52a641b51e311e59cd` são preservados byte a byte, incluindo CSS cumulativo M1+M2. O checkpoint mais novo, #653/#658 e as frentes paralelas permanecem intactos; somente a divergência documental foi conciliada. CI deste novo merge requerido; a evidência 14/14 anterior vale para o SHA original. **Draft/HOLD: não integrar runtime M2 à main nem publicar sem preview hospedado e QA.** O merge de reconciliação não altera main/production. Sem release concorrente ou Lovable.
+
 ## Checkpoint executivo de continuidade — EUT-STATUS-20261130-GIT-97933434 (30/11/2026, BRT)
 
 ### Fonte de verdade conferida
@@ -724,3 +729,13 @@ Essas contagens são um snapshot da comparação com a main indicada, não instr
 ### Contagem executiva
 - Permanecem **7 macro-rodadas abertas**: R1 painéis/completude; R2 indicações; R3 dashboard/benefícios; R4 catálogo; R5 ampliação setorial; R6 SEO regional; R7 avaliações/valorização.
 - P2 e P3 têm implementação candidata e CI verde, mas não estão na main nem operacionais em produção. R2/R3 não podem ser contadas como concluídas até a sequência #595 → #664 → #666, migration aprovada/aplicada, homologação e release.
+
+
+## Preview V4.5-M2 — 30/11/2026
+
+- A branch está 15 commits à frente e 2 commits atrás da main; os dois commits da main são somente documentação (`docs/AGENTS.md` e checkpoint de continuidade), sem sobreposição com os nove arquivos de runtime/teste da PR.
+- CI do HEAD `5420bbab802e3649d7709364fe31678b6007eb5d`: 14 workflows SUCCESS, incluindo privacidade do contato, perfil público, busca/localidade, acessibilidade, motion e CI.
+- O projeto Vercel oficial `encontreumtecnico` está conectado ao repositório `hrq16000-a11y/encontreumtecnico`, com domínio de produção e baseline READY `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe` (SHA `689aaf980e4dfb636696f0859707bf333e62300d`).
+- O commit anterior da branch foi cancelado pelo Ignore Build Step porque a mensagem `feat(motion): ...` não usa o prefixo permitido. O contrato do projeto é permitir build apenas quando o subject começa com `release:` ou `[publish]`.
+- Esta atualização documental usa o prefixo `[publish]` exclusivamente para solicitar **preview de branch**, não promoção a Production. A prévia é protegida por SSO; nenhum alias/domínio de produção, DNS, banco ou dado será alterado.
+- **Gate após o push:** aguardar deployment preview READY no SHA deste commit, inspecionar a página pública de perfil e o card de busca nos viewports 390/768/1440, teclado/foco e reduced-motion. Não marcar a PR como concluída sem o preview.

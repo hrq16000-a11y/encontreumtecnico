@@ -1,3 +1,9 @@
+## 2026-11-30 — V4.5-M2 reconciliada sobre main atual
+
+- Transportado seletivamente o delta M2 dos cartões públicos e perfis para branch baseada em `e25c76ceb1e137877e21ee5b5502236b57f28a13`, preservando o estado mais recente de main e a documentação concorrente.
+- Alterações limitadas aos três componentes/estilos públicos; nenhum dado, contrato de busca, SEO/SSR, funil, banco, dependência ou LP congelada foi alterado.
+- CI e QA visual do novo SHA ainda são gates; a versão anterior da candidata teve deployment Vercel CANCELED. Não declarar merge, preview ou publicação.
+
 # Skill usage changelog
 
 ## 2026-11-30 — Emil + Reanimate / V4.5-M1
@@ -32,3 +38,9 @@
 - Verificação: `bun run test` → 183 arquivos, 929 testes aprovados, 75,11s. Observabilidade existente: último sinal `build OK`. Sem build manual, dados reais enviados ou publicação.
 - Root AGENTS acima do orçamento: instruções existentes preservadas; referência complementar em `docs/AGENTS.md`, vinculação no root depende de espaço autorizado.
 - GitHub: HEAD público consultado; commit/push e sincronização do documento não confirmados.
+
+## 2026-11-30 — M2 reconciliada / bloqueio Vercel registrado
+
+- PR #638 encerrada sem merge; PR #641 é a candidata única M2, baseada diretamente na main atual. Sem implementação concorrente ou alteração de dados.
+- 12 gates específicos SUCCESS; CI geral ainda em andamento no SHA consultado.
+- Preview anterior CANCELED pelo Ignored Build Step; tentativa seguinte bloqueada por HTTP 402 api-deployments-free-per-day (retry 86400s). Sem preview READY, QA visual pendente e produção V4.2a preservada.

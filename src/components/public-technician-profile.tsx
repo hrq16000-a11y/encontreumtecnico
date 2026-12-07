@@ -153,9 +153,9 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
               </div>
               <p className="mt-4 max-w-xl text-sm leading-5 text-white/80">Conte o que aconteceu. Não precisa saber o nome técnico do serviço.</p>
               <div className="mt-3 grid w-full gap-2 sm:flex sm:flex-wrap">
-                <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })}
-                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[transform,background-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
-                  Descrever meu problema <ArrowUpRight aria-hidden="true" className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none" />
+                <button type="button" data-eut-profile-motion="action" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })}
+                  className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-glow px-5 text-sm font-extrabold text-brand-navy shadow-lg shadow-black/15 transition-[background-color,box-shadow] duration-200 hover:bg-white hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transform-none motion-reduce:transition-none">
+                  Descrever meu problema <ArrowUpRight aria-hidden="true" data-eut-profile-motion-arrow className="h-4 w-4 motion-reduce:transform-none motion-reduce:transition-none" />
                 </button>
                 <a href="#servicos"
                   className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-reduce:transition-none">
@@ -210,17 +210,17 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
             ...(operations ? [{ href: "#condicoes", label: "Condições", icon: Navigation }] : []),
             { href: "#sobre", label: "Sobre", icon: BadgeInfo },
           ]).map(({ href, label, icon: Icon }) => (
-            <a key={href} href={href} className="group flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 sm:min-h-16 sm:gap-2.5 sm:rounded-2xl sm:py-3 text-sm font-bold text-foreground shadow-sm transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
+            <a key={href} href={href} className="group flex min-h-12 items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 sm:min-h-16 sm:gap-2.5 sm:rounded-2xl sm:py-3 text-sm font-bold text-foreground shadow-sm transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none sm:px-4">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-9 sm:w-9 sm:rounded-xl"><Icon aria-hidden="true" className="h-[18px] w-[18px]" /></span>
               <span className="min-w-0 flex-1 break-words">{label}</span>
-              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-primary/60 transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none md:block" />
+              <ArrowRight aria-hidden="true" className="hidden h-4 w-4 shrink-0 text-primary/60 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:duration-150 md:block" />
             </a>
           ))}
         </nav>
 
         <div className="mt-7 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-6">
-            <section id="especialidades" aria-labelledby="titulo-areas" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
+            <section id="especialidades" data-eut-profile-motion="section" aria-labelledby="titulo-areas" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><BriefcaseBusiness className="h-5 w-5" aria-hidden="true" /></span>
                 <div><p className="text-xs font-bold uppercase tracking-[.17em] text-primary">Áreas de atuação</p><h2 id="titulo-areas" className="mt-1 text-xl font-bold text-card-foreground sm:text-2xl">Especialidades informadas</h2></div>
@@ -241,7 +241,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                 }) : <p className="text-sm text-muted-foreground">Ainda não há especialidades informadas neste perfil.</p>}
               </div>
             </section>
-            <section id="servicos" aria-labelledby="titulo-servicos" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
+            <section id="servicos" data-eut-profile-motion="section" aria-labelledby="titulo-servicos" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Wrench className="h-5 w-5" aria-hidden="true" /></span>
                 <div><p className="text-xs font-bold uppercase tracking-[.17em] text-primary">O que este profissional informa realizar</p><h2 id="titulo-servicos" className="mt-1 text-xl font-bold text-card-foreground sm:text-2xl">Serviços disponíveis no perfil</h2></div>
@@ -268,10 +268,11 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                       <button type="button"
                         onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name, service: label })}
                         aria-label={`Solicitar atendimento para ${label}`}
-                        className="group flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 p-3.5 text-left text-sm font-medium leading-5 text-foreground transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
+                        data-eut-profile-motion="service"
+                        className="group flex min-h-16 w-full items-center gap-3 rounded-xl border border-border bg-accent/40 p-3.5 text-left text-sm font-medium leading-5 text-foreground transition-[border-color,background-color] duration-200 hover:border-primary/30 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transform-none motion-reduce:transition-none">
                         <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1 break-words">{label}</span>
-                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary">Pedir <ArrowUpRight aria-hidden="true" className="h-4 w-4" /></span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary">Pedir <ArrowUpRight aria-hidden="true" data-eut-profile-motion-arrow className="h-4 w-4" /></span>
                       </button>
                         </li>)}
                       </ul>
@@ -287,7 +288,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
               ) : <p className="mt-4 text-sm text-muted-foreground">Os serviços específicos ainda não foram detalhados.</p>}
               <p className="mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">Selecione um serviço para descrevê-lo no atendimento seguro, sem liberar telefone. Os serviços são declarados pelo profissional; confirme os detalhes antes de contratar.</p>
             </section>
-            <section id="atendimento" aria-labelledby="titulo-atendimento"
+            <section id="atendimento" data-eut-profile-motion="section" aria-labelledby="titulo-atendimento"
               className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -340,7 +341,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                 </Link>
               </div>
             </section>
-            {operations && <section id="condicoes" aria-labelledby="titulo-condicoes"
+            {operations && <section id="condicoes" data-eut-profile-motion="section" aria-labelledby="titulo-condicoes"
               className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Navigation className="h-5 w-5" aria-hidden="true" /></span>
@@ -361,7 +362,7 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
               </dl>
               <p className="mt-5 border-t border-border pt-4 text-xs leading-5 text-muted-foreground">São condições informadas pelo profissional, sem verificação de posse, escala, prazo ou distância pela plataforma. Confirme agenda, rota e orçamento antes do serviço. A taxa de acesso ao contato do portal é independente dos valores de deslocamento.</p>
             </section>}
-            <section id="sobre" aria-labelledby="titulo-sobre" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
+            <section id="sobre" data-eut-profile-motion="section" aria-labelledby="titulo-sobre" className="eut-card-lift scroll-mt-24 rounded-[24px] border border-border bg-card p-6 shadow-sm sm:p-8">
               <div className="flex items-start gap-3">
                 <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><BadgeInfo className="h-5 w-5" aria-hidden="true" /></span>
                 <div><p className="text-xs font-bold uppercase tracking-[.17em] text-primary">Apresentação pessoal</p><h2 id="titulo-sobre" className="mt-1 text-xl font-bold text-card-foreground sm:text-2xl">Sobre o profissional</h2></div>
@@ -425,8 +426,8 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
                 <p className="mt-2 text-sm leading-6 text-white/85">Descreva sua necessidade para organizar o pedido com segurança.</p>
               </div>
               <div className="space-y-3 p-5">
-                <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center text-sm font-bold text-primary-foreground shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-                  Descrever meu problema <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <button type="button" data-eut-profile-motion="action" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-center text-sm font-bold text-primary-foreground shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  Descrever meu problema <ArrowRight data-eut-profile-motion-arrow className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-accent/50 px-4 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   Registrar pedido na minha conta <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -442,8 +443,8 @@ export function PublicTechnicianProfile({ technician: t, links }: { technician: 
       </div>
 
       <nav aria-label="Ações rápidas deste técnico" className="fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-2xl border border-border bg-background/95 p-2 shadow-[0_12px_44px_-16px_rgba(7,28,57,.45)] backdrop-blur-xl lg:hidden">
-        <button type="button" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 min-w-0 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-primary px-2 text-center text-xs font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm">
-          <MessageSquareText className="h-4 w-4 shrink-0" aria-hidden="true" /> Descrever problema
+        <button type="button" data-eut-profile-motion="mobile-action" aria-haspopup="dialog" onClick={() => openFreeHelp({ mode: "direct", technicianId: t.id, technicianName: t.display_name })} className="inline-flex min-h-12 min-w-0 flex-[1.5] items-center justify-center gap-2 rounded-xl bg-primary px-2 text-center text-xs font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm">
+          <MessageSquareText data-eut-profile-motion-icon className="h-4 w-4 shrink-0" aria-hidden="true" /> Descrever problema
         </button>
         <Link to="/area-cliente" search={{ tecnico: t.id }} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border border-primary/25 bg-accent px-2 text-center text-xs font-bold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-sm">
           <LockKeyhole className="h-4 w-4 shrink-0" aria-hidden="true" /> Minha conta
