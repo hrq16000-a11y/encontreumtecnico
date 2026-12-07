@@ -19,6 +19,10 @@ describe("importação real de técnicos sem dados inventados", () => {
     expect(() => prepareTechnicianCsv("nome;categoria\nEmpresa;categoria inventada", categories)).toThrow(/categoria/);
     expect(() => prepareTechnicianCsv("nome;cidade\nEmpresa;Curitiba\nNome", categories)).toThrow(/colunas/);
   });
+  it("bloqueia contatos repetidos no mesmo arquivo sem expor os números", () => {
+    const csv = "nome;telefone\nTécnico Um;(41) 99999-9999\nTécnico Dois;+55 41 99999-9999";
+    expect(() => prepareTechnicianCsv(csv, categories)).toThrow("Linha 3: contato repetido na linha 2");
+  });
   it("aceita cidade/UF e lotes grandes sem inventar município IBGE", () => {
     const header = "nome;cidade;telefone";
     const body = Array.from({ length: 5_000 }, (_, index) =>

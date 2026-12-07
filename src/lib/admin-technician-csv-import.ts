@@ -86,6 +86,7 @@ export function prepareTechnicianCsv(text: string, activeCategories: readonly { 
     [cleanHeader(category.label), category.slug],
   ]));
   const fingerprint = stableFileKey(text);
+  const contactLines = new Map<string, number>();
   return rows.map((row, index) => {
     if (row.length !== headers.length) throw new Error(`Linha ${index + 2}: quantidade de colunas diferente do cabeçalho.`);
     const displayName = row[nameIndex]?.trim().replace(/\s+/g, " ") ?? "";
@@ -105,6 +106,11 @@ export function prepareTechnicianCsv(text: string, activeCategories: readonly { 
     const phone = lookup(row, ["telefone", "celular", "phone"]);
     const phoneE164 = phone ? normalizeBrazilPhoneE164(phone) : null;
     if (phone && !phoneE164) throw new Error(`Linha ${index + 2}: telefone inválido.`);
+    if (phoneE164) {
+      const previous = contactLines.get(phoneE164);
+      if (previous !== undefined) throw new Error(`Linha ${index + 2}: contato repetido na linha ${previous}. Confira as fichas antes de importar.`);
+      contactLines.set(phoneE164, index + 2);
+    }
     const ddd = lookup(row, ["ddd"]) || (phoneE164 ? phoneE164.slice(3, 5) : null);
     if (ddd && !/^[1-9][0-9]$/.test(ddd)) throw new Error(`Linha ${index + 2}: DDD inválido.`);
     const ibge = lookup(row, ["ibge", "cidade_ibge_id", "municipio_ibge"]);
