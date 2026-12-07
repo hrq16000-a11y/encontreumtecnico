@@ -69,3 +69,34 @@ Seis rodadas de **fechamento deste recorte**, com micro-rodadas curtas conforme 
 - [ ] CI, teste isolado Auth/RLS, QA hospedada autorizada em 390/768/1440, fluxo E2E real sem usar PII em QA, persistência, rate/contato pago, rollback e Production READY exato com smoke/monitoramento. Somente após comprovação declarar 100%.
 
 **Resultado desta rodada:** documentação e lista preparada. Nenhum técnico, cliente, role, pagamento, tabela, SQL, conta, credencial ou runtime alterado. Nenhum lote foi importado nem disponibilizado em produção. Não alegar 100% operacional até completar gates. Link para [contrato unificado](CONTRATO_GESTAO_UNIFICADA_TECNICOS_2026-11-14.md), [checkpoint Admin 360](ADMIN_360_RELEASE_CHECKPOINT_2026-11-29.md), [cadastro e gestão](../product/CADASTRO_UNIFICADO_E_GESTAO_OPERACIONAL_2026-11-19.md) e [navegação dos painéis](../product/NAVEGACAO_PAINEL_CLIENTE_PRESTADOR_2026-11-29.md).
+
+
+## 8. Checkpoint de sanitização R1 — 07/12/2026
+Referência de continuidade: **EUT-FILA-ZERO-R1-20261207-052CDAB7**. Main observada `fe66b61439f8cf64b6fd0833116b0560d0e4ab3a`; Production READY `12fd7f38f3ca943810253ceb04424444f812fb20`, deployment `dpl_7XxRjmfpk3gJkHK1f9vcRMqwHekC`.
+
+### Entregas e fila Git
+- PR #493 (habilitação padrão) e #484 (ficha rápida/página inválida): encerradas por equivalência funcional e testes encontrados nas duas árvores, sem apagar branches ou rebaixar critérios.
+- As nove PRs abaixo foram encerradas como histórico de releases já incorporadas à produção. Comparação de cada HEAD com o READY confirmou merge-base igual ao HEAD e zero commits exclusivos. Encerramento documental, **não** declaração de resolução de todas as pendências abertas nos respectivos textos; preservar histórico, artefatos e rollback. Nenhuma exclusão de branches.
+
+| PR | HEAD | READY à frente | Exclusivos da candidata |
+|---|---|---:|---:|
+| #569 | `cee584a61c20ab4283b04db1a122d84c14c2e586` | 34 | 0 |
+| #565 | `9f6dd831f47f6910b4cfbc0425df0186acb59fab` | 35 | 0 |
+| #557 | `c1be4a73ac7cebef25d71edf84ab4b3145cb128c` | 40 | 0 |
+| #509 | `e4909e8f219e807da297a97489638cbdf2de8205` | 85 | 0 |
+| #507 | `f6400664f3a36d11b54a474e844514bc834d0a51` | 86 | 0 |
+| #505 | `4e99b0efb394daef70ece59b8eb8dcc7b08f5c45` | 88 | 0 |
+| #504 | `eaa686109481b1908d87ae4aaf32564f96d4149a` | 90 | 0 |
+| #500 | `cef4783ba73e087a7d3997d7814200b80f18f366` | 92 | 0 |
+| #446 | `9d51076ca7a07d3a08d73bcb9328f9b2704e1329` | 118 | 0 |
+
+Fila observada após saneamento: **44 → 33 PRs abertas** (34 → 29 drafts; 11 encerramentos). Restam quatro não-drafts: #619 Admin 360, #616 áreas privadas, #630 triagem/handoff, #391 documentação. Inventário antes desta PR exclusivamente documental; não contabilizá-la como passivo funcional.
+
+### #619 — candidato seletivo
+- HEAD definitivo `052cdab7e4a440468388fd7bbe9e8feaba335c40`, árvore `f047c7f6710d6fb8ba924ec3e91fa61df564cd24`, reconciliada sem conflito sobre o READY acima. 4/4 workflows SUCCESS: CI [47890321744](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/47890321744), controle admin [47890321686](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/47890321686), lote autenticado [47890321670](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/47890321670), diretório autenticado [47890321713](https://github.com/hrq16000-a11y/encontreumtecnico/actions/runs/47890321713). A árvore idêntica anterior passou 1.242 testes/221 arquivos e provas de autenticação isolada em 390/768/1440, 12 escritas locais auditadas, negativas, reread UUID, cursor, logout. Não repetir CI já aprovado sem mudança de SHA/árvore ou regressão específica.
+- Preview protegido READY `dpl_2V3hHADBFUg7pgjAbZ4rDRm5M25a`, [preview](https://encontreumtecnico-7jngptj7w-msolus.vercel.app/admin). HTTP 200 e noindex/nofollow de /admin e /admin/usuarios; acesso Vercel pelo browser confirmado, mas a autenticação administrativa EUT não foi concluída (conexão da sessão interrompida). Não considerar smoke HTTP como QA funcional autenticada. Sem escrita remota. **HOLD produção**, PR aberta, rollback READY preservado. Não promover main divergente.
+
+### Continuidade
+1. R1: homologar sessão administrativa EUT autorizada, sem exigir envio de credenciais por chat e sem operações destrutivas; confirmar SHA/alias/rollback antes de publicação seletiva #619. Não criar outra candidata administrativa idêntica.
+2. R2: preparar a conciliação da lista já extraída sem inserir PII no Git; 32 candidatos, quatro a conferir, 18 históricos a reconfirmar. Verificar o importador e definição de identidade/papel existentes; nenhuma escrita produtiva antes de aceite auditado.
+3. R3–R6: manter o roteiro acima. Registrar evidências verificáveis de cada avanço e evitar migrar/alterar dados, RLS, contas ou LPs congeladas sem as autorizações específicas. Separar pendências Git e dependências de homologação/produção. Sem Lovable/Max.
