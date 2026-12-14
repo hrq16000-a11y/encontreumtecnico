@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GUIDE_PATHS } from "@/lib/public-guides";
@@ -335,7 +336,8 @@ describe("dedicated SSR SEO Vitest suites (isolated CI regression)", () => {
       "src/routes/public-seo-routes.test.tsx",
       "src/components/public-technician-profile.test.tsx",
     ];
-    const check = spawnSync("bunx", ["vitest", "run", ...files], {
+    const vitestCli = resolve(process.cwd(), "node_modules/vitest/vitest.mjs");
+    const check = spawnSync(process.execPath, [vitestCli, "run", ...files], {
       cwd: process.cwd(), encoding: "utf8", timeout: 90_000,
       maxBuffer: 4 * 1024 * 1024,
     });
