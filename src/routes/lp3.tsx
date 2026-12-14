@@ -11,7 +11,7 @@ import { HomeCommunityInvite } from "@/components/lp3/home-community-invite";
 import { HomeTechnicianJoin } from "@/components/lp3/home-technician-join";
 import { ProblemAssistant } from "@/components/lp3/problem-assistant";
 import { safeNeighborhood } from "@/lib/location-labels";
-import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { useServiceLocality } from "@/hooks/use-service-locality";
 import { readUiTextDraft, saveUiTextDraft } from "@/lib/unsent-ui-draft";
 import { SearchableChoice } from "@/components/lp3/ui/searchable-choice";
 import { SearchMunicipalityChoice } from "@/components/lp3/search-municipality-choice";
@@ -146,7 +146,7 @@ function HomePage() {
     if (!draftReady) return;
     saveUiTextDraft("lp3-home", { specialty, city, uf: locationUf, neighborhood: locationNeighborhood, source: locationSource });
   }, [draftReady, specialty, city, locationUf, locationNeighborhood, locationSource]);
-  const { area: suggestedRegion } = useRegionalSuggestion();
+  const { area: suggestedRegion } = useServiceLocality();
   useEffect(() => {
     // The user may edit while the lookup is pending; never override typed city.
     if (!draftReady || !suggestedRegion || city.trim() || cityEditedByUser.current) return;
