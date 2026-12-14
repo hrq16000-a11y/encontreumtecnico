@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { exactMunicipality, readServiceLocality, rememberServiceLocality } from "./service-locality";
+import { exactMunicipality, readServiceLocality, rememberServiceLocality, resolveCanonicalServiceLocality } from "./service-locality";
 const catalog = [
   {id:4106902,name:"Curitiba",uf:"PR"},
   {id:4205407,name:"Florianópolis",uf:"SC"},
@@ -18,6 +18,13 @@ describe("Contrato universal de localidade", () => {
     expect(exactMunicipality(catalog,"Bom Jesus")).toBeNull();
     expect(exactMunicipality(catalog,"Bom Jesus/RS")).toEqual(catalog[4]);
     expect(exactMunicipality(catalog,"Flori")).toBeNull();
+  });
+  it("só expõe GeoIP depois de validar cidade e UF no catálogo oficial", () => {
+    const area = {city:"Curitiba",uf:"PR",neighborhood:"Centro",source:"ip" as const};
+    expect(resolveCanonicalServiceLocality(area,catalog)).toEqual({...area,neighborhood:""});
+    expect(resolveCanonicalServiceLocality({...area,uf:"SP"},catalog)).toBeNull();
+    expect(resolveCanonicalServiceLocality({...area,city:"Bom Jesus",uf:"RS"},catalog))
+      .toEqual({city:"Bom Jesus",uf:"RS",neighborhood:"",source:"ip"});
   });
   it("mantém escolha explícita em sessão, sem IP aproximado nem coordenadas, com TTL", () => {
     expect(rememberServiceLocality({city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"},sessionStorage,1000)).toBe(false);
