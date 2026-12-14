@@ -77,6 +77,8 @@ describe("GPS informa município, mas nunca inventa bairro", () => {
     expect(home).not.toContain("CustomerLocationButton");
     expect(home).not.toContain("Município sugerido por IP");
     expect(tech).toContain('purpose="technician"');
+    expect(tech).toContain("resolveCanonicalServiceLocality(rawRegionalHint, regionalHintCities)");
+    expect(tech).toContain("useMunicipalities(rawRegionalHint?.uf ?? \"\")");
     expect(tech).toContain("previewTechnicianAreaSuggestion(current, area, source)");
     expect(tech).toContain("if (requiresConfirmation &&");
     expect(tech).toContain("updateRegistration(next);");
