@@ -2,20 +2,20 @@ import type { RegionalSuggestion } from "./regional-suggestion";
 
 const TIMEOUT_MS=2500;
 type CoreConfig=Readonly<{
-  enabled?:string;
-  origin?:string;
-  token?:string;
-  bypass?:string;
+  enabled:string|undefined;
+  origin:string|undefined;
+  token:string|undefined;
+  bypass:string|undefined;
 }>;
 type CoreResponse=Record<string,unknown>;
 const record=(value:unknown):value is CoreResponse=>!!value&&typeof value==="object"&&!Array.isArray(value);
 
 function configFromEnv(env:NodeJS.ProcessEnv):CoreConfig{
   return {
-    enabled:env.CORE_LOCATION_ENABLED,
-    origin:env.CORE_API_ORIGIN,
-    token:env.CORE_PORTAL_TOKEN,
-    bypass:env.CORE_API_BYPASS,
+    enabled:env["CORE_LOCATION_ENABLED"],
+    origin:env["CORE_API_ORIGIN"],
+    token:env["CORE_PORTAL_TOKEN"],
+    bypass:env["CORE_API_BYPASS"],
   };
 }
 
@@ -66,11 +66,12 @@ export async function resolveCoreRegionalMunicipality(
   const state=uf.trim().toUpperCase();
   if(!/^[A-Z]{2}$/.test(state)||city.trim().length<2)return null;
   const data=await requestCore(city,state,fetcher,env);
-  if(!record(data)||data.apiVersion!=="v1"||data.schemaVersion!==1||
-    data.portal!=="encontre-um-tecnico"||data.source!=="IBGE"||!record(data.municipality))return null;
-  const id=Number(data.municipality.id);
-  const canonicalCity=typeof data.municipality.city==="string"?data.municipality.city.trim():"";
-  const canonicalUF=typeof data.municipality.state==="string"?data.municipality.state.toUpperCase():"";
+  if(!record(data)||data["apiVersion"]!=="v1"||data["schemaVersion"]!==1||
+    data["portal"]!=="encontre-um-tecnico"||data["source"]!=="IBGE"||!record(data["municipality"]))return null;
+  const municipality=data["municipality"];
+  const id=Number(municipality["id"]);
+  const canonicalCity=typeof municipality["city"]==="string"?municipality["city"].trim():"";
+  const canonicalUF=typeof municipality["state"]==="string"?municipality["state"].toUpperCase():"";
   if(!Number.isSafeInteger(id)||id<1000000||id>9999999||!canonicalCity||canonicalUF!==state)return null;
   return {id,city:canonicalCity,state:canonicalUF};
 }
