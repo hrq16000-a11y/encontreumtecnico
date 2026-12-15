@@ -1,86 +1,62 @@
-import type { RegionalSuggestion } from "./regional-suggestion";
+import {describe,expect,it,vi} from "vitest";
+import {resolveCoreRegionalMunicipality,resolveCoreRegionalSuggestion} from "./core-location.server";
 
-const TIMEOUT_MS=2500;
-type CoreConfig=Readonly<{
-  enabled?:string;
-  origin?:string;
-  token?:string;
-  bypass?:string;
-}>;
-type CoreResponse=Record<string,unknown>;
-const record=(value:unknown):value is CoreResponse=>!!value&&typeof value==="object"&&!Array.isArray(value);
+const env={
+  CORE_LOCATION_ENABLED:"true",
+  CORE_API_ORIGIN:"https://ecosistema-servicos-core.vercel.app",
+  CORE_PORTAL_TOKEN:"d".repeat(48),
+  CORE_API_BYPASS:"e".repeat(32),
+};
+const municipality={id:4106902,city:"Curitiba",state:"PR"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
+  status,headers:{"content-type":"application/json"},
+});
 
-function configFromEnv(env:NodeJS.ProcessEnv):CoreConfig{
-  return {
-    enabled:env.CORE_LOCATION_ENABLED,
-    origin:env.CORE_API_ORIGIN,
-    token:env.CORE_PORTAL_TOKEN,
-    bypass:env.CORE_API_BYPASS,
-  };
-}
+describe("Encontre um Técnico shared core location",()=>{
+  it("keeps local resolution when disabled",async()=>{
+    const fetcher=vi.fn<typeof fetch>();
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,{
+      ...env,CORE_LOCATION_ENABLED:"false",
+    })).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 
-function resolveOrigin(config:CoreConfig):URL|null{
-  if(config.enabled!=="true"||!config.origin||!config.token)return null;
-  try{
-    const url=new URL(config.origin);
-    if(url.protocol!=="https:"||url.username||url.password||url.pathname!=="/"||url.search||url.hash)return null;
-    return url;
-  }catch{return null;}
-}
-
-async function requestCore(
-  city:string,
-  uf:string,
-  fetcher:typeof fetch,
-  env:NodeJS.ProcessEnv,
-):Promise<unknown|null>{
-  const config=configFromEnv(env);
-  const origin=resolveOrigin(config);
-  if(!origin)return null;
-  const params=new URLSearchParams({city,uf});
-  const headers:Record<string,string>={
-    Authorization:"Bearer "+config.token,
-    Accept:"application/json",
-  };
-  if(config.bypass)headers["x-vercel-protection-bypass"]=config.bypass;
-  try{
-    const response=await fetcher(new URL("/api/v1/location?"+params.toString(),origin),{
-      method:"GET",
-      headers,
-      redirect:"error",
-      cache:"no-store",
-      signal:AbortSignal.timeout(TIMEOUT_MS),
+  it("resolves only city/UF through the authenticated portal connector",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({
+      apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",municipality,
+    }));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toEqual(municipality);
+    const call=fetcher.mock.calls[0];
+    expect(call).toBeDefined();
+    const [url,options]=call!;
+    expect(String(url)).toBe("https://ecosistema-servicos-core.vercel.app/api/v1/location?city=Curitiba&uf=PR");
+    expect(options?.method).toBe("GET");
+    expect(options?.headers).toMatchObject({
+      Authorization:"Bearer "+env.CORE_PORTAL_TOKEN,
+      "x-vercel-protection-bypass":env.CORE_API_BYPASS,
     });
-    if(!response.ok)return null;
-    return await response.json();
-  }catch{return null;}
-}
+    expect(options?.body).toBeUndefined();
+  });
 
-/** Returns canonical municipality metadata only; no IP, GPS coordinates or customer data. */
-export async function resolveCoreRegionalMunicipality(
-  city:string,
-  uf:string,
-  fetcher:typeof fetch=fetch,
-  env:NodeJS.ProcessEnv=process.env,
-):Promise<{id:number;city:string;state:string}|null>{
-  const state=uf.trim().toUpperCase();
-  if(!/^[A-Z]{2}$/.test(state)||city.trim().length<2)return null;
-  const data=await requestCore(city,state,fetcher,env);
-  if(!record(data)||data.apiVersion!=="v1"||data.schemaVersion!==1||
-    data.portal!=="encontre-um-tecnico"||data.source!=="IBGE"||!record(data.municipality))return null;
-  const id=Number(data.municipality.id);
-  const canonicalCity=typeof data.municipality.city==="string"?data.municipality.city.trim():"";
-  const canonicalUF=typeof data.municipality.state==="string"?data.municipality.state.toUpperCase():"";
-  if(!Number.isSafeInteger(id)||id<1000000||id>9999999||!canonicalCity||canonicalUF!==state)return null;
-  return {id,city:canonicalCity,state:canonicalUF};
-}
+  it("rejects a response from another portal or a mismatched municipality",async()=>{
+    const fetcher=vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply({apiVersion:"v1",schemaVersion:1,portal:"0web",source:"IBGE",municipality}))
+      .mockResolvedValueOnce(reply({apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",municipality:{...municipality,state:"SP"}}));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+  });
 
-/** Adapts the shared canonical result to the portal's existing locality contract. */
-export async function resolveCoreRegionalSuggestion(
-  hint:RegionalSuggestion,
-  fetcher:typeof fetch=fetch,
-  env:NodeJS.ProcessEnv=process.env,
-):Promise<RegionalSuggestion|null>{
-  const municipality=await resolveCoreRegionalMunicipality(hint.city,hint.uf,fetcher,env);
-  return municipality?{...hint,city:municipality.city,uf:municipality.state,neighborhood:""}:null;
-}
+  it("preserves the portal's existing suggestion contract",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({
+      apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",municipality,
+    }));
+    expect(await resolveCoreRegionalSuggestion({
+      city:"Curitiba",uf:"PR",neighborhood:"Centro",source:"ip",
+    },fetcher,env)).toEqual({city:"Curitiba",uf:"PR",neighborhood:"",source:"ip"});
+  });
+
+  it("falls back locally when the central API is unavailable",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+  });
+});
