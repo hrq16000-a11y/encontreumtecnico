@@ -67,8 +67,10 @@ export async function resolveCoreRegionalMunicipality(
   if(!/^[A-Z]{2}$/.test(state)||city.trim().length<2)return null;
   const data=await requestCore(city,state,fetcher,env);
   if(!record(data)||data["apiVersion"]!=="v1"||data["schemaVersion"]!==1||
-    data["portal"]!=="encontre-um-tecnico"||data["source"]!=="IBGE"||!record(data["municipality"]))return null;
-  const municipality=data["municipality"];
+    data["portal"]!=="encontre-um-tecnico"||data["source"]!=="IBGE")return null;
+  const rawMunicipality=data["municipality"];
+  if(!record(rawMunicipality))return null;
+  const municipality=rawMunicipality;
   const id=Number(municipality["id"]);
   const canonicalCity=typeof municipality["city"]==="string"?municipality["city"].trim():"";
   const canonicalUF=typeof municipality["state"]==="string"?municipality["state"].toUpperCase():"";
