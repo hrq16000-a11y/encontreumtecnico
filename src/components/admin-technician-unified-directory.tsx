@@ -26,7 +26,7 @@ import { prepareRegistryCategoryAddition, categoryAdditionAuditReason, confirmed
   matchesRegistryCategoryAddition } from "@/lib/admin-technician-bulk-category";
 import { Copy, Grid2X2, LayoutGrid, List, SlidersHorizontal } from "lucide-react";
 import { portalTechnicianSearchOr } from "@/lib/admin-technician-locality-search";
-import { csvImportErrorText, prepareTechnicianCsv, type TechnicianImportRow } from "@/lib/admin-technician-csv-import";
+import { csvImportErrorText, prepareTechnicianCsv, confirmTechnicianCsvImport, type TechnicianImportRow, type TechnicianCsvConfirmation } from "@/lib/admin-technician-csv-import";
 
 // The three imports are independent sources, NOT additional approved accounts.
 // Admin-only public fields; never query telephone, e-mail or private contacts here.
@@ -620,6 +620,7 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
   }
 
   async function inspectImport(file?: File) {
+    if (bulkLock.current || csvBusy) return;
     setCsvRows([]);
     setCsvInfo(null);
     setCsvAcknowledged(false);
@@ -667,54 +668,60 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
     if (bulkLock.current || csvBusy || !registryAvailable || !csvRows.length || !csvAcknowledged ||
       auditReason.length < 8 || auditReason.length > 400 || publicTextProblem(auditReason, "identity")) return;
     if (!window.confirm(`Cadastrar ${csvRows.length} técnicos já habilitados? Os telefones continuarão privados e não será criada conta de acesso.`)) return;
+    bulkLock.current = true;
     setCsvBusy(true);
+    const rows = [...csvRows];
     let created = 0;
     let preserved = 0;
-    const failedRows: TechnicianImportRow[] = [];
-    const failedLines: number[] = [];
-    // Small bounded batches preserve each technician's individual audit trail
-    // and avoid serializing thousands of independent network round trips.
-    for (let start = 0; start < csvRows.length; start += 6) {
-      const batch = csvRows.slice(start, start + 6);
-      const outcomes = await Promise.all(batch.map(async (row) => {
-        const payload = {
-          display_name: row.displayName, city_ibge_id: row.cityIbgeId,
-          ddd: row.ddd, region_approx: row.regionApprox,
-          category_slugs: row.categorySlugs, service_slugs: [],
-          admin_active: true, is_demo: false,
-          phone_action: row.phoneE164 ? "replace" : "keep",
-          ...(row.phoneE164 ? { phone_e164: row.phoneE164, contact_suspended: false } : {}),
-        };
-        try {
-          const { data, error } = await db.rpc("eut_admin_technician_record_save", {
-            _origin: "other_import", _source_id: row.sourceId,
-            _expected_updated_at: null, _payload: payload, _reason: auditReason,
-          });
-          return !error && data?.ok === true && data.technician_id
-            ? { ok: true, created: data.created === true } : { ok: false, created: false };
-        } catch { return { ok: false, created: false }; }
-      }));
-      for (const [index, outcome] of outcomes.entries()) {
-        if (outcome.ok) {
-          if (outcome.created) created += 1;
-          else preserved += 1;
-        } else {
-          failedRows.push(batch[index]!);
-          failedLines.push(batch[index]!.lineNumber);
+    const uncertainLines: number[] = [];
+    try {
+      // Small bounded batches keep individual writes and readbacks independent.
+      for (let start = 0; start < rows.length; start += 6) {
+        const batch = rows.slice(start, start + 6);
+        const outcomes = await Promise.all(batch.map(async (row): Promise<TechnicianCsvConfirmation> => {
+          const payload = {
+            display_name: row.displayName, city_ibge_id: row.cityIbgeId,
+            ddd: row.ddd, region_approx: row.regionApprox,
+            category_slugs: row.categorySlugs, service_slugs: [],
+            admin_active: true, is_demo: false,
+            phone_action: row.phoneE164 ? "replace" : "keep",
+            ...(row.phoneE164 ? { phone_e164: row.phoneE164, contact_suspended: false } : {}),
+          };
+          try {
+            const { data, error } = await db.rpc("eut_admin_technician_record_save", {
+              _origin: "other_import", _source_id: row.sourceId,
+              _expected_updated_at: null, _payload: payload, _reason: auditReason,
+            });
+            if (error) return "write_unconfirmed";
+            return await confirmTechnicianCsvImport(row, data, async (offset) => {
+              const checked = await db.rpc("eut_admin_technician_registry_list", {
+                _search: row.displayName.trim().slice(0, 80), _limit: 100, _offset: offset,
+              });
+              if (checked.error) throw checked.error;
+              return checked.data;
+            });
+          } catch { return "write_unconfirmed"; }
+        }));
+        for (const [index, outcome] of outcomes.entries()) {
+          if (outcome === "created") created += 1;
+          else if (outcome === "preserved") preserved += 1;
+          else uncertainLines.push(batch[index]!.lineNumber);
         }
+        setCsvInfo(`Processados ${Math.min(start + batch.length, rows.length)} de ${rows.length}: ${created} habilitados e relidos, ${preserved} já existentes preservados, ${uncertainLines.length} a conferir.`);
       }
-      setCsvInfo(`Processados ${Math.min(start + batch.length, csvRows.length)} de ${csvRows.length}: ${created} incluídos, ${preserved} já existentes, ${failedRows.length} não concluídos.`);
-    }
-    setCsvBusy(false);
-    if (failedRows.length) {
-      setCsvRows(failedRows);
-      setCsvInfo(`${created} técnicos incluídos, ${preserved} já existentes preservados e ${failedRows.length} não concluídos. Linhas com falha: ${failedLines.slice(0, 12).join(", ")}${failedLines.length > 12 ? "…" : ""}. Apenas os não concluídos permanecem disponíveis para nova tentativa.`);
-    } else {
+      if (uncertainLines.length) {
+        setCsvInfo(`${created} novos habilitados e relidos, ${preserved} já existentes preservados e ${uncertainLines.length} a conferir. Linhas sem confirmação completa: ${uncertainLines.slice(0, 12).join(", ")}${uncertainLines.length > 12 ? "…" : ""}. Uma gravação pode ter ocorrido. Confira as fichas antes de uma nova importação; nenhuma gravação incerta será repetida automaticamente.`);
+      } else {
+        setCsvInfo(`${created} novos técnicos habilitados e relidos; ${preserved} já existentes preservados no estado atual. Identidade e estado confirmados por releitura; telefones permanecem privados ao público.`);
+      }
+    } finally {
       setCsvRows([]);
       setCsvAcknowledged(false);
-      setCsvInfo(`${created} técnicos habilitados e auditados; ${preserved} já existentes preservados. Todos os ${csvRows.length} registros foram confirmados pelo banco. Telefones permanecem privados ao público.`);
+      bulkLock.current = false;
+      setCsvBusy(false);
+      // Even an unconfirmed response may have committed.
+      setReload((value) => value + 1);
     }
-    if (created) setReload((value) => value + 1);
   }
 
   function selectRow(row: DirectoryRow) {
@@ -1170,9 +1177,9 @@ export function AdminTechnicianUnifiedDirectory({ adminOwnerId }: { adminOwnerId
         Importe até 5.000 técnicos por arquivo de até 2 MB, com coluna nome obrigatória.
         Campos opcionais: ddd, cidade, UF, região, ibge, categoria e telefone. Separe múltiplas categorias por |.
         A prévia fica neste aparelho; ao confirmar, as fichas são gravadas individualmente com auditoria,
-        sem criar conta nem expor telefones. Técnicos habilitados com contato elegível entram na busca. Reenviar o mesmo arquivo não duplica técnicos.
+        sem criar conta nem expor telefones. A releitura confirma a identidade e o estado; respostas incertas exigem conferência. Técnicos habilitados com contato elegível entram na busca. Reenviar o mesmo arquivo preserva fichas existentes; fontes ou arquivos diferentes precisam de conciliação.
       </p>
-      <input type="file" accept=".csv,text/csv" aria-label="Selecionar CSV para análise local"
+      <input type="file" accept=".csv,text/csv" aria-label="Selecionar CSV para análise local" disabled={csvBusy}
         className="max-w-full text-sm text-foreground"
         onChange={(event) => void inspectImport(event.target.files?.[0])} />
       {csvInfo && <p role="status" className="text-sm text-muted-foreground">{csvInfo}</p>}
