@@ -181,3 +181,13 @@ Choose the level per page. Do not apply every effect to every route.
 | Hero, abas, campos, listagem e controles de teclado | Conteúdo e ação imediatos | Sem novo efeito | Nenhuma restrição de acesso ou atraso |
 
 Nenhuma dependência nova, loop, WebGL, mídia externa, hidden state adicional, scroll lock, alteração de rota/catálogo/consentimento ou envio. Hero e foto LCP seguem estáticos. O trabalho continua por micro-rodadas de V4.5, sem reabrir LP4 R9/R10 e sem declarar fechamento das sete rodadas executivas.
+
+
+## M2 — implementação seletiva reconciliada (30/11/2026)
+
+A candidata usa os mesmos princípios definidos para cartões e perfis, transportados para a main vigente sem substituir os documentos mais recentes:
+
+- Cartão de diretório: avatar, ilustração decorativa e seta; hover somente em ponteiro fino, feedback de toque e foco sem mover o hit target.
+- Perfil: setas internas em ações e serviços; marcador de seção por CSS `view()`; ícone do CTA inferior mobile responde à pressão.
+- Todas as transições são locais, curtas (180 ms), decorativas e condicionadas a `prefers-reduced-motion`; conteúdo e ações continuam imediatamente disponíveis. Sem JS de scroll, dependência nova, IntersectionObserver, scroll lock ou animação que esconda conteúdo.
+- A candidata reconciliada deve passar CI no SHA exato e QA visual 390/768/1440, teclado, toque e reduced-motion antes de merge/release. Deployment anterior do SHA original foi CANCELED; não presumir preview válido.

@@ -30,10 +30,10 @@ describe("Voltar ao topo", () => {
     fireEvent.click(screen.getByRole("button", { name: /voltar ao topo/i }));
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "auto" });
   });
-  it("não cobre os botões próprios do perfil técnico no celular", () => {
+  it("não cobre a barra própria do perfil técnico no celular ou tablet", () => {
     navState.pathname = "/tecnicos/jefferson-santana-tubarao-sc";
     vi.stubGlobal("scrollY", 640);
     render(<BackToTop />);
-    expect(screen.getByRole("button", { name: /voltar ao topo/i }).className).toContain("hidden md:inline-flex");
+    expect(screen.getByRole("button", { name: /voltar ao topo/i }).className).toContain("hidden lg:inline-flex");
   });
 });
