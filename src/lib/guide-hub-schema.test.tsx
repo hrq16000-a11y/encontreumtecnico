@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ComponentType, ReactNode } from "react";
-import { render } from "@testing-library/react";
+import { fireEvent, render, within } from "@testing-library/react";
 import { SITE } from "./public-sitemap";
 import { ENRICHED_CATEGORY_PATHS } from "./service-catalog";
 
@@ -72,5 +72,23 @@ describe("R22: structured data for the public guide hub", () => {
     expect(expected.map(item => item.url)).toEqual(ENRICHED_CATEGORY_PATHS.map(path => SITE + path));
     expect(new Set(expected.map(item => item.url)).size).toBe(expected.length);
     expect(JSON.stringify(schema)).not.toMatch(/"@type":"(?:Offer|Product|Review|LocalBusiness)"/);
+  });
+
+  it("filters only the rendered topics by text, restores the full catalogue and preserves focus", () => {
+    const { container } = render(<route.component />);
+    const cards = () => Array.from(container.querySelectorAll("main > ul > li"));
+    const initialNames = cards().map(card => card.querySelector("h2")?.textContent);
+    const scope = within(container);
+    const input = scope.getByRole("searchbox", { name: "Encontre um assunto nas orientações" });
+    const clear = scope.getByRole("button", { name: "Limpar filtro" });
+    fireEvent.change(input, { target: { value: "CAMERAS SEGURANCA" } });
+    expect(cards().map(card => card.querySelector("h2")?.textContent)).toEqual(["Câmeras e segurança eletrônica"]);
+    expect(scope.getByRole("status").textContent).toContain("1 assunto encontrado");
+    fireEvent.change(input, { target: { value: "zzzz-sem-resultado-zzzz" } });
+    expect(cards()).toHaveLength(0);
+    expect(scope.getByText("Nenhum assunto corresponde ao filtro.")).toBeTruthy();
+    fireEvent.click(clear);
+    expect(cards().map(card => card.querySelector("h2")?.textContent)).toEqual(initialNames);
+    expect(document.activeElement).toBe(input);
   });
 });
