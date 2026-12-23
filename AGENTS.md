@@ -1,12 +1,5 @@
 # AGENTS.md — Encontre um Técnico
 
-## Retomada de contexto — ECOSSISTEMA-AI-CONTEXT-20261223-R2
-
-- Começar pelo [checkpoint local](docs/ai-context/checkpoint.json) e pela próxima fase pertinente do [roadmap existente](roadmap.md); conferir main, PR, CI e produção reais antes de qualquer ação.
-- A [norma de continuidade](https://github.com/hrq16000-a11y/ecosistema-servicos-core/blob/main/docs/ai-context/CONTINUIDADE-IA.md) e o [schema do checkpoint](https://github.com/hrq16000-a11y/ecosistema-servicos-core/blob/main/docs/ai-context/checkpoint.schema.json) são canônicos no Core ([PR #9](https://github.com/hrq16000-a11y/ecosistema-servicos-core/pull/9)); não duplicar roadmap, regras nem motor.
-- Registrar escopo, agente, SHA, PR, testes, evidências, bloqueios e próximo passo na fila/PR existente. Atualizar checkpoint após mudanças materiais, antes de handoff e ao encerrar; em divergência prevalece evidência atual verificável.
-- Transferir apenas contexto mínimo: sem segredos, dados de clientes ou transcrições completas. Métricas de tokens/custo somente oficiais (null se indisponíveis). Nenhuma regra, autorização, proteção ou publicação é alterada por este protocolo.
-
 ## Fonte de verdade e governança
 
 - Aplicação TanStack Start em `src/routes/`, interface compartilhada em `src/components/`; repositório oficial GitHub `hrq16000-a11y/encontreumtecnico`, deploy controlado no projeto Vercel `msolus/encontreumtecnico`.

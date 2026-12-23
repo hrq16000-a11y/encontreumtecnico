@@ -44,8 +44,3 @@
 - [x] Privacidade: texto real do site original
 - [x] Enriquecimento da inicial: categorias com ícones, como funciona, cobertura por região, como o perfil é aprovado, dúvidas frequentes, faixa de atendimento, animação ao rolar
 - [x] Logotipo em versão marinho (cabeçalho e rodapé legíveis)
-
-
-## Continuidade IA — CONTEXT-R2 (23/12/2026)
-- [x] Norma e schema canônicos no Core ([PR #9](https://github.com/hrq16000-a11y/ecosistema-servicos-core/pull/9)).
-- [ ] Homologar retomada independente por agente sem histórico usando [checkpoint local](docs/ai-context/checkpoint.json), roadmap existente e evidências Git/CI/produção; não implica integração operacional de portais.
