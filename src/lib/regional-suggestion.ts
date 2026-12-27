@@ -23,8 +23,9 @@ function cityText(raw: unknown) {
 export function parseVercelRegion(headers: {
   country: string | null; state: string | null; city: string | null;
 }): RegionalSuggestion | null {
-  if (headers.country !== "BR") return null;
-  const uf = headers.state?.toUpperCase() ?? "";
+  if (headers.country?.trim().toUpperCase() !== "BR") return null;
+  const rawUf = headers.state?.trim().toUpperCase() ?? "";
+  const uf = rawUf.startsWith("BR-") ? rawUf.slice(3) : rawUf;
   const city = cityText(headers.city);
   if (!city || !BRAZIL_STATES.some(s => s === uf)) return null;
   return { city, uf, neighborhood: "", source: "ip" };

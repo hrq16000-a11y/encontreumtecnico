@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageShell, LP2EmbeddedContext } from "../components/page-placeholder";
 import { useAuth } from "@/hooks/use-auth";
@@ -32,6 +32,7 @@ import { changeTechnicianPlace, needsLocationDraftConfirmation, previewTechnicia
 import { clearProtectedDraft, readProtectedDraft, saveProtectedDraft } from "@/lib/protected-session-draft";
 import { saveTechnicianDraftImmediately } from "@/lib/technician-live-draft";
 import { useRegionalSuggestion } from "@/hooks/use-regional-suggestion";
+import { resolveCanonicalServiceLocality } from "@/lib/service-locality";
 import { canAcceptAccountResult } from "@/lib/account-scoped-queries";
 import { matchingRegistrationCategories, matchingRegistrationServices, groupRegistrationServices, toggleVisibleRegistrationServices, selectedRegistrationServices, reconcileRegistrationSelections, registrationReviewIssue, registrationStepError, shouldSubmitTechnicianWizard, type RegistrationStep } from "@/lib/technician-registration-wizard";
 import { hydrateTechnicianOfficialCity } from "@/lib/technician-official-city-hydration";
@@ -110,7 +111,12 @@ export function TechnicianAreaPage() {
   const currentUserRef = useRef<string | null>(null);
   currentUserRef.current = user?.id ?? null;
   const roleKey = roles.join(",");
-  const { area: regionalHint } = useRegionalSuggestion();
+  const { area: rawRegionalHint } = useRegionalSuggestion();
+  const { cities: regionalHintCities } = useMunicipalities(rawRegionalHint?.uf ?? "");
+  const regionalHint = useMemo(
+    () => rawRegionalHint ? resolveCanonicalServiceLocality(rawRegionalHint, regionalHintCities) : null,
+    [rawRegionalHint?.city, rawRegionalHint?.uf, rawRegionalHint?.source, regionalHintCities],
+  );
   const { cities: officialBaseCities } = useMunicipalities(form.state_uf);
   const baseMunicipality = officialBaseCities.find((city) => city.id === form.base_city_ibge_id) ?? null;
   const bairroCatalog = neighborhoodCatalogFor({ city: form.city, uf: form.state_uf, municipalityIbgeId: form.base_city_ibge_id });
@@ -691,6 +697,9 @@ export function TechnicianAreaPage() {
                     state_uf: form.state_uf, city: city.name, base_city_ibge_id: city.id,
                   })} />
               </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Se preenchida automaticamente, a cidade/UF é uma sugestão aproximada da rede; confirme ou corrija. O bairro não é inferido pelo IP.
+              </p>
               {editingUnchangedCity && (
                 <p className="text-xs text-muted-foreground" role="status">
                   Cidade já registrada no seu perfil. Você pode atualizar outros dados sem selecioná-la novamente.

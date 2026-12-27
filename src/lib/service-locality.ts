@@ -51,3 +51,12 @@ export function exactMunicipality(options: readonly LocalityOption[], query: str
   const matches = options.filter(option => matchKey(option.name) === key || matchKey(option.name + "/" + option.uf) === key);
   return matches.length === 1 ? matches[0]! : null;
 }
+
+/** A GeoIP/session locality is usable only after the city/UF pair matches the official IBGE catalogue. */
+export function resolveCanonicalServiceLocality(
+  area: ServiceLocality,
+  options: readonly LocalityOption[],
+): ServiceLocality | null {
+  const match = exactMunicipality(options, area.city + "/" + area.uf);
+  return match ? { ...area, city: match.name, uf: match.uf, neighborhood: area.source === "ip" ? "" : area.neighborhood } : null;
+}

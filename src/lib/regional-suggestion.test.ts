@@ -5,6 +5,8 @@ describe("Contexto regional sem dados precisos", () => {
   it("aceita município brasileiro por IP e nunca inventa bairro", () => {
     expect(parseVercelRegion({ country: "BR", state: "PR", city: "S%C3%A3o%20Jos%C3%A9%20dos%20Pinhais" }))
       .toEqual({ city: "São José dos Pinhais", uf: "PR", neighborhood: "", source: "ip" });
+    expect(parseVercelRegion({ country: "BR", state: "BR-PR", city: "Curitiba" }))
+      .toEqual({ city: "Curitiba", uf: "PR", neighborhood: "", source: "ip" });
     expect(parseVercelRegion({ country: "US", state: "PR", city: "Curitiba" })).toBeNull();
     expect(parseVercelRegion({ country: "BR", state: "XX", city: "Curitiba" })).toBeNull();
     expect(parseVercelRegion({ country: "BR", state: "PR", city: "<script>" })).toBeNull();
