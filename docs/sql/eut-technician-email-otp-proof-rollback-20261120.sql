@@ -29,7 +29,7 @@ BEGIN
       IS DISTINCT FROM '20949942a868dfe748558a1dab7dce52'
     OR (SELECT md5(p.prosrc) FROM pg_proc p
         WHERE p.oid=to_regprocedure('public.eut_attest_technician_email_otp()'))
-      IS DISTINCT FROM '55b94f57c240f44bd16862f022656cdb'
+      IS DISTINCT FROM '88cdf9a36d55dfa8c55afcbcb574d48a'
   THEN RAISE EXCEPTION 'Rollback abortado: função OTP mudou; revisar o diff antes de restaurar'
     USING ERRCODE='P0001';
   END IF;

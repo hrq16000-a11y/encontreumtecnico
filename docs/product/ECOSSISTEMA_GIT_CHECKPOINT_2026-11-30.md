@@ -83,3 +83,12 @@ Nenhuma migration, DDL, cron ou alteração de dados foi aplicada ao Supabase pr
 **Estado executivo:** main e documentação conciliadas; #665 integrada na main; Motion M2/M3 sincronizadas com main e CI verde, mas aguardando Preview; triagem #630 pronta em CI mas sem Preview devido à quota; #595/#664/#666 continuam Draft/HOLD por backup/paridade; #616/#619 sem QA hospedada; produção V4.2a intacta.
 
 **Referência de continuidade:** `EUT-20261130-MAINB1BF-QUOTA630-PR641-643-595-664-666`.
+
+
+## 7. Atualização pós-checkpoint — 30/11/2026 — A1.9 e reconciliação paralela
+- Main avançou documentalmente para `10d9543d3d79c710a437fc02db82f936b20bab6d` após `b1bf01e2`; delta da main limitado a `docs/AGENTS.md` e este checkpoint. A atualização foi preservada sem sobreposição nos 93 caminhos da #595.
+- A1.9: Supabase EUT ACTIVE_HEALTHY / PostgreSQL 17.11; 86 migrations remotas, latest `20261129063735`; cinco baselines não registrados. Preflight read-only **209/209 METADATA_PASS_ONLY**; 75 tabelas de aplicação com RLS; catálogo IBGE 5.571; 16 funções, 8 triggers ativos e 10 policies esperadas presentes. Fingerprints produtivos de `eut_admin_users_unified_360`, `eut_admin_technician_record_archive`, `eut_guard_managed_employer`, `eut_account_operational` e `eut_admin_legacy_action` confirmados.
+- Storage read-only: 4 buckets, 7 policies, 2 objetos em `eut-technician-avatars`, 0 em `eut-legacy-media` e nos outros dois buckets. A observação anterior de “zero objetos” foi corrigida em `ops/cutover/MEDIA_RESTORE_GATE.md`.
+- WXR 35.398.989 bytes, media ZIP 113.808.220 bytes e dump SQL 98.201.630 bytes aparecem no inventário da Library, mas raw-byte materialization falhou para todos os três. Não há checksums nem restore provado. #595 segue Draft/HOLD; nenhuma escrita/migration/DDL/repair foi executada no Supabase.
+- A cadeia #595 → #664 → #666 deve ser mantida empilhada; M2 #641 e M3 #643 seguem separadas. Todos os branches serão reconciliados com a main documental `10d9543d` por merge normal, sem rebase/force-push; depois conferir CI do novo HEAD, sem herdar aprovações de SHA antigo.
+- Produção segue V4.2a READY, SHA `689aaf980e4dfb636696f0859707bf333e62300d`, deployment `dpl_63jvi88zWn5hgCFq4oCH5Soze4fe`; sem deployment novo confirmado para as candidatas. CI verde não equivale a Preview, QA hospedada ou publicação.

@@ -190,6 +190,30 @@ assert.equal(claims.sub, owner.id, 'Link não pertence à conta técnica');
 assert.match(claims.session_id ?? '', /^[0-9a-f-]{36}$/i);
 assert((claims.amr ?? []).some(item => ['otp','magiclink'].includes(item.method)),
   'O Auth local não assinou método OTP/magiclink no JWT');
+const amrClaim = [...(claims.amr ?? [])]
+  .filter(item => ['otp','magiclink'].includes(item.method))
+  .sort((a,b) => Number(b.timestamp) - Number(a.timestamp))[0];
+const amrTimestamp = Number(amrClaim?.timestamp);
+const authDiagnostics = psql(`
+  SELECT jsonb_build_object(
+    'challenge_exists', c.user_id IS NOT NULL,
+    'recovery_sent_at', u.recovery_sent_at,
+    'requested_at', c.requested_at,
+    'sent_window_ok', u.recovery_sent_at BETWEEN c.requested_at AND c.requested_at + interval '5 minutes',
+    'session_exists', s.id IS NOT NULL,
+    'session_created_at', s.created_at,
+    'session_not_after_ok', s.not_after IS NULL OR s.not_after > now(),
+    'amr_authenticated_at', to_timestamp(${amrTimestamp}),
+    'session_created_near_amr', s.created_at BETWEEN to_timestamp(${amrTimestamp}) - interval '3 minutes' AND to_timestamp(${amrTimestamp}) + interval '3 minutes',
+    'amr_recent', to_timestamp(${amrTimestamp}) BETWEEN now() - interval '15 minutes' AND now() + interval '2 minutes',
+    'amr_after_sent', to_timestamp(${amrTimestamp}) BETWEEN u.recovery_sent_at AND u.recovery_sent_at + interval '2 hours'
+  )::text
+  FROM auth.users u
+  LEFT JOIN eut_migration.technician_email_otp_challenges c ON c.user_id=u.id
+  LEFT JOIN auth.sessions s ON s.id='${claims.session_id}'::uuid AND s.user_id=u.id
+  WHERE u.id='${owner.id}'::uuid
+`);
+console.log('OTP local session diagnostics:', authDiagnostics.trim());
 
 assert.deepEqual(successful(await rpc('eut_attest_technician_email_otp', verifiedToken),
   'Atestação real após clique no e-mail'), { ok: true, verified: true });
