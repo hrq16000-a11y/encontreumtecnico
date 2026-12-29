@@ -86,6 +86,7 @@ export function prepareTechnicianCsv(text: string, activeCategories: readonly { 
     [cleanHeader(category.label), category.slug],
   ]));
   const fingerprint = stableFileKey(text);
+  const contactLines = new Map<string, number>();
   return rows.map((row, index) => {
     if (row.length !== headers.length) throw new Error(`Linha ${index + 2}: quantidade de colunas diferente do cabeçalho.`);
     const displayName = row[nameIndex]?.trim().replace(/\s+/g, " ") ?? "";
@@ -105,6 +106,11 @@ export function prepareTechnicianCsv(text: string, activeCategories: readonly { 
     const phone = lookup(row, ["telefone", "celular", "phone"]);
     const phoneE164 = phone ? normalizeBrazilPhoneE164(phone) : null;
     if (phone && !phoneE164) throw new Error(`Linha ${index + 2}: telefone inválido.`);
+    if (phoneE164) {
+      const previous = contactLines.get(phoneE164);
+      if (previous !== undefined) throw new Error(`Linha ${index + 2}: contato repetido na linha ${previous}. Confira as fichas antes de importar.`);
+      contactLines.set(phoneE164, index + 2);
+    }
     const ddd = lookup(row, ["ddd"]) || (phoneE164 ? phoneE164.slice(3, 5) : null);
     if (ddd && !/^[1-9][0-9]$/.test(ddd)) throw new Error(`Linha ${index + 2}: DDD inválido.`);
     const ibge = lookup(row, ["ibge", "cidade_ibge_id", "municipio_ibge"]);
@@ -129,4 +135,47 @@ export function prepareTechnicianCsv(text: string, activeCategories: readonly { 
       declaredUf,
     };
   });
+}
+
+export type TechnicianCsvConfirmation = "created" | "preserved" | "write_unconfirmed" | "read_unconfirmed";
+const CSV_RECORD_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A write receipt alone is not a confirmed import. Match the exact source,
+ * UUID and revision in the existing admin registry; never retry a write with
+ * an uncertain outcome. Idempotent existing records may have been edited,
+ * suspended or archived and must retain that state.
+ */
+export async function confirmTechnicianCsvImport(
+  row: TechnicianImportRow,
+  receipt: unknown,
+  readPage: (offset: number) => Promise<unknown>,
+): Promise<TechnicianCsvConfirmation> {
+  if (!receipt || typeof receipt !== "object") return "write_unconfirmed";
+  const result = receipt as Record<string, unknown>;
+  const id = result["technician_id"];
+  const revision = result["updated_at"];
+  const created = result["created"] === true && result["idempotent"] === false && result["admin_active"] === true;
+  const preserved = result["created"] === false && result["idempotent"] === true;
+  if (result["ok"] !== true || (!created && !preserved) ||
+    typeof id !== "string" || !CSV_RECORD_UUID.test(id) ||
+    typeof revision !== "string" || !Number.isFinite(Date.parse(revision))) return "write_unconfirmed";
+  try {
+    for (let offset = 0; offset <= 100_000; offset += 100) {
+      const page = await readPage(offset);
+      if (!Array.isArray(page) || page.length > 100) return "read_unconfirmed";
+      const match = page.find((item) => item && typeof item === "object" && item.technician_id === id);
+      if (match) {
+        if (match.origin !== "other_import" || match.source_id !== row.sourceId ||
+          match.updated_at !== revision || typeof match.admin_active !== "boolean" ||
+          typeof match.archived !== "boolean" || typeof match.is_demo !== "boolean") return "read_unconfirmed";
+        if (created && (!match.admin_active || match.archived || match.is_demo)) return "read_unconfirmed";
+        return created ? "created" : "preserved";
+      }
+      if (page.length < 100) return "read_unconfirmed";
+    }
+  } catch {
+    // No raw errors or contact values in client feedback; a write may have committed.
+  }
+  return "read_unconfirmed";
 }
