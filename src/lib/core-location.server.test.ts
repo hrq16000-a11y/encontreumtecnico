@@ -59,4 +59,48 @@ describe("Encontre um Técnico shared core location",()=>{
     const fetcher=vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
     expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
   });
+
+  it("does not accept another municipality in the same UF",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({
+      apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",
+      municipality:{id:4113700,city:"Londrina",state:"PR"},
+    }));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+  });
+
+  it("canonicalizes the exact municipality after accent, case and whitespace normalization",async()=>{
+    const canonical={id:4125506,city:"São José dos Pinhais",state:"PR"};
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({
+      apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",municipality:canonical,
+    }));
+    expect(await resolveCoreRegionalMunicipality("  SAO JOSE   DOS PINHAIS ","pr",fetcher,env)).toEqual(canonical);
+    expect(String(fetcher.mock.calls[0]?.[0])).toContain("city=SAO+JOSE+DOS+PINHAIS&uf=PR");
+  });
+
+  it.each([{...municipality,id:"4106902"},{...municipality,id:4106902.5},{...municipality,id:0},
+    {...municipality,state:"pr"},{...municipality,city:"Curitiba\nRua Exemplo"}])("rejects malformed canonical records",async(record)=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({
+      apiVersion:"v1",schemaVersion:1,portal:"encontre-um-tecnico",source:"IBGE",municipality:record,
+    }));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+  });
+
+  it.each([["Curitiba","ZZ"],["Curitiba&cep=80000000","PR"],["Rua 123","PR"],["Curitiba\nRua Exemplo","PR"],["a".repeat(81),"PR"]])(
+    "rejects invalid input without transmitting it",async(city,uf)=>{
+      const fetcher=vi.fn<typeof fetch>();
+      expect(await resolveCoreRegionalMunicipality(city,uf,fetcher,env)).toBeNull();
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([401,403,404,429,503])("retains local fallback on HTTP %s",async(status)=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({},status));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+  });
+
+  it("never follows redirects or caches a visitor locality response",async()=>{
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValue(reply({},302));
+    expect(await resolveCoreRegionalMunicipality("Curitiba","PR",fetcher,env)).toBeNull();
+    expect(fetcher.mock.calls[0]?.[1]).toMatchObject({redirect:"error",cache:"no-store"});
+  });
 });

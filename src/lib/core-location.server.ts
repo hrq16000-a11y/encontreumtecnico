@@ -1,6 +1,9 @@
 import type { RegionalSuggestion } from "./regional-suggestion";
+import { BRAZIL_STATES } from "./service-taxonomy";
 
 const TIMEOUT_MS=2500;
+const CITY_PATTERN=/^[\p{L}\p{M} .'-]{2,80}$/u;
+const normalizeCity=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
 type CoreConfig=Readonly<{
   enabled:string|undefined;
   origin:string|undefined;
@@ -64,17 +67,21 @@ export async function resolveCoreRegionalMunicipality(
   env:NodeJS.ProcessEnv=process.env,
 ):Promise<{id:number;city:string;state:string}|null>{
   const state=uf.trim().toUpperCase();
-  if(!/^[A-Z]{2}$/.test(state)||city.trim().length<2)return null;
-  const data=await requestCore(city,state,fetcher,env);
+  if(/[\u0000-\u001f\u007f]/.test(city))return null;
+  const requestedCity=city.trim().replace(/\s+/g," ");
+  if(!BRAZIL_STATES.some(code=>code===state)||!CITY_PATTERN.test(requestedCity))return null;
+  const data=await requestCore(requestedCity,state,fetcher,env);
   if(!record(data)||data["apiVersion"]!=="v1"||data["schemaVersion"]!==1||
     data["portal"]!=="encontre-um-tecnico"||data["source"]!=="IBGE")return null;
   const rawMunicipality=data["municipality"];
   if(!record(rawMunicipality))return null;
   const municipality=rawMunicipality;
-  const id=Number(municipality["id"]);
+  const id=municipality["id"];
   const canonicalCity=typeof municipality["city"]==="string"?municipality["city"].trim():"";
-  const canonicalUF=typeof municipality["state"]==="string"?municipality["state"].toUpperCase():"";
-  if(!Number.isSafeInteger(id)||id<1000000||id>9999999||!canonicalCity||canonicalUF!==state)return null;
+  const canonicalUF=municipality["state"];
+  if(typeof id!=="number"||!Number.isSafeInteger(id)||id<1000000||id>9999999||
+    !CITY_PATTERN.test(canonicalCity)||canonicalUF!==state||
+    normalizeCity(canonicalCity)!==normalizeCity(requestedCity))return null;
   return {id,city:canonicalCity,state:canonicalUF};
 }
 
